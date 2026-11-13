@@ -29,8 +29,8 @@ import TestingBotLogo from '../../../assets/images/testingbot_logo.svg';
 import TestingBotLogoDark from '../../../assets/images/testingbot_logo_dark.svg';
 import TestMuAILogo from '../../../assets/images/testmuai_logo.svg';
 import TestMuAILogoDark from '../../../assets/images/testmuai_logo_dark.svg';
-import TVLabsLogo from '../../../assets/images/tvlabs_logo.svg';
-import TVLabsLogoDark from '../../../assets/images/tvlabs_logo_dark.svg';
+import DeviceioLogo from '../../../assets/images/deviceio_logo.svg';
+import DeviceioLogoDark from '../../../assets/images/deviceio_logo_dark.svg';
 import WebmateLogo from '../../../assets/images/webmate_logo.svg';
 import WebmateLogoDark from '../../../assets/images/webmate_logo_dark.svg';
 import {SERVER_TYPES} from '../../../constants/session-builder.js';
@@ -154,8 +154,8 @@ const providers = {
   [SERVER_TYPES.TVLABS]: {
     tab: ServerTabTVLabs,
     logos: {
-      light: TVLabsLogo,
-      dark: TVLabsLogoDark,
+      light: DeviceioLogo,
+      dark: DeviceioLogoDark,
     },
   },
   [SERVER_TYPES.TESTCRIBE]: {
