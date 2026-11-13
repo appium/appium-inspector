@@ -54,7 +54,7 @@ import ServerTabSauce from './ServerTabSauce.jsx';
 import ServerTabTestcribe from './ServerTabTestcribe.jsx';
 import ServerTabTestingbot from './ServerTabTestingbot.jsx';
 import ServerTabTestMuAI from './ServerTabTestMuAI.jsx';
-import ServerTabTVLabs from './ServerTabTVLabs.jsx';
+import ServerTabDeviceio from './ServerTabDeviceio.jsx';
 import ServerTabWebmate from './ServerTabWebmate.jsx';
 
 import styles from './ServerDetails.module.css';
@@ -151,8 +151,8 @@ const providers = {
       dark: null,
     },
   },
-  [SERVER_TYPES.TVLABS]: {
-    tab: ServerTabTVLabs,
+  [SERVER_TYPES.DEVICEIO]: {
+    tab: ServerTabDeviceio,
     logos: {
       light: DeviceioLogo,
       dark: DeviceioLogoDark,

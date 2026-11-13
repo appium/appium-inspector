@@ -41,7 +41,9 @@ export const SERVER_TYPES = {
   PERFECTO: 'perfecto',
   PCLOUDY: 'pcloudy',
   MOBITRU: 'mobitru',
-  TVLABS: 'tvlabs',
+  // The value stays 'tvlabs' for backwards compatibility: it is the key under which
+  // saved sessions, saved server params and session files store Device.io settings
+  DEVICEIO: 'tvlabs',
   TESTCRIBE: 'testcribe',
   WEBMATE: 'webmate',
   FIREFLINKDEVICEFARM: 'fireflinkdevicefarm',
