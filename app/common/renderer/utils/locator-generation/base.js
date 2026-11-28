@@ -1,3 +1,5 @@
+import {select as xpathSelect} from 'xpath';
+
 import {log} from '../logger.js';
 
 /**
@@ -15,6 +17,41 @@ export class LocatorGeneratorBase {
     this._contextNode = contextNode;
     // We only use contextNode as the direct parent of domNode, so all axes will be '/'
     this._nodeAxis = this._contextNode ? '/' : '//';
+  }
+
+  /**
+   * Determine the uniqueness of an xpath query, which are used in all locator strategies:
+   * return 0 if the xpath is unique,
+   * a positive integer index if the xpath is not unique,
+   * or undefined if the xpath does not match the target node
+   *
+   * @param {string} xpath
+   * @returns {number | undefined} the xpath index in the set of other similar nodes,
+   * or undefined if the xpath is invalid or does not match the target node
+   */
+  _determineXpathUniqueness(xpath) {
+    let othersWithAttr;
+    // Searches under a context node must start with '.', but we won't need it when assembling the full xpath
+    const contextedXpath = this._contextNode ? '.' + xpath : xpath;
+
+    // If the XPath does not parse, move to the next unique attribute
+    try {
+      othersWithAttr = xpathSelect(contextedXpath, this._contextNode || this._doc);
+    } catch {
+      return undefined;
+    }
+
+    if (othersWithAttr.length === 0 || !othersWithAttr.includes(this._domNode)) {
+      // Should never happen
+      return undefined;
+    }
+
+    // Not a unique node - return the xpath (1-based) index of the node in the returned set
+    if (othersWithAttr.length > 1) {
+      return othersWithAttr.indexOf(this._domNode) + 1;
+    }
+    // Unique node
+    return 0;
   }
 
   /**
