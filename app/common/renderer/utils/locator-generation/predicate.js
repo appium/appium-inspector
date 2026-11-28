@@ -27,38 +27,25 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
    */
   generate() {
     try {
-      // BASE CASE #1: If this isn't an element, or we're above the root, return empty string
+      // Phase 0: If this isn't an element, return null
       if (!this._isValidElementNode()) {
-        return '';
+        return null;
       }
 
-      // BASE CASE #2: Check all attributes and try to find the best way
-      let xpathAttributes = [];
-      let predicateString = [];
-      let othersWithAttr;
-
-      for (const attrName of this._checkedAttributes) {
-        const attrValue = this._domNode.getAttribute(attrName);
-        if (isEmpty(attrValue)) {
-          continue;
-        }
-
-        xpathAttributes.push(`@${attrName}="${attrValue}"`);
-        const xpath = `//*[${xpathAttributes.join(' and ')}]`;
-        predicateString.push(`${attrName} == "${attrValue}"`);
-
-        // If the XPath does not parse, move to the next attribute
-        try {
-          othersWithAttr = xpathSelect(xpath, this._doc);
-        } catch {
-          continue;
-        }
-
-        // Return as soon as the accumulated attribute combination is unique
-        if (othersWithAttr.length === 1) {
-          return predicateString.join(' AND ');
-        }
+      // Phase 1: Check individual attributes
+      const {optimalPredicate, attrsWithValue} = this._findBestSingleAttributePredicate();
+      if (optimalPredicate != null) {
+        return optimalPredicate;
       }
+
+      // Phase 2: Check combinations of attributes (if any are possible)
+      const attrNames = Object.keys(attrsWithValue);
+      if (attrNames.length > 1) {
+        return this._findBestMultiAttributePredicate(attrsWithValue, attrNames);
+      }
+
+      // Phase 3: No combinations possible, return null
+      return null;
     } catch (error) {
       // If there's an unexpected exception, abort
       this._logLocatorError('predicate string', error);
@@ -74,6 +61,65 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
       return ['resource-id', 'text', 'content-desc', 'class'];
     }
     return ['name', 'label', 'value', 'type'];
+  }
+
+  /**
+   * Calculate the optimal predicate string based on any individual checked attribute,
+   * while also recording attributes that have values (for use in phase 2, if needed)
+   *
+   * @returns {{optimalPredicate?: string, attrsWithValue?: Record<string, string>}} optimal predicate string and/or
+   * map of attributes to their non-empty values
+   */
+  _findBestSingleAttributePredicate() {
+    const attrsWithValue = {};
+
+    for (const attrName of this._checkedAttributes) {
+      const attrValue = this._domNode.getAttribute(attrName);
+      if (isEmpty(attrValue)) {
+        continue;
+      }
+      attrsWithValue[attrName] = attrValue;
+
+      try {
+        const foundResults = xpathSelect(`//*[@${attrName}="${attrValue}"]`, this._doc);
+        if (foundResults.length === 1) {
+          // Optimal string found - return it without the recorded attributes
+          return {optimalPredicate: `${attrName} == "${attrValue}"`};
+        }
+      } catch {
+        // If the XPath does not parse, move to the next attribute
+        continue;
+      }
+    }
+    // No single attribute is unique - only return the recorded attributes
+    return {attrsWithValue};
+  }
+
+  /**
+   * Calculate the optimal predicate string based on a combination of checked attributes
+   *
+   * @param {Record<string, string>} attrsWithValue map of checked attributes to their non-null values
+   * @param {Array<string>} attrNames list of keys in attrsWithValue
+   * @returns {string} the best calculated predicate string
+   */
+  _findBestMultiAttributePredicate(attrsWithValue, attrNames) {
+    const attrPermutations = attrNames.flatMap((v1, i) => attrNames.slice(i + 1).map((v2) => [v1, v2]));
+
+    for (const [attr1, attr2] of attrPermutations) {
+      const xpath = `//*[@${attr1}="${attrsWithValue[attr1]}" and @${attr2}="${attrsWithValue[attr2]}"]`;
+      try {
+        const foundResults = xpathSelect(xpath, this._doc);
+        if (foundResults.length === 1) {
+          // Optimal string found
+          return `${attr1} == "${attrsWithValue[attr1]}" AND ${attr2} == "${attrsWithValue[attr2]}"`;
+        }
+      } catch {
+        // If the XPath does not parse, move to the next attribute pair
+        continue;
+      }
+    }
+    // No attribute combination is unique - return null
+    return null;
   }
 }
 
