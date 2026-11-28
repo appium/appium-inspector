@@ -39,13 +39,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
       }
 
       // Phase 2: Check combinations of attributes (if any are possible)
-      const attrNames = Object.keys(attrsWithValue);
-      if (attrNames.length > 1) {
-        return this._findBestMultiAttributePredicate(attrsWithValue, attrNames);
-      }
-
-      // Phase 3: No combinations possible, return null
-      return null;
+      return this._findBestMultiAttributePredicate(attrsWithValue);
     } catch (error) {
       // If there's an unexpected exception, abort
       this._logLocatorError('predicate string', error);
@@ -96,26 +90,56 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   }
 
   /**
+   * Recursively pick all combinations of 'pickCount' items from 'attrNames'
+   *
+   * @param {Array<string>} attrNames list of attributes to pick from
+   * @param {number} pickCount number of attributes to pick
+   * @param {Array<string>} prefix attributes combined so far (tracker for recursive calls)
+   * @returns
+   */
+  _choose(attrNames, pickCount, prefix = []) {
+    if (pickCount === 0) {
+      return [prefix];
+    }
+    return attrNames.flatMap((v, i) => this._choose(attrNames.slice(i + 1), pickCount - 1, [...prefix, v]));
+  }
+
+  /**
    * Calculate the optimal predicate string based on a combination of checked attributes
    *
    * @param {Record<string, string>} attrsWithValue map of checked attributes to their non-null values
-   * @param {Array<string>} attrNames list of keys in attrsWithValue
-   * @returns {string} the best calculated predicate string
+   * @returns {string|null} the best calculated predicate string (or null)
    */
-  _findBestMultiAttributePredicate(attrsWithValue, attrNames) {
-    const attrPermutations = attrNames.flatMap((v1, i) => attrNames.slice(i + 1).map((v2) => [v1, v2]));
-
-    for (const [attr1, attr2] of attrPermutations) {
-      const xpath = `//*[@${attr1}="${attrsWithValue[attr1]}" and @${attr2}="${attrsWithValue[attr2]}"]`;
-      try {
-        const foundResults = xpathSelect(xpath, this._doc);
-        if (foundResults.length === 1) {
-          // Optimal string found
-          return `${attr1} == "${attrsWithValue[attr1]}" AND ${attr2} == "${attrsWithValue[attr2]}"`;
+  _findBestMultiAttributePredicate(attrsWithValue) {
+    const attrNames = Object.keys(attrsWithValue);
+    if (attrNames.length < 2) {
+      // at most one of the checked attributes has a value - no combinations possible
+      return null;
+    }
+    // Get all possible attribute tuple sizes (e.g. 3 attributes can have tuples of 2 or 3)
+    const tupleSizes = Array.from({length: attrNames.length - 1}, (_, i) => i + 2);
+    // Iterate through all sizes (i.e. tuples of 3 are only checked after *all* tuples of 2)
+    for (const tupleSize of tupleSizes) {
+      // Get all possible permutations of the specified tuple size
+      const attrPermutations = this._choose(attrNames, tupleSize);
+      // Iterate through all permutations
+      for (const permutation of attrPermutations) {
+        const xpathAttrEntries = [];
+        const predicateAttrEntries = [];
+        for (const attr of permutation) {
+          xpathAttrEntries.push(`@${attr}="${attrsWithValue[attr]}"`);
+          predicateAttrEntries.push(`${attr} == "${attrsWithValue[attr]}"`);
         }
-      } catch {
-        // If the XPath does not parse, move to the next attribute pair
-        continue;
+        try {
+          const foundResults = xpathSelect(`//*[${xpathAttrEntries.join(' and ')}]`, this._doc);
+          if (foundResults.length === 1) {
+            // Optimal string found
+            return predicateAttrEntries.join(' AND ');
+          }
+        } catch {
+          // If the XPath does not parse, move to the next attribute pair
+          continue;
+        }
       }
     }
     // No attribute combination is unique - return null

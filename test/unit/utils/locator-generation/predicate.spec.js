@@ -11,6 +11,7 @@ const driverEntries = [
       getOptimalPredicateString(doc, doc.getElementsByTagName(nodeName)[0], DRIVERS.XCUITEST),
     labelOrText: 'label',
     nameOrId: 'name',
+    valueOrDesc: 'value',
   },
   {
     name: 'UIAutomator2',
@@ -18,6 +19,7 @@ const driverEntries = [
       getOptimalPredicateString(doc, doc.getElementsByTagName(nodeName)[0], DRIVERS.UIAUTOMATOR2),
     labelOrText: 'text',
     nameOrId: 'resource-id',
+    valueOrDesc: 'content-desc',
   },
 ];
 
@@ -60,13 +62,25 @@ describe('utils/locator-generation/predicate.js', function () {
         expect(d.getPredicate(doc, 'child-node')).toBe(`${d.labelOrText} == "hello"`);
       });
 
-      it(`should combine attributes if needed (${d.name})`, function () {
+      it(`should combine pairs of attributes if needed (${d.name})`, function () {
         const doc = xmlToDOM(`<xml>
-          <child-node ${d.nameOrId}='child' ${d.labelOrText}='hello'>Hello</child-node>
-          <child-node ${d.nameOrId}='child' ${d.labelOrText}='world'>World</child-node>
-          <child-node ${d.nameOrId}='child2' ${d.labelOrText}='hello'>Hello</child-node>
+          <child ${d.nameOrId}='child' ${d.labelOrText}='hello'>Hello</child>
+          <child ${d.nameOrId}='child2' ${d.labelOrText}='hello'>Hello</child>
+          <child ${d.nameOrId}='child' ${d.labelOrText}='hello2'>Hello</child>
         </xml>`);
-        expect(d.getPredicate(doc, 'child-node')).toBe(`${d.nameOrId} == "child" AND ${d.labelOrText} == "hello"`);
+        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "child" AND ${d.labelOrText} == "hello"`);
+      });
+
+      it(`should combine 3 attributes if needed (${d.name})`, function () {
+        const doc = xmlToDOM(`<xml>
+          <child ${d.nameOrId}='child' ${d.labelOrText}='hello' ${d.valueOrDesc}='world'>Hello</child>
+          <child ${d.nameOrId}='child2' ${d.labelOrText}='hello' ${d.valueOrDesc}='world'>Hello</child>
+          <child ${d.nameOrId}='child' ${d.labelOrText}='hello2' ${d.valueOrDesc}='world'>Hello</child>
+          <child ${d.nameOrId}='child' ${d.labelOrText}='hello' ${d.valueOrDesc}='world2'>Hello</child>
+        </xml>`);
+        expect(d.getPredicate(doc, 'child')).toBe(
+          `${d.nameOrId} == "child" AND ${d.labelOrText} == "hello" AND ${d.valueOrDesc} == "world"`,
+        );
       });
     }
   });
