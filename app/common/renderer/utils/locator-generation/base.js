@@ -53,6 +53,22 @@ export class LocatorGeneratorBase {
   }
 
   /**
+   * Recursively pick all combinations of 'pickCount' items from 'attrNames'
+   * Used when assembling a selector from a combination of node properties
+   *
+   * @param {Array<string>} attrNames list of attributes to pick from
+   * @param {number} pickCount number of attributes to pick
+   * @param {Array<string>} prefix attributes combined so far (tracker for recursive calls)
+   * @returns {Array<Array<string>>} array of all possible 'pickCount'-sized arrays
+   */
+  _choose(attrNames, pickCount, prefix = []) {
+    if (pickCount === 0) {
+      return [prefix];
+    }
+    return attrNames.flatMap((v, i) => this._choose(attrNames.slice(i + 1), pickCount - 1, [...prefix, v]));
+  }
+
+  /**
    * Log an error when a locator strategy fails
    *
    * @param {string} strategy - the locator strategy name

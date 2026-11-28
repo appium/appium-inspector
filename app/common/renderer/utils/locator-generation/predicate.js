@@ -90,21 +90,6 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   }
 
   /**
-   * Recursively pick all combinations of 'pickCount' items from 'attrNames'
-   *
-   * @param {Array<string>} attrNames list of attributes to pick from
-   * @param {number} pickCount number of attributes to pick
-   * @param {Array<string>} prefix attributes combined so far (tracker for recursive calls)
-   * @returns
-   */
-  _choose(attrNames, pickCount, prefix = []) {
-    if (pickCount === 0) {
-      return [prefix];
-    }
-    return attrNames.flatMap((v, i) => this._choose(attrNames.slice(i + 1), pickCount - 1, [...prefix, v]));
-  }
-
-  /**
    * Calculate the optimal predicate string based on a combination of checked attributes
    *
    * @param {Record<string, string>} attrsWithValue map of checked attributes to their non-null values
@@ -120,13 +105,13 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
     const tupleSizes = Array.from({length: attrNames.length - 1}, (_, i) => i + 2);
     // Iterate through all sizes (i.e. tuples of 3 are only checked after *all* tuples of 2)
     for (const tupleSize of tupleSizes) {
-      // Get all possible permutations of the specified tuple size
-      const attrPermutations = this._choose(attrNames, tupleSize);
-      // Iterate through all permutations
-      for (const permutation of attrPermutations) {
+      // Get all possible combinations of the specified tuple size
+      const attrCombinations = this._choose(attrNames, tupleSize);
+      // Iterate through all combinations
+      for (const combination of attrCombinations) {
         const xpathAttrEntries = [];
         const predicateAttrEntries = [];
-        for (const attr of permutation) {
+        for (const attr of combination) {
           xpathAttrEntries.push(`@${attr}="${attrsWithValue[attr]}"`);
           predicateAttrEntries.push(`${attr} == "${attrsWithValue[attr]}"`);
         }
@@ -137,7 +122,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
             return predicateAttrEntries.join(' AND ');
           }
         } catch {
-          // If the XPath does not parse, move to the next attribute pair
+          // If the XPath does not parse, move to the next combination
           continue;
         }
       }
