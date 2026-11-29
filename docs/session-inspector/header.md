@@ -124,11 +124,10 @@ The current context can now be switched by selecting the new context in the drop
 
 ## WebDriver Window Switcher
 
-Use the window button to list and switch between top-level windows or tabs exposed by the
-driver. The button is available in browser sessions, active web contexts, and Windows sessions.
-It retrieves a fresh list of window handles each time you open the menu and marks the current
-window when the driver reports it. Selecting a different handle targets that window and refreshes
-the Inspector view if automatic refresh is enabled.
+Use the window button to list and switch between top-level windows or tabs exposed by the driver.
+The selector retrieves handles when you turn it on and updates them on each Inspector refresh
+while visible. It shows the current window when the driver reports it. Selecting a different
+handle targets that window and refreshes the Inspector view if automatic refresh is enabled.
 
 ## Toggle Automatic Source Refresh
 

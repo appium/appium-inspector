@@ -1,7 +1,5 @@
 import {Divider, Space} from 'antd';
 
-import {PLATFORMS} from '../../../constants/common.js';
-import {NATIVE_APP} from '../../../constants/session-inspector.js';
 import {openLink} from '../../../polyfills.js';
 import ContextControlsGroup from './ContextControlsGroup.jsx';
 import DeviceControlsGroup from './DeviceControls/DeviceControlsGroup.jsx';
@@ -9,7 +7,7 @@ import DriverControlsGroup from './DriverControls/DriverControlsGroup.jsx';
 import GeneralControlsGroup from './GeneralControlsGroup.jsx';
 import SessionQuitControlsGroup from './SessionQuitControlsGroup.jsx';
 import SessionReloadButton from './SessionReloadButton.jsx';
-import WebDriverWindowSwitcher from './WebDriverWindowSwitcher.jsx';
+import WindowHandleControlsGroup from './WindowHandleControlsGroup.jsx';
 
 import styles from './Header.module.css';
 
@@ -32,11 +30,8 @@ const HeaderButtons = (props) => {
     sessionSettings,
     driver,
     methodCallInProgress,
+    observeWindowHandles,
   } = props;
-  const showWindowSwitcher =
-    featureCaps.browserName ||
-    featureCaps.platformName === PLATFORMS.WINDOWS ||
-    (currentContext && currentContext !== NATIVE_APP);
 
   return (
     <div className={styles.headerButtons}>
@@ -60,14 +55,12 @@ const HeaderButtons = (props) => {
           applyClientMethod={applyClientMethod}
           openLink={openLink}
         />
-        {showWindowSwitcher && (
-          <WebDriverWindowSwitcher
-            key={`${driver?.sessionId}:${currentContext}`}
-            applyClientMethod={applyClientMethod}
-            executeDriverCommand={executeDriverCommand}
-            disabled={methodCallInProgress}
-          />
-        )}
+        <WindowHandleControlsGroup
+          key={driver?.sessionId}
+          applyClientMethod={applyClientMethod}
+          observeWindowHandles={observeWindowHandles}
+          disabled={methodCallInProgress}
+        />
         <GeneralControlsGroup {...props} />
         <SessionReloadButton
           autoSessionRestart={autoSessionRestart}

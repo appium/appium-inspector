@@ -336,6 +336,7 @@
   "topmostWindow": "Top-Most Window",
   "allWindows": "All Windows",
   "switchWebDriverWindow": "Switch WebDriver window",
+  "selectWebDriverWindow": "Select a window",
   "loadingWebDriverWindows": "Loading windows…",
   "unableToListWebDriverWindows": "Unable to list windows in this session",
   "noWebDriverWindows": "No windows found",

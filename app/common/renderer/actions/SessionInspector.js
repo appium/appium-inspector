@@ -923,6 +923,13 @@ export function executeDriverCommand(params) {
   };
 }
 
+export function observeWindowHandles(onUpdate) {
+  return (_dispatch, getState) => {
+    const {driver} = getState().inspector;
+    return InspectorDriver.instance(driver).observeWindowHandles(onUpdate);
+  };
+}
+
 export function setAwaitingMjpegStream(isAwaiting) {
   return (dispatch) => {
     dispatch({type: SET_AWAITING_MJPEG_STREAM, isAwaiting});
