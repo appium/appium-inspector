@@ -95,10 +95,10 @@ describe('utils/locator-generation/class-chain.js', function () {
         it(`should handle elements whose attributes have trailing backslashes (${d.name})`, function () {
           const doc = xmlToDOM(
             d.wrap(`<node>
-              <child class='child' ${d.nameOrId}='Folder\\'></child>
+              <child class='child' ${d.nameOrId}='Folder\\\\'></child>
             </node>`),
           );
-          expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "Folder\\\\"\`]`);
+          expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "Folder\\\\\\\\"\`]`);
         });
       });
 

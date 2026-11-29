@@ -85,9 +85,9 @@ describe('utils/locator-generation/predicate.js', function () {
 
       it(`should handle elements whose attributes have trailing backslashes (${d.name})`, function () {
         const doc = xmlToDOM(`<xml>
-          <child class='child' ${d.nameOrId}='Folder\\'></child>
+          <child class='child' ${d.nameOrId}='Folder\\\\'></child>
         </xml>`);
-        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "Folder\\\\"`);
+        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "Folder\\\\\\\\"`);
       });
     }
   });

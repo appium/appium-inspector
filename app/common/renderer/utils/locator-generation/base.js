@@ -3,7 +3,7 @@ import {select as xpathSelect} from 'xpath';
 import {log} from '../logger.js';
 
 /**
- * Base class for locator generators providing shared utilities for uniqueness checking and error logging
+ * Base class for locator generators providing shared utilities
  */
 export class LocatorGeneratorBase {
   /**
@@ -103,6 +103,17 @@ export class LocatorGeneratorBase {
       return [prefix];
     }
     return attrNames.flatMap((v, i) => this._choose(attrNames.slice(i + 1), pickCount - 1, [...prefix, v]));
+  }
+
+  /**
+   * Escape the value of a predicate attribute by doubling any trailing backslashes
+   * Used for both predicate string and class chain generation
+   *
+   * @param {string} attrValue - the attribute value
+   * @returns {string} escaped value
+   */
+  _escapePredicateAttributeValue(attrValue) {
+    return attrValue.replace(/\\+$/, (s) => s + s);
   }
 
   /**

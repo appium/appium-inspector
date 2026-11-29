@@ -116,7 +116,7 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    * @returns {string} escaped value
    */
   _escapeClassChainAttributeValue(attrValue) {
-    return attrValue.replace(/`/g, '``').replace(/\\$/, '\\\\');
+    return this._escapePredicateAttributeValue(attrValue.replace(/`/g, '``'));
   }
 
   /**

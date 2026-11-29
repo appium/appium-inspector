@@ -58,16 +58,6 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   }
 
   /**
-   * Escape the value of a predicate attribute by doubling any trailing backslashes
-   *
-   * @param {string} attrValue - the attribute value
-   * @returns {string} escaped value
-   */
-  _escapePredicateAttributeValue(attrValue) {
-    return attrValue.replace(/\\$/, '\\\\');
-  }
-
-  /**
    * Calculate the optimal predicate string based on any individual checked attribute,
    * while also recording attributes that have values (for use in phase 2, if needed)
    *
