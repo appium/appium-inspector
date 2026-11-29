@@ -12,7 +12,7 @@ export function downloadFile(href: string, filename: string): void {
 
 export type UploadedFileText =
   | {fileName: string; content: string; error?: undefined}
-  | {fileName: string; content?: undefined; error?: string};
+  | {fileName: string; content?: undefined; error: string};
 
 export async function readTextFromUploadedFiles(fileList: File[]): Promise<UploadedFileText[]> {
   const fileReaderPromise = fileList.map((file) => {
@@ -23,11 +23,10 @@ export async function readTextFromUploadedFiles(fileList: File[]): Promise<Uploa
           fileName: file.name,
           content: reader.result as string,
         });
-      reader.onerror = (error) => {
+      reader.onerror = () => {
         resolve({
           fileName: file.name,
-          // TODO(ts): ProgressEvent has no `message`, so this is always undefined (should be `reader.error?.message`)
-          error: (error as unknown as Error).message,
+          error: reader.error?.message ?? 'unknown error',
         });
       };
       reader.readAsText(file);
