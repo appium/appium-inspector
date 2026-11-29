@@ -12,6 +12,8 @@ export default defineConfig({
         vitest: true,
       },
       rules: {
+        'typescript/no-explicit-any': 'warn',
+
         'react/exhaustive-deps': 'warn',
         'react/hook-use-state': 'error',
         'react/jsx-curly-brace-presence': ['error', {props: 'never', children: 'never', propElementValues: 'always'}],

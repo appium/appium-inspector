@@ -44,12 +44,16 @@ Run tests:
 ```bash
 npm run lint
 npm run format:check
+npm run typecheck
 npm run test:unit
 npm run test:integration
 npm run test:e2e
 
-npm run test # lint, unit & integration
+npm run test # lint, typecheck, unit & integration
 ```
+
+The code base is being migrated to TypeScript. New source files must be written in TypeScript
+(`.ts`/`.tsx`) rather than JavaScript.
 
 Build the production version:
 

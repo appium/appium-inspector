@@ -4,11 +4,11 @@ import {SERVER_TYPES} from '../../../app/common/renderer/constants/session-build
 import {VENDOR_MAP} from '../../../app/common/renderer/lib/vendor/map.js';
 
 vi.mock('../../../app/common/renderer/i18next.js', () => ({
-  default: {t: (key, opts) => (opts ? `${key} ${JSON.stringify(opts)}` : key)},
+  default: {t: (key: string, opts?: object) => (opts ? `${key} ${JSON.stringify(opts)}` : key)},
 }));
 
-async function startMozarkSession(form, caps = {}) {
-  const Vendor = VENDOR_MAP[SERVER_TYPES.MOZARK];
+async function startMozarkSession(form: Record<string, unknown>, caps: Record<string, unknown> = {}) {
+  const Vendor = VENDOR_MAP[SERVER_TYPES.MOZARK]!;
   const props = await new Vendor({mozark: form}, caps).apply();
   return {props, caps};
 }
