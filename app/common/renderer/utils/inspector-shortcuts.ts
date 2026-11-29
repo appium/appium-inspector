@@ -1,7 +1,21 @@
+/** The parts of a (React or native) keyboard event used to detect shortcuts */
+export interface ShortcutKeyboardEvent {
+  code: string;
+  defaultPrevented: boolean;
+  repeat: boolean;
+  isComposing: boolean;
+  nativeEvent?: {isComposing?: boolean};
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  preventDefault: () => void;
+}
+
 /**
  * Handle an Inspector shortcut using its physical key code.
  */
-export function handleInspectorShortcut(event, actions) {
+export function handleInspectorShortcut(event: ShortcutKeyboardEvent, actions: Record<string, () => void>): void {
   if (
     event.defaultPrevented ||
     event.repeat ||

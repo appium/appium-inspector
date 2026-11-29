@@ -1,3 +1,5 @@
+import type {LocatorSearchHistoryEntry} from '../types/locator.js';
+
 export const MAX_LOCATOR_SEARCH_HISTORY = 20;
 
 /**
@@ -5,10 +7,10 @@ export const MAX_LOCATOR_SEARCH_HISTORY = 20;
  * deduplicating matching entries and capping the list length.
  */
 export function addLocatorSearchHistoryEntry(
-  searchHistory = [],
-  {strategy, selector} = {},
+  searchHistory: LocatorSearchHistoryEntry[] = [],
+  {strategy, selector}: {strategy?: LocatorSearchHistoryEntry['strategy'] | ''; selector?: string} = {},
   maxEntries = MAX_LOCATOR_SEARCH_HISTORY,
-) {
+): LocatorSearchHistoryEntry[] {
   const currentHistory = Array.isArray(searchHistory) ? searchHistory : [];
   if (!strategy || !selector) {
     return currentHistory;

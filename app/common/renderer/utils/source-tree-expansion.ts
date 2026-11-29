@@ -1,7 +1,11 @@
+import type {SourceTreeNode} from '../types/source.js';
+
 export const MAX_SOURCE_EXPANSION_DEPTH = 10;
 
-export function normalizeSourceExpansionDepth(depth) {
-  return Number.isInteger(depth) && depth >= 1 && depth <= MAX_SOURCE_EXPANSION_DEPTH ? depth : 1;
+export function normalizeSourceExpansionDepth(depth: unknown): number {
+  return typeof depth === 'number' && Number.isInteger(depth) && depth >= 1 && depth <= MAX_SOURCE_EXPANSION_DEPTH
+    ? depth
+    : 1;
 }
 
 /**
@@ -9,11 +13,15 @@ export function normalizeSourceExpansionDepth(depth) {
  * The caller supplies a normalized depth.
  * Existing expansion state, including other branches, is preserved.
  */
-export function expandSourceBranch(node, expandedPaths, depth = 1) {
+export function expandSourceBranch(
+  node: SourceTreeNode | null | undefined,
+  expandedPaths: Iterable<string>,
+  depth = 1,
+): string[] {
   const expanded = new Set(expandedPaths);
-  let level = node ? [node] : [];
+  let level: SourceTreeNode[] = node ? [node] : [];
   for (let levelsLeft = depth; level.length && levelsLeft > 0; levelsLeft--) {
-    const nextLevel = [];
+    const nextLevel: SourceTreeNode[] = [];
     for (const current of level) {
       if (!current.children?.length) {
         continue;

@@ -1,8 +1,17 @@
+import type {NotificationArgsProps} from 'antd';
+
 export const NOTIFICATION_EVENT = 'notificationEvent';
 
-function dispatchNotificationEvent(type, args) {
+export type NotificationType = 'success' | 'error' | 'info' | 'warning' | 'open';
+
+export interface NotificationEventDetail {
+  type: NotificationType;
+  args: NotificationArgsProps;
+}
+
+function dispatchNotificationEvent(type: NotificationType, args: NotificationArgsProps) {
   document.dispatchEvent(
-    new CustomEvent(NOTIFICATION_EVENT, {
+    new CustomEvent<NotificationEventDetail>(NOTIFICATION_EVENT, {
       detail: {
         type,
         args,
@@ -12,19 +21,19 @@ function dispatchNotificationEvent(type, args) {
 }
 
 export const notification = {
-  success: (args) => {
+  success: (args: NotificationArgsProps) => {
     dispatchNotificationEvent('success', args);
   },
-  error: (args) => {
+  error: (args: NotificationArgsProps) => {
     dispatchNotificationEvent('error', args);
   },
-  info: (args) => {
+  info: (args: NotificationArgsProps) => {
     dispatchNotificationEvent('info', args);
   },
-  warning: (args) => {
+  warning: (args: NotificationArgsProps) => {
     dispatchNotificationEvent('warning', args);
   },
-  open: (args) => {
+  open: (args: NotificationArgsProps) => {
     dispatchNotificationEvent('open', args);
   },
 };

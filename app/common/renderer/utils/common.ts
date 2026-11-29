@@ -6,11 +6,8 @@
 /**
  * Returns true if the value is a plain object (created via `{}` or `Object.create(null)`),
  * as opposed to an array, class instance, or other object type.
- *
- * @param {*} value
- * @returns {boolean}
  */
-export function isPlainObject(value) {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (value == null || typeof value !== 'object') {
     return false;
   }
@@ -22,11 +19,8 @@ export function isPlainObject(value) {
  * Returns true when the value has no elements/properties (mirrors lodash's `isEmpty`
  * for the value types actually used in this codebase: null/undefined, strings, arrays,
  * and plain objects).
- *
- * @param {*} value
- * @returns {boolean}
  */
-export function isEmpty(value) {
+export function isEmpty(value: unknown): boolean {
   if (value == null) {
     return true;
   }
@@ -41,12 +35,8 @@ export function isEmpty(value) {
 
 /**
  * Performs a deep equality check between two values (objects, arrays, and primitives).
- *
- * @param {*} a
- * @param {*} b
- * @returns {boolean}
  */
-export function isEqual(a, b) {
+export function isEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) {
     return true;
   }
@@ -59,40 +49,35 @@ export function isEqual(a, b) {
     }
     return a.every((item, index) => isEqual(item, b[index]));
   }
-  const aKeys = Object.keys(a);
-  const bKeys = Object.keys(b);
+  const aRecord = a as Record<string, unknown>;
+  const bRecord = b as Record<string, unknown>;
+  const aKeys = Object.keys(aRecord);
+  const bKeys = Object.keys(bRecord);
   if (aKeys.length !== bKeys.length) {
     return false;
   }
-  return aKeys.every((key) => Object.hasOwn(b, key) && isEqual(a[key], b[key]));
+  return aKeys.every((key) => Object.hasOwn(bRecord, key) && isEqual(aRecord[key], bRecord[key]));
 }
 
-/**
- * Returns a shallow copy of `obj` with the given key(s) removed.
- *
- * @param {Object} obj
- * @param {string|string[]} keys a single key or array of keys to omit
- * @returns {Object}
- */
-export function omit(obj, keys) {
+/** Returns a shallow copy of `obj` with the given key(s) removed. */
+export function omit<T extends object>(obj: T, keys: string | string[]): Partial<T> {
   const keysToOmit = new Set(Array.isArray(keys) ? keys : [keys]);
-  return Object.fromEntries(Object.entries(obj).filter(([key]) => !keysToOmit.has(key)));
+  return Object.fromEntries(Object.entries(obj).filter(([key]) => !keysToOmit.has(key))) as Partial<T>;
 }
 
 /**
  * Creates a debounced version of `func` that delays invoking it until `wait` milliseconds
  * have elapsed since the last time the debounced function was called. The returned function
  * exposes a `cancel()` method to cancel any pending invocation.
- *
- * @param {Function} func
- * @param {number} wait
- * @returns {Function & {cancel: () => void}}
  */
-export function debounce(func, wait = 0) {
-  let timeoutId;
-  let result;
+export function debounce<A extends unknown[], R>(
+  func: (...args: A) => R,
+  wait = 0,
+): ((...args: A) => R | undefined) & {cancel: () => void} {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  let result: R | undefined;
 
-  function debounced(...args) {
+  function debounced(...args: A) {
     clearTimeout(timeoutId);
     timeoutId = setTimeout(() => {
       timeoutId = undefined;

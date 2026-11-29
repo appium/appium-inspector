@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
+import type {SourceNode} from '../../../app/common/renderer/types/source.js';
 import {
   findDOMNodeByPath,
   findJSONElementByPath,
@@ -53,7 +54,7 @@ describe('utils/source-parsing.js', function () {
               <secondF/>
             </firstC>
           </root>
-        </hierarchy>`),
+        </hierarchy>`) as SourceNode,
       );
       expect(foundElement).toEqual({
         children: [],
