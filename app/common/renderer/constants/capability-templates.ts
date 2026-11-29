@@ -4,7 +4,14 @@ const XCUITEST_DOCS = 'https://appium.github.io/appium-xcuitest-driver/latest/gu
 const MAC2_DOCS = 'https://appium.github.io/appium-mac2-driver/latest/getting-started/#creating-a-session';
 const WINCORE_DOCS = 'https://appium.github.io/appium-wincore-driver/latest/guides/examples/';
 
-export const CAPABILITY_TEMPLATES = [
+export interface CapabilityTemplate {
+  id: string;
+  name: string;
+  documentation: string;
+  caps: Record<string, string | boolean>;
+}
+
+export const CAPABILITY_TEMPLATES: CapabilityTemplate[] = [
   {
     id: 'android-uiautomator2-basic',
     name: 'Android (UiAutomator2 / Current App / Device Autoselected)',

@@ -1,4 +1,5 @@
-import {DRIVERS} from './common.js';
+import type {ValueOf} from '../types/utility.js';
+import {DRIVERS, type Driver} from './common.js';
 
 export const W3C_STRATEGIES = {
   // Drivers may not support all of these in native context
@@ -7,7 +8,7 @@ export const W3C_STRATEGIES = {
   PARTIAL_LINK_TEXT: 'partial link text',
   TAG_NAME: 'tag name',
   XPATH: 'xpath',
-};
+} as const;
 
 export const CUSTOM_STRATEGIES = {
   // JSONWP/MJSONWP
@@ -29,7 +30,11 @@ export const CUSTOM_STRATEGIES = {
   ANDROID_VIEWMATCHER: '-android viewmatcher',
   // WinCore
   WIN_UIAUTOMATION: '-windows uiautomation',
-};
+} as const;
+
+export type W3CStrategy = ValueOf<typeof W3C_STRATEGIES>;
+export type CustomStrategy = ValueOf<typeof CUSTOM_STRATEGIES>;
+export type LocatorStrategy = W3CStrategy | CustomStrategy;
 
 export const ALL_STRATEGIES = {...W3C_STRATEGIES, ...CUSTOM_STRATEGIES};
 
@@ -44,9 +49,9 @@ export const RENDERED_STRATEGIES = Object.fromEntries(
     const capitalizedName = nameSplit.map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
     return [v, capitalizedName];
   }),
-);
+) as Record<LocatorStrategy, string>;
 
-export const STRATEGY_DOCS = {
+export const STRATEGY_DOCS: Partial<Record<LocatorStrategy, string>> = {
   [CUSTOM_STRATEGIES.ANDROID_UIAUTOMATOR]:
     'https://appium.github.io/appium-uiautomator2-driver/latest/guides/uiautomator-locator-strategy/',
   [CUSTOM_STRATEGIES.ANDROID_CLASS_CHAIN]:
@@ -65,7 +70,7 @@ export const STRATEGY_DOCS = {
 // Driver-specific mapping
 
 // Strategies shown for drivers not specified below
-export const DEFAULT_STRATEGIES = [
+export const DEFAULT_STRATEGIES: LocatorStrategy[] = [
   CUSTOM_STRATEGIES.ID,
   CUSTOM_STRATEGIES.ACCESSIBILITY_ID,
   CUSTOM_STRATEGIES.NAME,
@@ -74,7 +79,7 @@ export const DEFAULT_STRATEGIES = [
 ];
 
 // https://appium.github.io/appium-uiautomator2-driver/latest/reference/locator-strategies/
-const UIAUTOMATOR2_STRATEGIES = [
+const UIAUTOMATOR2_STRATEGIES: LocatorStrategy[] = [
   CUSTOM_STRATEGIES.ID,
   CUSTOM_STRATEGIES.ACCESSIBILITY_ID,
   CUSTOM_STRATEGIES.CLASS_NAME,
@@ -85,7 +90,7 @@ const UIAUTOMATOR2_STRATEGIES = [
 ];
 
 // https://appium.github.io/appium-espresso-driver/latest/reference/locator-strategies/
-const ESPRESSO_STRATEGIES = [
+const ESPRESSO_STRATEGIES: LocatorStrategy[] = [
   CUSTOM_STRATEGIES.ID,
   CUSTOM_STRATEGIES.ACCESSIBILITY_ID,
   CUSTOM_STRATEGIES.CLASS_NAME,
@@ -98,7 +103,7 @@ const ESPRESSO_STRATEGIES = [
 ];
 
 // https://appium.github.io/appium-xcuitest-driver/latest/reference/locator-strategies/
-const XCUITEST_STRATEGIES = [
+const XCUITEST_STRATEGIES: LocatorStrategy[] = [
   CUSTOM_STRATEGIES.ID,
   CUSTOM_STRATEGIES.ACCESSIBILITY_ID,
   CUSTOM_STRATEGIES.NAME,
@@ -112,7 +117,7 @@ const XCUITEST_STRATEGIES = [
 const MAC2_STRATEGIES = XCUITEST_STRATEGIES;
 
 // https://appium.github.io/appium-wincore-driver/latest/reference/locator-strategies/
-const WINCORE_STRATEGIES = [
+const WINCORE_STRATEGIES: LocatorStrategy[] = [
   CUSTOM_STRATEGIES.ID,
   CUSTOM_STRATEGIES.ACCESSIBILITY_ID,
   CUSTOM_STRATEGIES.NAME,
@@ -124,7 +129,7 @@ const WINCORE_STRATEGIES = [
 ];
 
 // https://github.com/appium/appium-windows-driver/#element-location
-const WINDOWS_STRATEGIES = [
+const WINDOWS_STRATEGIES: LocatorStrategy[] = [
   CUSTOM_STRATEGIES.ID,
   CUSTOM_STRATEGIES.ACCESSIBILITY_ID,
   CUSTOM_STRATEGIES.NAME,
@@ -134,7 +139,7 @@ const WINDOWS_STRATEGIES = [
 ];
 
 // This excludes drivers that only support web contexts
-export const DRIVER_STRATEGIES = {
+export const DRIVER_STRATEGIES: Partial<Record<Driver, LocatorStrategy[]>> = {
   [DRIVERS.ESPRESSO]: ESPRESSO_STRATEGIES,
   [DRIVERS.MAC2]: MAC2_STRATEGIES,
   [DRIVERS.UIAUTOMATOR2]: UIAUTOMATOR2_STRATEGIES,

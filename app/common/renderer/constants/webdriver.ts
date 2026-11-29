@@ -4,11 +4,11 @@ export const DEFAULT_SERVER_PROPS = {
   port: 4723,
   path: '/',
   logLevel: process.env.NODE_ENV === 'development' ? 'info' : 'warn',
-};
+} as const;
 
 // All properties defined on the WDIO browser object
 // https://webdriver.io/docs/api/browser
-export const BROWSER_PROPERTIES = [
+export const BROWSER_PROPERTIES: string[] = [
   'capabilities',
   'requestedCapabilities',
   'sessionId',
@@ -29,11 +29,17 @@ export const BROWSER_PROPERTIES = [
 ];
 
 // Various protocol commands that should not be added to WDSessionDriver
-export const AVOID_CMDS = ['newSession', 'findElement', 'findElements', 'executeScript', 'executeAsyncScript'];
+export const AVOID_CMDS: string[] = [
+  'newSession',
+  'findElement',
+  'findElements',
+  'executeScript',
+  'executeAsyncScript',
+];
 
 // All commands defined in the webdriver protocol that are specific to a single element
 // https://webdriver.io/docs/api/webdriver
-export const ELEMENT_CMDS = [
+export const ELEMENT_CMDS: string[] = [
   // 'findElementFromElement',  // defined as 'findElement' in WDSessionElement
   // 'findElementsFromElement', // defined as 'findElements' in WDSessionElement
   'getElementShadowRoot',

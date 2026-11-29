@@ -1,3 +1,11 @@
+import type {ValueOf} from '../types/utility.js';
+
+/** Breakpoint for a responsive grid: tabs narrower than `maxWidth` px use `colspan` per item */
+export interface GridBreakpoint {
+  maxWidth: number;
+  colspan: number;
+}
+
 export const WINDOW_DIMENSIONS = {
   MIN_IMG_WIDTH_PX: 150,
   // slightly less than the max panel fraction, to avoid the initial image width marginally exceeding it -
@@ -28,7 +36,7 @@ export const DRIVERS = {
   CHROMIUM: 'chromium',
   SAFARI: 'safari',
   GECKO: 'gecko',
-};
+} as const;
 
 // Known values of 'platformName'
 export const PLATFORMS = {
@@ -39,7 +47,10 @@ export const PLATFORMS = {
   MACOS: 'mac',
   WINDOWS: 'windows',
   LINUX: 'linux',
-};
+} as const;
+
+export type Driver = ValueOf<typeof DRIVERS>;
+export type Platform = ValueOf<typeof PLATFORMS>;
 
 // Certain platforms do not support W3C Actions - disable tap/swipe features on those
-export const PLATFORMS_WITHOUT_W3C_ACTIONS = [PLATFORMS.TVOS, PLATFORMS.WATCHOS];
+export const PLATFORMS_WITHOUT_W3C_ACTIONS: string[] = [PLATFORMS.TVOS, PLATFORMS.WATCHOS];

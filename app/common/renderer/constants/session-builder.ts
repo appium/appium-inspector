@@ -1,8 +1,12 @@
+import type {ValueOf} from '../types/utility.js';
+
 export const SESSION_BUILDER_TABS = {
   CAPS_BUILDER: 'new',
   SAVED_CAPS: 'saved',
   ATTACH_TO_SESSION: 'attach',
-};
+} as const;
+
+export type SessionBuilderTab = ValueOf<typeof SESSION_BUILDER_TABS>;
 
 // Below this window width, the JSON preview panel no longer has enough room
 // to sit beside the capability editor/saved sets panel, so it wraps below it instead.
@@ -14,7 +18,9 @@ export const SESSION_FILE_VERSIONS = {
   V1: '1.0',
   V2: 2,
   LATEST: 2,
-};
+} as const;
+
+export type SessionFileVersion = ValueOf<typeof SESSION_FILE_VERSIONS>;
 
 export const DEFAULT_SESSION_NAME = '(unnamed)';
 
@@ -43,7 +49,9 @@ export const SERVER_TYPES = {
   ROBOTACTIONS: 'robotactions',
   ASTROFARM: 'astrofarm',
   MOZARK: 'mozark',
-};
+} as const;
+
+export type ServerType = ValueOf<typeof SERVER_TYPES>;
 
 // The Sauce Labs data centers offered in the server tab, in display order. Each value becomes
 // part of the ondemand hostname, so this list is also the allowlist the Sauce vendor validates
@@ -54,7 +62,9 @@ export const SAUCE_DATA_CENTERS = [
   {value: 'us-east-4', labelKey: 'US-East'},
   {value: 'eu-central-1', labelKey: 'EU-Central'},
   {value: 'asia-south-2', labelKey: 'Asia-South'},
-];
+] as const;
+
+export type SauceDataCenter = (typeof SAUCE_DATA_CENTERS)[number]['value'];
 
 export const SAVED_SESSIONS_TABLE_VALUES = {
   DATE_COLUMN_WIDTH: '105px',
@@ -81,7 +91,9 @@ export const SERVER_ADVANCED_PARAMS = {
   ALLOW_UNAUTHORIZED: 'allowUnauthorized',
   PROXY: 'proxy',
   USE_PROXY: 'useProxy',
-};
+} as const;
+
+export type ServerAdvancedParam = ValueOf<typeof SERVER_ADVANCED_PARAMS>;
 
 export const CAPABILITY_TYPES = {
   TEXT: 'text',
@@ -91,9 +103,11 @@ export const CAPABILITY_TYPES = {
   // historical
   FILE: 'file',
   JSON_OBJECT: 'json_object',
-};
+} as const;
 
-export const STANDARD_W3C_CAPS = [
+export type CapabilityType = ValueOf<typeof CAPABILITY_TYPES>;
+
+export const STANDARD_W3C_CAPS: string[] = [
   'platformName',
   'browserName',
   'browserVersion',
