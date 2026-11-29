@@ -1,5 +1,3 @@
-import {select as xpathSelect} from 'xpath';
-
 import {DRIVERS} from '../../constants/common.js';
 import {isEmpty} from '../common.js';
 import {LocatorGeneratorBase} from './base.js';
@@ -28,24 +26,52 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    */
   generate() {
     try {
-      // If this isn't an element, return empty string
+      // Phase 0: If this isn't an element, return null
       if (!this._isValidElementNode()) {
-        return '';
+        return null;
       }
 
-      // If this is a root node, return null
+      // Phase 1: If this is a root node, return null
       if (this._isRootNode()) {
         return null;
       }
 
-      // Try to find a class chain based on attributes
-      const attributeBasedChain = this._tryAttributeBasedClassChain();
-      if (attributeBasedChain) {
-        return attributeBasedChain;
+      // Phase 1.5: Set up variables for tracking the best result so far
+      let bestClassChain;
+      let bestIndex = Number.MAX_SAFE_INTEGER;
+
+      // Phase 2: Check individual attributes
+      const {singleAttrClassChain, singleAttrIndex, attrsWithValue} = this._findBestSingleAttributeClassChain();
+      if (singleAttrClassChain && singleAttrIndex >= 0) {
+        if (singleAttrIndex === 0) {
+          return singleAttrClassChain;
+        }
+        bestClassChain = singleAttrClassChain;
+        bestIndex = singleAttrIndex;
       }
 
-      // Fall back to hierarchical class chain based on DOM position
-      return this._buildHierarchicalClassChain();
+      // Phase 3: Check combinations of attributes (if any are possible)
+      const {multiAttrClassChain, multiAttrIndex} = this._findBestMultiAttributeClassChain(attrsWithValue);
+      if (multiAttrClassChain && multiAttrIndex >= 0) {
+        if (multiAttrIndex === 0) {
+          return multiAttrClassChain;
+        } else if (multiAttrIndex < bestIndex) {
+          bestClassChain = multiAttrClassChain;
+          bestIndex = multiAttrIndex;
+        }
+      }
+
+      // Phase 4: Build hierarchical class chain based on DOM position
+      const {hierarchicalClassChain, hierarchicalIndex} = this._buildHierarchicalClassChain();
+      if (hierarchicalIndex === 0) {
+        return hierarchicalClassChain;
+      } else if (hierarchicalIndex < bestIndex) {
+        bestClassChain = hierarchicalClassChain;
+        bestIndex = hierarchicalIndex;
+      }
+
+      // Phase 5: Return the best tracked result (index is guaranteed to be above 0)
+      return `${bestClassChain}[${bestIndex}]`;
     } catch (error) {
       this._logLocatorError('class chain', error);
       return null;
@@ -65,109 +91,154 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    * @returns {boolean} true if the node is root
    */
   _isRootNode() {
-    const rootNodeClass = this._isUiA2 ? 'hierarchy' : 'XCUIElementTypeApplication';
-    return this._nodeClass === rootNodeClass;
+    const rootNodeTag = this._isUiA2 ? 'hierarchy' : 'XCUIElementTypeApplication';
+    return this._domNode.tagName === rootNodeTag;
   }
 
   /**
-   * Build a class chain expression from a single attribute
-   * If the attribute value contains backticks, they must be escaped by doubling
+   * Build an XPath expression from the given attributes
+   * UiAutomator2 requires the class attribute instead of tag due to class chain matching rules
    *
-   * @param {string} attrName - the attribute name
-   * @param {string} attrValue - the attribute value
-   * @returns {string} the class chain expression
-   */
-  _buildClassChainFromAttribute(attrName, attrValue) {
-    const escapedValue = attrValue.includes('`') ? attrValue.replace(/`/g, '``') : attrValue;
-    return `**/${this._nodeClass}[\`${attrName} == "${escapedValue}"\`]`;
-  }
-
-  /**
-   * Build an XPath expression to check uniqueness of an attribute
-   *
-   * @param {string} attrName - the attribute name
-   * @param {string} attrValue - the attribute value
+   * @param {Array<Array<string>>} attrsList - array of tuples with attribute names and values
    * @returns {string} the XPath expression
    */
-  _buildUniquenessXPath(attrName, attrValue) {
+  _buildXPathFromAttributes(attrsList) {
+    const concatenatedAttrs = attrsList.map((attr) => `@${attr[0]}="${attr[1]}"`).join(' and ');
     return this._isUiA2
-      ? `//*[@class="${this._nodeClass}" and @${attrName}="${attrValue}"]`
-      : `//${this._nodeClass}[@${attrName}="${attrValue}"]`;
+      ? `//*[@class="${this._nodeClass}" and ${concatenatedAttrs}]`
+      : `//${this._nodeClass}[${concatenatedAttrs}]`;
   }
 
   /**
-   * Build a class chain with index qualifier for non-unique matches
+   * Escape the value of a class chain attribute by doubling any backticks and trailing backslashes
    *
-   * @param {string} classChain - the base class chain
-   * @param {number} index - the index of the node in the matching set
-   * @returns {string} the class chain with index qualifier
+   * @param {string} attrValue - the attribute value
+   * @returns {string} escaped value
    */
-  _buildClassChainWithIndex(classChain, index) {
-    return `${classChain}[${index + 1}]`;
+  _escapeClassChainAttributeValue(attrValue) {
+    return this._escapeTrailingBackslashes(attrValue.replace(/`/g, '``'));
   }
 
   /**
-   * Try to find a unique class chain based on attributes
+   * Build a class chain expression from the given attributes
    *
-   * @returns {string|undefined} the class chain if found, undefined otherwise
+   * @param {Array<Array<string>>} attrsList - array of tuples with attribute names and values
+   * @returns {string} the class chain expression
    */
-  _tryAttributeBasedClassChain() {
+  _buildClassChainFromAttributes(attrsList) {
+    const convertedAttrs = attrsList.map((attr) => `${attr[0]} == "${this._escapeClassChainAttributeValue(attr[1])}"`);
+    return `**/${this._nodeClass}[\`${convertedAttrs.join(' AND ')}\`]`;
+  }
+
+  /**
+   * Calculate the optimal class chain string based on any individual checked attribute,
+   * while also recording attributes that have values (for use in phase 3, if needed)
+   *
+   * @returns {{singleAttrClassChain?: string, singleAttrIndex?: number, attrsWithValue?: Record<string, string>}} best class chain and its index, and/or
+   * map of attributes to their non-empty values
+   */
+  _findBestSingleAttributeClassChain() {
+    const attrsWithValue = {};
+    let bestSingleAttrClassChain;
+    let bestSingleAttrIndex;
+
     for (const attrName of this._checkedAttributes) {
       const attrValue = this._domNode.getAttribute(attrName);
       if (isEmpty(attrValue)) {
         continue;
       }
-
-      const xpath = this._buildUniquenessXPath(attrName, attrValue);
-      let othersWithAttr;
-
-      // If the XPath does not parse or fails, move to the next attribute
-      try {
-        othersWithAttr = xpathSelect(xpath, this._doc);
-        if (othersWithAttr.length < 1) {
-          continue;
-        }
-      } catch {
+      const nodeIndex = this._determineXpathUniqueness(this._buildXPathFromAttributes([[attrName, attrValue]]));
+      if (nodeIndex === undefined) {
         continue;
       }
-
-      // Build the class chain from this attribute
-      let classChain = this._buildClassChainFromAttribute(attrName, attrValue);
-
-      // If the attribute isn't unique, add index qualifier
-      if (othersWithAttr.length > 1) {
-        const index = othersWithAttr.indexOf(this._domNode);
-        classChain = this._buildClassChainWithIndex(classChain, index);
+      // At this point the attribute is confirmed to have a value, and can be found using XPath - store it
+      attrsWithValue[attrName] = attrValue;
+      const nodeClassChain = this._buildClassChainFromAttributes([[attrName, attrValue]]);
+      if (nodeIndex === 0) {
+        // Optimal class chain found - return it without the recorded attributes
+        return {singleAttrClassChain: nodeClassChain, singleAttrIndex: nodeIndex};
       }
 
-      return classChain;
+      // Store the current semi-unique class chain and its index only if its index
+      // is better (lower) than any previously found semi-unique class chain.
+      // This is not guaranteed to be the best option if parent nodes will also be required,
+      // but it is still better than just saving the first one.
+      if (!bestSingleAttrIndex || nodeIndex < bestSingleAttrIndex) {
+        bestSingleAttrClassChain = nodeClassChain;
+        bestSingleAttrIndex = nodeIndex;
+      }
     }
+    // No single attribute is unique - return the best match plus the recorded attributes
+    return {singleAttrClassChain: bestSingleAttrClassChain, singleAttrIndex: bestSingleAttrIndex, attrsWithValue};
+  }
 
-    return undefined;
+  /**
+   * Calculate the optimal class chain based on a combination of checked attributes
+   *
+   * @param {Record<string, string>} attrsWithValue map of checked attributes to their non-null values
+   * @returns {{multiAttrClassChain?: string, multiAttrIndex?: number}} best class chain and its index, or empty object
+   */
+  _findBestMultiAttributeClassChain(attrsWithValue) {
+    let bestMultiAttrClassChain;
+    let bestMultiAttrIndex;
+
+    const attrNames = Object.keys(attrsWithValue);
+    if (attrNames.length < 2) {
+      // at most one of the checked attributes has a value - no combinations possible
+      return {};
+    }
+    // Get all possible attribute tuple sizes (e.g. 3 attributes can have tuples of 2 or 3)
+    const tupleSizes = Array.from({length: attrNames.length - 1}, (_, i) => i + 2);
+    // Iterate through all sizes (i.e. tuples of 3 are only checked after *all* tuples of 2)
+    for (const tupleSize of tupleSizes) {
+      // Get all possible combinations of the specified tuple size
+      const attrCombinations = this._choose(attrNames, tupleSize);
+      // Iterate through all combinations
+      for (const combination of attrCombinations) {
+        const attrEntries = combination.map((attr) => [attr, attrsWithValue[attr]]);
+        const nodeIndex = this._determineXpathUniqueness(this._buildXPathFromAttributes(attrEntries));
+        if (nodeIndex === undefined) {
+          continue;
+        }
+        const nodeClassChain = this._buildClassChainFromAttributes(attrEntries);
+        if (nodeIndex === 0) {
+          // Optimal class chain found - return it without the recorded attributes
+          return {multiAttrClassChain: nodeClassChain, multiAttrIndex: nodeIndex};
+        }
+
+        // Track the best class chain/index so far, same as for the single attribute check
+        if (!bestMultiAttrIndex || nodeIndex < bestMultiAttrIndex) {
+          bestMultiAttrClassChain = nodeClassChain;
+          bestMultiAttrIndex = nodeIndex;
+        }
+      }
+    }
+    // No attribute combination is unique - return the best match
+    return {multiAttrClassChain: bestMultiAttrClassChain, multiAttrIndex: bestMultiAttrIndex};
   }
 
   /**
    * Build a hierarchical class chain based on the node's position in the DOM tree
    *
-   * @returns {string} hierarchical class chain for this node
+   * @returns {{hierarchicalClassChain: string, hierarchicalIndex: number}} best class chain and its index
    */
   _buildHierarchicalClassChain() {
-    let classChain = this._nodeClass;
-    const siblings = this._isUiA2 ? this._getSiblingsWithSameClass() : this._getSiblingsWithSameTag();
+    let hierarchicalClassChain = this._nodeClass;
+    let hierarchicalIndex = 0;
 
     // Add index if there are multiple siblings with the same tag
+    const siblings = this._isUiA2 ? this._getSiblingsWithSameClass() : this._getSiblingsWithSameTag();
     if (siblings.length > 1) {
-      const index = siblings.indexOf(this._domNode);
-      classChain += `[${index + 1}]`;
+      hierarchicalIndex = siblings.indexOf(this._domNode) + 1;
     }
 
     // Recursively build parent path and prepend it
     const parentStep = new ClassChainGenerator(this._doc, this._domNode.parentNode, this._driver).generate();
     if (parentStep === null) {
-      // reached root node - return existing chain without delimiting slash
-      return classChain;
+      // parent is a root node or not a valid element - return existing chain without delimiting slash
+      return {hierarchicalClassChain, hierarchicalIndex};
     }
-    return parentStep + '/' + classChain;
+    return {hierarchicalClassChain: parentStep + '/' + hierarchicalClassChain, hierarchicalIndex};
   }
 
   /**

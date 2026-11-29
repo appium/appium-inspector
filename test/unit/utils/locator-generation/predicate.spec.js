@@ -82,6 +82,13 @@ describe('utils/locator-generation/predicate.js', function () {
           `${d.nameOrId} == "child" AND ${d.labelOrText} == "hello" AND ${d.valueOrDesc} == "world"`,
         );
       });
+
+      it(`should handle elements whose attributes have trailing backslashes (${d.name})`, function () {
+        const doc = xmlToDOM(`<xml>
+          <child class='child' ${d.nameOrId}='Folder\\\\'></child>
+        </xml>`);
+        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "Folder\\\\\\\\"`);
+      });
     }
   });
 });
