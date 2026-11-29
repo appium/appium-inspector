@@ -1,3 +1,16 @@
+import type {GridBreakpoint} from './common.js';
+
+export interface CommandParam {
+  name: string;
+  required: boolean;
+}
+
+export interface CommandDefinition {
+  params?: CommandParam[];
+  /** Refresh the source and screenshot after the command is executed */
+  refresh?: boolean;
+}
+
 /**
  * Only used for the dynamic commands map.
  * Not all Appium commands exist in WDIO, and for those that do, they may have different names.
@@ -9,7 +22,7 @@
  * * WDIO or Appium adds a new command that already exists in the other tool
  * * WDIO or Appium changes the name of any command in this list
  */
-export const APPIUM_TO_WD_COMMANDS = {
+export const APPIUM_TO_WD_COMMANDS: Record<string, string> = {
   // WDIO WebDriver standard protocol commands
   // https://webdriver.io/docs/api/webdriver
   // createSession: 'newSession', // not applicable for Commands tab
@@ -141,7 +154,7 @@ export const APPIUM_TO_WD_COMMANDS = {
  * so the WDIO formats must be explicitly defined.
  * Any URL parameters are excluded, as they are handled separately.
  */
-export const COMMANDS_WITH_MISMATCHED_PARAMS = {
+export const COMMANDS_WITH_MISMATCHED_PARAMS: Record<string, CommandParam[]> = {
   execute: [
     // The WebDriver spec requires 'args' to be an array
     // (https://w3c.github.io/webdriver/#dfn-extract-the-script-arguments-from-a-request),
@@ -177,7 +190,7 @@ export const COMMANDS_WITH_MISMATCHED_PARAMS = {
  * Only used for the static commands map.
  * Commonly used commands not hidden under a collapse.
  */
-export const TOP_LEVEL_COMMANDS = {
+export const TOP_LEVEL_COMMANDS: Record<string, CommandDefinition> = {
   executeScript: {
     params: [
       {name: 'script', required: true},
@@ -196,7 +209,7 @@ export const TOP_LEVEL_COMMANDS = {
  *
  * NOTE: When changing top-level categories, update `en/translation.json`
  */
-export const COMMAND_DEFINITIONS = {
+export const COMMAND_DEFINITIONS: Record<string, Record<string, CommandDefinition>> = {
   Session: {
     status: {},
     getSession: {},
@@ -327,7 +340,7 @@ export const COMMAND_UPDATE_SETTINGS = 'updateSettings';
  * if the width of the Commands tab in pixels is below maxWidth.
  * The maxWidth values target around 200px minimum width for a button (including padding).
  */
-export const COMMANDS_GRID_BREAKPOINTS = [
+export const COMMANDS_GRID_BREAKPOINTS: GridBreakpoint[] = [
   {maxWidth: 400, colspan: 24},
   {maxWidth: 600, colspan: 12},
   {maxWidth: 800, colspan: 8},
@@ -342,7 +355,7 @@ export const COMMANDS_GRID_BREAKPOINTS = [
  * Similar to COMMANDS_GRID_BREAKPOINTS, but due to execute methods having longer names,
  * these maxWidth values target around 250px minimum width for a button (including padding).
  */
-export const EXECUTE_METHODS_GRID_BREAKPOINTS = [
+export const EXECUTE_METHODS_GRID_BREAKPOINTS: GridBreakpoint[] = [
   {maxWidth: 500, colspan: 24},
   {maxWidth: 750, colspan: 12},
   {maxWidth: 1000, colspan: 8},

@@ -1,3 +1,5 @@
+import type {InitOptions} from 'i18next';
+
 export const languageList = [
   {name: 'Arabic', code: 'ar', original: 'العربية'},
   {name: 'Chinese Simplified', code: 'zh-CN', original: '中文简体'},
@@ -21,9 +23,11 @@ export const languageList = [
   {name: 'Telugu', code: 'te', original: 'తెలుగు'},
   {name: 'Turkish', code: 'tr', original: 'Türk'},
   {name: 'Ukrainian', code: 'uk', original: 'Українська'},
-];
+] as const;
 
-export const fallbackLng = 'en';
+export type LanguageCode = (typeof languageList)[number]['code'];
+
+export const fallbackLng = 'en' satisfies LanguageCode;
 
 export const commonI18NextOptions = {
   // debug: true,
@@ -34,4 +38,4 @@ export const commonI18NextOptions = {
   load: 'currentOnly',
   fallbackLng,
   supportedLngs: languageList.map((language) => language.code),
-};
+} satisfies InitOptions;

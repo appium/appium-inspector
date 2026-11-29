@@ -1,5 +1,7 @@
 // Constants for driver-specific values
 
+import type {ValueOf} from '../types/utility.js';
+
 /**
  * Supported values for the XCUITest driver's 'mobile: pressButton' extension on iOS.
  * The Inspector only applies constraints for the device category and OS version:
@@ -15,7 +17,7 @@ export const XCUITEST_IOS_BUTTONS = {
   ACTION: 'action',
   // iOS 16+ supported real devices only
   CAMERA: 'camera',
-};
+} as const;
 
 /**
  * Supported values for the XCUITest driver's 'mobile: pressButton' extension on tvOS.
@@ -36,7 +38,7 @@ export const XCUITEST_TVOS_BUTTONS = {
   FOUR_COLORS: 'fourcolors',
   ONE_TWO_THREE: 'onetwothree',
   TV_PROVIDER: 'tvprovider',
-};
+} as const;
 
 /**
  * Supported values for the XCUITest driver's 'mobile: pressButton' extension on watchOS.
@@ -45,7 +47,7 @@ export const XCUITEST_WATCHOS_BUTTONS = {
   HOME: 'home',
   // Supported devices only
   ACTION: 'action',
-};
+} as const;
 
 /**
  * Supported values for the XCUITest driver's 'mobile: performHandGesture' extension.
@@ -55,7 +57,7 @@ export const XCUITEST_WATCHOS_GESTURES = {
   DOUBLE_TAP: 'doubleTap',
   // watchOS 26+ only
   FLICK: 'flick',
-};
+} as const;
 
 /**
  * Minimum iOS version that supports the action and camera buttons
@@ -85,4 +87,10 @@ export const UIA2_WINDOW_STRATEGIES = {
    * Name of the strategy used when 'enableMultiWindows' is set
    */
   ALL: 'all',
-};
+} as const;
+
+export type XcuitestIosButton = ValueOf<typeof XCUITEST_IOS_BUTTONS>;
+export type XcuitestTvosButton = ValueOf<typeof XCUITEST_TVOS_BUTTONS>;
+export type XcuitestWatchosButton = ValueOf<typeof XCUITEST_WATCHOS_BUTTONS>;
+export type XcuitestWatchosGesture = ValueOf<typeof XCUITEST_WATCHOS_GESTURES>;
+export type Uia2WindowStrategy = ValueOf<typeof UIA2_WINDOW_STRATEGIES>;
