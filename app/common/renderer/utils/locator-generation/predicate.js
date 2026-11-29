@@ -78,7 +78,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
         const foundResults = xpathSelect(`//*[@${attrName}="${attrValue}"]`, this._doc);
         if (foundResults.length === 1) {
           // Optimal string found - return it without the recorded attributes
-          return {optimalPredicate: `${attrName} == "${this._escapePredicateAttributeValue(attrValue)}"`};
+          return {optimalPredicate: `${attrName} == "${this._escapeTrailingBackslashes(attrValue)}"`};
         }
       } catch {
         // If the XPath does not parse, move to the next attribute
@@ -113,7 +113,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
         const predicateAttrEntries = [];
         for (const attr of combination) {
           xpathAttrEntries.push(`@${attr}="${attrsWithValue[attr]}"`);
-          predicateAttrEntries.push(`${attr} == "${this._escapePredicateAttributeValue(attrsWithValue[attr])}"`);
+          predicateAttrEntries.push(`${attr} == "${this._escapeTrailingBackslashes(attrsWithValue[attr])}"`);
         }
         try {
           const foundResults = xpathSelect(`//*[${xpathAttrEntries.join(' and ')}]`, this._doc);

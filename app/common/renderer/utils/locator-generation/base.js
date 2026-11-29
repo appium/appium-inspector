@@ -106,13 +106,13 @@ export class LocatorGeneratorBase {
   }
 
   /**
-   * Escape the value of a predicate attribute by doubling any trailing backslashes
+   * Escapes any trailing backslashes by doubling them
    * Used for both predicate string and class chain generation
    *
    * @param {string} attrValue - the attribute value
    * @returns {string} escaped value
    */
-  _escapePredicateAttributeValue(attrValue) {
+  _escapeTrailingBackslashes(attrValue) {
     return attrValue.replace(/\\+$/, (s) => s + s);
   }
 
