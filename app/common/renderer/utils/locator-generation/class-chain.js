@@ -31,9 +31,9 @@ class ClassChainGenerator extends LocatorGeneratorBase {
         return null;
       }
 
-      // Phase 1: If this is a root node, return empty string
+      // Phase 1: If this is a root node, return null
       if (this._isRootNode()) {
-        return '';
+        return null;
       }
 
       // Phase 1.5: Set up variables for tracking the best result so far
@@ -91,8 +91,8 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    * @returns {boolean} true if the node is root
    */
   _isRootNode() {
-    const rootNodeClass = this._isUiA2 ? 'hierarchy' : 'XCUIElementTypeApplication';
-    return this._nodeClass === rootNodeClass;
+    const rootNodeTag = this._isUiA2 ? 'hierarchy' : 'XCUIElementTypeApplication';
+    return this._domNode.tagName === rootNodeTag;
   }
 
   /**
@@ -110,13 +110,13 @@ class ClassChainGenerator extends LocatorGeneratorBase {
   }
 
   /**
-   * Escape the value of a class chain attribute by doubling any backticks
+   * Escape the value of a class chain attribute by doubling any backticks and trailing backslashes
    *
    * @param {string} attrValue - the attribute value
    * @returns {string} escaped value
    */
   _escapeClassChainAttributeValue(attrValue) {
-    return attrValue.includes('`') ? attrValue.replace(/`/g, '``') : attrValue;
+    return attrValue.replace(/`/g, '``').replace(/\\$/, '\\\\');
   }
 
   /**
@@ -234,8 +234,8 @@ class ClassChainGenerator extends LocatorGeneratorBase {
 
     // Recursively build parent path and prepend it
     const parentStep = new ClassChainGenerator(this._doc, this._domNode.parentNode, this._driver).generate();
-    if (parentStep === '') {
-      // reached root node - return existing chain without delimiting slash
+    if (parentStep === null) {
+      // parent is a root node or not a valid element - return existing chain without delimiting slash
       return {hierarchicalClassChain, hierarchicalIndex};
     }
     return {hierarchicalClassChain: parentStep + '/' + hierarchicalClassChain, hierarchicalIndex};

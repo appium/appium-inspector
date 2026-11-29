@@ -58,6 +58,16 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   }
 
   /**
+   * Escape the value of a predicate attribute by doubling any trailing backslashes
+   *
+   * @param {string} attrValue - the attribute value
+   * @returns {string} escaped value
+   */
+  _escapePredicateAttributeValue(attrValue) {
+    return attrValue.replace(/\\$/, '\\\\');
+  }
+
+  /**
    * Calculate the optimal predicate string based on any individual checked attribute,
    * while also recording attributes that have values (for use in phase 2, if needed)
    *
@@ -78,7 +88,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
         const foundResults = xpathSelect(`//*[@${attrName}="${attrValue}"]`, this._doc);
         if (foundResults.length === 1) {
           // Optimal string found - return it without the recorded attributes
-          return {optimalPredicate: `${attrName} == "${attrValue}"`};
+          return {optimalPredicate: `${attrName} == "${this._escapePredicateAttributeValue(attrValue)}"`};
         }
       } catch {
         // If the XPath does not parse, move to the next attribute
@@ -113,7 +123,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
         const predicateAttrEntries = [];
         for (const attr of combination) {
           xpathAttrEntries.push(`@${attr}="${attrsWithValue[attr]}"`);
-          predicateAttrEntries.push(`${attr} == "${attrsWithValue[attr]}"`);
+          predicateAttrEntries.push(`${attr} == "${this._escapePredicateAttributeValue(attrsWithValue[attr])}"`);
         }
         try {
           const foundResults = xpathSelect(`//*[${xpathAttrEntries.join(' and ')}]`, this._doc);

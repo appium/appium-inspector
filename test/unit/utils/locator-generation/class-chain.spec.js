@@ -91,6 +91,15 @@ describe('utils/locator-generation/class-chain.js', function () {
           );
           expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "TICK\`\`IS\`\`\`\`HERE"\`]`);
         });
+
+        it(`should handle elements whose attributes have trailing backslashes (${d.name})`, function () {
+          const doc = xmlToDOM(
+            d.wrap(`<node>
+              <child class='child' ${d.nameOrId}='Folder\\'></child>
+            </node>`),
+          );
+          expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "Folder\\\\"\`]`);
+        });
       });
 
       describe('using the node, siblings and parents', function () {
@@ -130,6 +139,19 @@ describe('utils/locator-generation/class-chain.js', function () {
             </node>`),
           );
           expect(d.getCc(doc, 'grandchild')).toBe(`**/child[\`${d.nameOrId} == "foo"\`]/grandchild`);
+        });
+
+        it(`should ignore the root hierarchy element without class for UiAutomator2`, function ({skip}) {
+          skip(d.name !== 'UIAutomator2', 'Only relevant for UiAutomator2 driver');
+          const doc = xmlToDOM(`<hierarchy>
+            <child class='child'>
+              <grandchild class='grandchild' ${d.nameOrId}='grandchild'>Hello</grandchild>
+            </child>
+            <child class='child'>
+              <grandchild class='grandchild' ${d.nameOrId}='grandchild'>World</grandchild>
+            </child>
+          </hierarchy>`);
+          expect(d.getCc(doc, 'grandchild')).toBe(`child[1]/grandchild`);
         });
 
         it(`should build full hierarchy if neither the node nor its ancestors have any unique class chain attributes (${d.name})`, function () {
