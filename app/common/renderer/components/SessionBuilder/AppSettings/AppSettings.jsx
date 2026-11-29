@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import ChangeLanguage from './ChangeLanguage.jsx';
+import RefreshOptions from './RefreshOptions.jsx';
 import ToggleTheme from './ToggleTheme.jsx';
 
 const AppSettings = () => {
@@ -26,6 +27,7 @@ const AppSettings = () => {
         centered
       >
         <Form styles={{label: {fontSize: '16px'}}} layout="vertical">
+          <RefreshOptions />
           <ToggleTheme />
           <ChangeLanguage />
         </Form>

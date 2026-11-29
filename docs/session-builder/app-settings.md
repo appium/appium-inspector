@@ -9,6 +9,12 @@ The application settings can be accessed using the button in the top-right of th
 
 ![App Settings Button](assets/images/app-settings.png)
 
+## Refresh Options
+
+By default, when refreshing the app source/screenshot, the Inspector requests the screenshot before
+the source. It is possible to reverse this order, which can help reduce potential source/screenshot
+mismatches, in case the screenshot updates while the source is still loading.
+
 ## Theme
 
 By default, the Inspector follows the system theme, but it is possible to explicitly switch to

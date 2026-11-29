@@ -4,8 +4,8 @@ import {
   areAttrAndValueUnique,
   getSimpleSuggestedLocators,
   isTagUnique,
-} from '../../../app/common/renderer/utils/locator-generation/simple.js';
-import {xmlToDOM} from '../../../app/common/renderer/utils/source-parsing.js';
+} from '../../../../app/common/renderer/utils/locator-generation/simple.js';
+import {xmlToDOM} from '../../../../app/common/renderer/utils/source-parsing.js';
 
 describe('utils/locator-generation/simple.js', function () {
   describe('#isTagUnique', function () {
@@ -165,6 +165,30 @@ describe('utils/locator-generation/simple.js', function () {
             </root>`),
           )['class name'],
         ).toBeUndefined();
+      });
+
+      it('should find Windows UI Automation locators', function () {
+        const locators = getSimpleSuggestedLocators({
+          attributes: {AutomationId: 'btnSave', Name: 'Save', ClassName: 'Button', RuntimeId: '42.1234.4.5'},
+        });
+        expect(locators['accessibility id']).toBe('btnSave');
+        expect(locators.name).toBe('Save');
+        expect(locators['class name']).toBe('Button');
+        // RuntimeId changes with every run of the application: never suggested
+        expect(locators.id).toBeUndefined();
+      });
+
+      it('should not find Windows UI Automation locators that are not unique', function () {
+        const locators = getSimpleSuggestedLocators(
+          {attributes: {AutomationId: 'btnSave', Name: 'OK', ClassName: 'Button'}},
+          xmlToDOM(`<Window>
+            <Button AutomationId='btnSave' Name='OK' ClassName='Button'></Button>
+            <Button AutomationId='btnCancel' Name='OK' ClassName='Button'></Button>
+          </Window>`),
+        );
+        expect(locators['accessibility id']).toBe('btnSave');
+        expect(locators.name).toBeUndefined();
+        expect(locators['class name']).toBeUndefined();
       });
 
       it('should not use any non-native context locator strategies', function () {

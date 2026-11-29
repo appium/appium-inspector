@@ -1,7 +1,7 @@
 import cssEscape from 'css.escape';
 import XPath from 'xpath';
 
-import {LOCATOR_STRATEGIES as STRATEGIES} from '../../constants/session-inspector.js';
+import {ALL_STRATEGIES as STRATEGIES} from '../../constants/locator-strategies.js';
 import {isEmpty} from '../common.js';
 
 /**
@@ -18,6 +18,10 @@ class SimpleLocatorGenerator {
     ['resource-id', STRATEGIES.ID],
     ['class', STRATEGIES.CLASS_NAME],
     ['type', STRATEGIES.CLASS_NAME],
+    // Windows UI Automation (windows / wincore drivers). RuntimeId is not used: it changes every run.
+    ['AutomationId', STRATEGIES.ACCESSIBILITY_ID],
+    ['Name', STRATEGIES.NAME],
+    ['ClassName', STRATEGIES.CLASS_NAME],
   ];
 
   /**
