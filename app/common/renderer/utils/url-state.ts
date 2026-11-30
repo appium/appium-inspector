@@ -53,13 +53,14 @@ export function sanitizeUrlState(state: unknown): {state: UrlState; dropped: str
       allowed.serverType = value;
     } else if (key === 'server' && isPlainObject(value)) {
       for (const [serverType, config] of Object.entries(value)) {
-        const fields = URL_SERVER_FIELDS[serverType];
+        // own properties only, so names like `constructor` are not treated as server types
+        const fields = Object.hasOwn(URL_SERVER_FIELDS, serverType) ? URL_SERVER_FIELDS[serverType] : undefined;
         if (!fields || !isPlainObject(config)) {
           dropped.push(`server.${serverType}`);
           continue;
         }
         for (const [field, fieldValue] of Object.entries(config)) {
-          if (field in fields && hasFieldType(fields, field, fieldValue)) {
+          if (Object.hasOwn(fields, field) && hasFieldType(fields, field, fieldValue)) {
             const server = (allowed.server ??= {}) as Record<string, Record<string, unknown>>;
             (server[serverType] ??= {})[field] = fieldValue;
           } else {
