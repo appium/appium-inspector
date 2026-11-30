@@ -24,7 +24,7 @@ export function parseSessionFileContents(sessionFileString: string): SessionFile
   } catch {
     return logParsingError('file is not valid JSON');
   }
-  const updatedSessionJSON = migrateSessionJSON(sessionJSON as Record<string, unknown>);
+  const updatedSessionJSON = migrateSessionJSON(sessionJSON);
   return validateSessionJSON(updatedSessionJSON);
 }
 
@@ -53,7 +53,10 @@ export function validateSessionJSON(sessionJSON: Record<string, unknown> | null)
  * @param sessionJSON session file contents in JSON
  * @returns migrated JSON, or null if any validations failed
  */
-export function migrateSessionJSON(sessionJSON: Record<string, unknown>): Record<string, unknown> | null {
+export function migrateSessionJSON(sessionJSON: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(sessionJSON)) {
+    return logParsingError('file is not a JSON object');
+  }
   // First validate if the version field exists
   if (!('version' in sessionJSON)) {
     return logParsingError("'version' property is missing");

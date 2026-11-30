@@ -160,6 +160,10 @@ describe('utils/sessionfile-parsing.js', function () {
       expect(parseSessionFileContents('not json')).toBeNull();
     });
 
+    it.each(['null', '5', '"text"', '[]'])('should return null for non-object JSON %s', (contents) => {
+      expect(parseSessionFileContents(contents)).toBeNull();
+    });
+
     it('should work for a valid v1 session file', function () {
       const v1 = JSON.stringify({
         version: SESSION_FILE_VERSIONS.V1,
