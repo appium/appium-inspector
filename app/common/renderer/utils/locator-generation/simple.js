@@ -16,6 +16,7 @@ class SimpleLocatorGenerator {
   /**
    * @param {Record<string, string|object>} elementProps relevant element properties
    * @param {Document} sourceDoc - the source document
+   * @param {string} automationName
    */
   constructor(elementProps, sourceDoc, automationName) {
     this._doc = sourceDoc;
