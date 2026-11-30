@@ -1,3 +1,4 @@
+import type {GesturePointer} from '../types/gesture.js';
 import type {ValueOf} from '../types/utility.js';
 import type {GridBreakpoint} from './common.js';
 
@@ -44,7 +45,7 @@ export const POINTER_TYPES_MAP = {
 export const POINTER_COLORS: string[] = ['#FF3333', '#FF8F00', '#B65FF4', '#6CFF00', '#00FFDC'];
 
 // Default pointer shown upon creating a new gesture
-export const DEFAULT_POINTER = [
+export const DEFAULT_POINTER: GesturePointer[] = [
   {
     name: 'pointer1',
     ticks: [{id: '1.1'}],

@@ -1,22 +1,74 @@
 import ky from 'ky';
+import type {Options} from 'ky';
 
 import {SERVER_TYPES} from '../constants/session-builder.js';
+import type {ServerType} from '../constants/session-builder.js';
+
+/** The capabilities of a running session that are used to describe it. TestMu AI nests them. */
+export interface SessionCaps {
+  sessionName?: string;
+  deviceName?: string;
+  avd?: string;
+  udid?: string;
+  platformName?: string;
+  platformVersion?: string;
+  automationName?: string;
+  app?: string;
+  bundleId?: string;
+  appPackage?: string;
+  browserName?: string;
+  desired?: {deviceName?: string};
+  capabilities?: SessionCaps;
+}
+
+/** A running session as listed by the server. */
+export interface RunningSession {
+  id: string;
+  /** Not present for Selenium Grid or TestMu AI sessions */
+  created?: number | string;
+  capabilities: SessionCaps;
+}
+
+export interface SessionInfo {
+  id: string;
+  timestamp?: string;
+  sessionName?: string;
+  deviceId?: string;
+  platformInfo?: string;
+  appId?: string;
+}
+
+/** The parts of the Selenium Grid status response that contain session details. */
+export interface SeleniumGridStatus {
+  value?: {
+    nodes?: {
+      slots?: {
+        session?: {
+          sessionId?: string;
+          capabilities?: {'appium:automationName'?: string; desired?: SessionCaps; [cap: string]: unknown};
+        };
+      }[];
+    }[];
+  };
+}
 
 class DefaultKeySessionCaps {
-  constructor(caps) {
+  protected _caps: SessionCaps;
+
+  constructor(caps: SessionCaps) {
     this._caps = caps;
   }
 
   // sessionName is only populated for cloud providers
-  _fetchSessionName() {
+  _fetchSessionName(): string | undefined {
     return this._caps.sessionName;
   }
 
-  _fetchDeviceIdentifier() {
+  _fetchDeviceIdentifier(): string | undefined {
     return this._caps.deviceName || this._caps.avd || this._caps.udid;
   }
 
-  _fetchPlatformInfo() {
+  _fetchPlatformInfo(): string | undefined {
     if (this._caps.platformName) {
       const platformInfo = this._caps.platformVersion
         ? `${this._caps.platformName} ${this._caps.platformVersion}`
@@ -27,11 +79,11 @@ class DefaultKeySessionCaps {
     return this._caps.automationName;
   }
 
-  _fetchAppIdentifier() {
+  _fetchAppIdentifier(): string | undefined {
     return this._caps.app || this._caps.bundleId || this._caps.appPackage;
   }
 
-  assemble() {
+  assemble(): Omit<SessionInfo, 'id' | 'timestamp'> {
     return {
       sessionName: this._fetchSessionName(),
       deviceId: this._fetchDeviceIdentifier(),
@@ -42,16 +94,16 @@ class DefaultKeySessionCaps {
 }
 
 class TestMuAIKeySessionCaps extends DefaultKeySessionCaps {
-  constructor(caps) {
-    super('capabilities' in caps ? caps.capabilities : caps);
+  constructor(caps: SessionCaps) {
+    super('capabilities' in caps ? (caps.capabilities as SessionCaps) : caps);
   }
 
-  _fetchDeviceIdentifier() {
-    return 'desired' in this._caps ? this._caps.desired.deviceName : this._caps.deviceName;
+  override _fetchDeviceIdentifier(): string | undefined {
+    return 'desired' in this._caps ? this._caps.desired?.deviceName : this._caps.deviceName;
   }
 }
 
-const getKeySessionCaps = (caps, serverType) => {
+const getKeySessionCaps = (caps: SessionCaps, serverType: ServerType) => {
   switch (serverType) {
     case SERVER_TYPES.TESTMUAI:
       return new TestMuAIKeySessionCaps(caps);
@@ -60,8 +112,8 @@ const getKeySessionCaps = (caps, serverType) => {
   }
 };
 
-export const getSessionInfo = (session, serverType) => {
-  let timestamp;
+export const getSessionInfo = (session: RunningSession, serverType: ServerType): SessionInfo => {
+  let timestamp: string | undefined;
   if ('created' in session && session.created !== undefined) {
     // Add the timestamp for standard Appium sessions.
     // May not exist for Grid or TestMu AI-based sessions
@@ -78,22 +130,26 @@ export const getSessionInfo = (session, serverType) => {
 };
 
 // Make a session-related HTTP GET request to the provided Appium server URL
-export async function fetchSessionInformation({url, headers, ...params}) {
+export async function fetchSessionInformation<T = unknown>({
+  url,
+  headers,
+  ...params
+}: Omit<Options, 'headers'> & {url: string; headers?: Record<string, string>}): Promise<T> {
   return await ky(url, {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       ...headers,
     },
     ...params,
-  }).json();
+  }).json<T>();
 }
 
-export function formatSeleniumGridSessions(res) {
+export function formatSeleniumGridSessions(res: SeleniumGridStatus): RunningSession[] {
   // Selenium Grid returns a more complex structure than Appium:
   // it can have multiple nodes, each with multiple slots, which can then have a session.
   // We extract any session details from this structure and package it into
   // the same format returned by Appium
-  const formattedGridSessions = [];
+  const formattedGridSessions: RunningSession[] = [];
   const content = res.value ?? {};
   const nodes = content.nodes ?? [];
   for (const node of nodes) {
@@ -105,8 +161,9 @@ export function formatSeleniumGridSessions(res) {
         continue;
       }
       formattedGridSessions.push({
-        id: sessionDetails.sessionId,
-        capabilities: sessionDetails.capabilities.desired,
+        // present for any valid Appium 2+ session
+        id: sessionDetails.sessionId as string,
+        capabilities: sessionDetails.capabilities.desired as SessionCaps,
       });
     }
   }

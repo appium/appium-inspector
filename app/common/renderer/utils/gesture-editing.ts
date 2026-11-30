@@ -1,9 +1,17 @@
+import type {GesturePointer} from '../types/gesture.js';
+
 /** Move one action within its pointer and keep the position-based tick IDs consistent. */
-export function moveGestureTick(pointers, pointerId, tickId, tickIndexOffset) {
+export function moveGestureTick(
+  pointers: GesturePointer[],
+  pointerId: string,
+  tickId: string,
+  tickIndexOffset: number,
+): GesturePointer[] {
   const pointer = pointers.find(({id}) => id === pointerId);
   const tickIndex = pointer?.ticks.findIndex(({id}) => id === tickId) ?? -1;
   const targetTickIndex = tickIndex + tickIndexOffset;
   if (
+    !pointer ||
     tickIndex < 0 ||
     !Number.isInteger(tickIndexOffset) ||
     tickIndexOffset === 0 ||
