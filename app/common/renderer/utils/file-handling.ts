@@ -1,4 +1,4 @@
-export function downloadFile(href, filename) {
+export function downloadFile(href: string, filename: string): void {
   let element = document.createElement('a');
   element.setAttribute('href', href);
   element.setAttribute('download', filename);
@@ -10,19 +10,23 @@ export function downloadFile(href, filename) {
   document.body.removeChild(element);
 }
 
-export async function readTextFromUploadedFiles(fileList) {
+export type UploadedFileText =
+  | {fileName: string; content: string; error?: undefined}
+  | {fileName: string; content?: undefined; error: string};
+
+export async function readTextFromUploadedFiles(fileList: File[]): Promise<UploadedFileText[]> {
   const fileReaderPromise = fileList.map((file) => {
     const reader = new FileReader();
-    return new Promise((resolve) => {
-      reader.onload = (event) =>
+    return new Promise<UploadedFileText>((resolve) => {
+      reader.onload = () =>
         resolve({
           fileName: file.name,
-          content: event.target.result,
+          content: reader.result as string,
         });
-      reader.onerror = (error) => {
+      reader.onerror = () => {
         resolve({
           fileName: file.name,
-          error: error.message,
+          error: reader.error?.message ?? 'unknown error',
         });
       };
       reader.readAsText(file);

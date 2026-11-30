@@ -1,5 +1,6 @@
 import type {ValueOf} from '../types/utility.js';
-import {DRIVERS, type Driver} from './common.js';
+import {DRIVERS} from './common.js';
+import type {Driver} from './common.js';
 
 export const W3C_STRATEGIES = {
   // Drivers may not support all of these in native context

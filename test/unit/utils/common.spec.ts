@@ -70,7 +70,7 @@ describe('utils/common.js', function () {
   describe('#debounce', function () {
     it('should only invoke the function once after the wait period', function () {
       vi.useFakeTimers();
-      const fn = vi.fn();
+      const fn = vi.fn<() => void>();
       const debounced = debounce(fn, 50);
       debounced();
       debounced();
@@ -83,7 +83,7 @@ describe('utils/common.js', function () {
 
     it('should not invoke the function if cancelled', function () {
       vi.useFakeTimers();
-      const fn = vi.fn();
+      const fn = vi.fn<() => void>();
       const debounced = debounce(fn, 50);
       debounced();
       debounced.cancel();

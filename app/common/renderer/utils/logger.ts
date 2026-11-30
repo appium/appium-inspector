@@ -1,13 +1,13 @@
 class Logger {
-  info(...args) {
+  info(...args: unknown[]): void {
     console.info(...args); // oxlint-disable-line no-console
   }
 
-  warn(...args) {
+  warn(...args: unknown[]): void {
     console.warn(...args); // oxlint-disable-line no-console
   }
 
-  error(...args) {
+  error(...args: unknown[]): void {
     console.error(...args); // oxlint-disable-line no-console
   }
 }

@@ -1,35 +1,40 @@
 import {DOMParser, MIME_TYPE, XMLSerializer} from '@xmldom/xmldom';
+import type {Document, Element, Node} from '@xmldom/xmldom';
+
+import type {EmptySource, SourceNode} from '../types/source.js';
 
 const domParser = new DOMParser();
 const xmlSerializer = new XMLSerializer();
 
-export const xmlToDOM = (string) => domParser.parseFromString(string, MIME_TYPE.XML_TEXT);
-export const domToXML = (dom) => xmlSerializer.serializeToString(dom);
+export const xmlToDOM = (string: string) => domParser.parseFromString(string, MIME_TYPE.XML_TEXT);
+export const domToXML = (dom: Node) => xmlSerializer.serializeToString(dom);
 
 /**
  * Get the child nodes of a Node object
  *
- * @param {Node} domNode
- * @returns {Array<Node|null>} list of Nodes
+ * @param domNode
+ * @returns list of element Nodes
  */
-export function childNodesOf(domNode) {
+export function childNodesOf(domNode: Node | null | undefined): Element[] {
   if (!domNode?.hasChildNodes()) {
     return [];
   }
-  return Array.from(domNode.childNodes).filter((childNode) => childNode.nodeType === domNode.ELEMENT_NODE);
+  return Array.from(domNode.childNodes).filter(
+    (childNode): childNode is Element => childNode.nodeType === domNode.ELEMENT_NODE,
+  );
 }
 
 /**
  * Look up an element in the Document source using the provided path
  *
- * @param {string} path a dot-separated string of indices
- * @param {Document} sourceDoc app source in Document format
- * @returns {Node} element node
+ * @param path a dot-separated string of indices
+ * @param sourceDoc app source in Document format
+ * @returns element node
  */
-export function findDOMNodeByPath(path, sourceDoc) {
+export function findDOMNodeByPath(path: string, sourceDoc: Document): Element {
   let selectedElement = childNodesOf(sourceDoc)[0] || childNodesOf(sourceDoc.documentElement)[0];
   for (const index of path.split('.')) {
-    selectedElement = childNodesOf(selectedElement)[index];
+    selectedElement = childNodesOf(selectedElement)[Number(index)];
   }
   return selectedElement;
 }
@@ -37,14 +42,14 @@ export function findDOMNodeByPath(path, sourceDoc) {
 /**
  * Look up an element in the JSON source using the provided path
  *
- * @param {string} path a dot-separated string of indices
- * @param {Object} sourceJSON app source in JSON format
- * @returns {Object} element details in JSON format
+ * @param path a dot-separated string of indices
+ * @param sourceJSON app source in JSON format
+ * @returns element details in JSON format
  */
-export function findJSONElementByPath(path, sourceJSON) {
+export function findJSONElementByPath(path: string, sourceJSON: SourceNode): SourceNode {
   let selectedElement = sourceJSON;
   for (const index of path.split('.')) {
-    selectedElement = selectedElement.children[index];
+    selectedElement = selectedElement.children[Number(index)];
   }
   return {...selectedElement};
 }
@@ -52,14 +57,13 @@ export function findJSONElementByPath(path, sourceJSON) {
 /**
  * Translates sourceXML to JSON
  *
- * @param {string} sourceXML
- * @returns {Object} source in JSON format
+ * @param sourceXML
+ * @returns source in JSON format, or an empty object if there is no root element
  */
-export function xmlToJSON(sourceXML) {
-  const translateRecursively = (domNode, parentPath = '', index = null) => {
-    const attributes = {};
-    for (let attrIdx = 0; attrIdx < domNode.attributes.length; ++attrIdx) {
-      const attr = domNode.attributes.item(attrIdx);
+export function xmlToJSON(sourceXML: string): SourceNode | EmptySource {
+  const translateRecursively = (domNode: Element, parentPath = '', index: number | null = null): SourceNode => {
+    const attributes: Record<string, string> = {};
+    for (const attr of Array.from(domNode.attributes)) {
       // it should be show new line character(\n) in GUI
       attributes[attr.name] = attr.value.replace(/(\n)/gm, '\\n');
     }

@@ -1,13 +1,14 @@
 import {describe, expect, it} from 'vitest';
 
+import type {SourceTreeNode} from '../../../app/common/renderer/types/source.js';
 import {
   MAX_SOURCE_EXPANSION_DEPTH,
   expandSourceBranch,
   normalizeSourceExpansionDepth,
 } from '../../../app/common/renderer/utils/source-tree-expansion.js';
 
-const branch = (key, children = []) => ({key, children});
-const chain = (depth) => {
+const branch = (key: string, children: SourceTreeNode[] = []): SourceTreeNode => ({key, children});
+const chain = (depth: number) => {
   let node = branch(String(depth));
   for (let level = depth - 1; level >= 0; level--) {
     node = branch(String(level), [node]);
@@ -51,7 +52,7 @@ describe('Configured source tree expansion', () => {
   it('does not traverse beyond the requested depth', () => {
     const outsideDepth = {
       key: 'outside',
-      get children() {
+      get children(): SourceTreeNode[] {
         throw new Error('must not traverse');
       },
     };

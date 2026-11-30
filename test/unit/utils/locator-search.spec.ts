@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
+import type {LocatorSearchHistoryEntry} from '../../../app/common/renderer/types/locator.js';
 import {
   addLocatorSearchHistoryEntry,
   MAX_LOCATOR_SEARCH_HISTORY,
@@ -8,7 +9,7 @@ import {
 describe('utils/locator-search.js', () => {
   describe('#addLocatorSearchHistoryEntry', () => {
     it('adds a new strategy and selector entry to the front of the history', () => {
-      const history = [{key: '["id","first"]', strategy: 'id', selector: 'first'}];
+      const history: LocatorSearchHistoryEntry[] = [{key: '["id","first"]', strategy: 'id', selector: 'first'}];
       expect(addLocatorSearchHistoryEntry(history, {strategy: 'xpath', selector: '//Button'})).toEqual([
         {key: '["xpath","//Button"]', strategy: 'xpath', selector: '//Button'},
         {key: '["id","first"]', strategy: 'id', selector: 'first'},
@@ -17,7 +18,7 @@ describe('utils/locator-search.js', () => {
     });
 
     it('moves a duplicate strategy and selector pair to the front without duplicating it', () => {
-      const history = [
+      const history: LocatorSearchHistoryEntry[] = [
         {key: '["id","first"]', strategy: 'id', selector: 'first'},
         {key: '["xpath","//Button"]', strategy: 'xpath', selector: '//Button'},
         {key: '["accessibility id","login"]', strategy: 'accessibility id', selector: 'login'},
@@ -30,7 +31,7 @@ describe('utils/locator-search.js', () => {
     });
 
     it('preserves entries with the same selector when the strategy differs', () => {
-      const history = [{key: '["id","login"]', strategy: 'id', selector: 'login'}];
+      const history: LocatorSearchHistoryEntry[] = [{key: '["id","login"]', strategy: 'id', selector: 'login'}];
       expect(addLocatorSearchHistoryEntry(history, {strategy: 'accessibility id', selector: 'login'})).toEqual([
         {key: '["accessibility id","login"]', strategy: 'accessibility id', selector: 'login'},
         {key: '["id","login"]', strategy: 'id', selector: 'login'},
@@ -38,14 +39,14 @@ describe('utils/locator-search.js', () => {
     });
 
     it('ignores entries with an empty strategy or selector', () => {
-      const history = [{key: '["id","first"]', strategy: 'id', selector: 'first'}];
+      const history: LocatorSearchHistoryEntry[] = [{key: '["id","first"]', strategy: 'id', selector: 'first'}];
       expect(addLocatorSearchHistoryEntry(history, {strategy: '', selector: 'first'})).toEqual(history);
       expect(addLocatorSearchHistoryEntry(history, {strategy: 'id', selector: ''})).toEqual(history);
       expect(addLocatorSearchHistoryEntry(history)).toEqual(history);
     });
 
     it('caps the history at MAX_LOCATOR_SEARCH_HISTORY entries', () => {
-      const history = Array.from({length: MAX_LOCATOR_SEARCH_HISTORY}, (_, index) => ({
+      const history = Array.from({length: MAX_LOCATOR_SEARCH_HISTORY}, (_, index): LocatorSearchHistoryEntry => ({
         key: JSON.stringify(['id', `item-${index}`]),
         strategy: 'id',
         selector: `item-${index}`,

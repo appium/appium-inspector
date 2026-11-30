@@ -1,4 +1,5 @@
 import {load} from 'cheerio';
+import type {CheerioOptions} from 'cheerio';
 
 /**
  * JS code that is executed in the webview to set the needed attributes on the DOM so the source can be used for the
@@ -11,7 +12,11 @@ import {load} from 'cheerio';
  *
  * That's why the object destructuring is done in the method itself
  */
-export function setHtmlElementAttributes(obj) {
+export function setHtmlElementAttributes(obj: {
+  isAndroid: boolean;
+  webviewTopOffset: number;
+  webviewLeftOffset: number;
+}): void {
   const {isAndroid, webviewTopOffset, webviewLeftOffset} = obj;
   const htmlElements = document.body.getElementsByTagName('*');
   // iOS uses CSS sizes for elements and screenshots, Android sizes times DPR
@@ -21,10 +26,16 @@ export function setHtmlElementAttributes(obj) {
   Array.from(htmlElements).forEach((el) => {
     const rect = el.getBoundingClientRect();
 
-    el.setAttribute('data-appium-inspector-width', Math.round(rect.width * dpr));
-    el.setAttribute('data-appium-inspector-height', Math.round(rect.height * dpr));
-    el.setAttribute('data-appium-inspector-x', Math.round(webviewLeftOffset + (rect.left - window.scrollX) * dpr));
-    el.setAttribute('data-appium-inspector-y', Math.round(webviewTopOffset + (rect.top - window.scrollY) * dpr));
+    el.setAttribute('data-appium-inspector-width', String(Math.round(rect.width * dpr)));
+    el.setAttribute('data-appium-inspector-height', String(Math.round(rect.height * dpr)));
+    el.setAttribute(
+      'data-appium-inspector-x',
+      String(Math.round(webviewLeftOffset + (rect.left - window.scrollX) * dpr)),
+    );
+    el.setAttribute(
+      'data-appium-inspector-y',
+      String(Math.round(webviewTopOffset + (rect.top - window.scrollY) * dpr)),
+    );
   });
 }
 
@@ -33,7 +44,7 @@ export function setHtmlElementAttributes(obj) {
  * - head and scripts need to be removed to clean the HTML tree
  * - all custom attributes need to be transformed to normal width/height/x/y
  */
-export function parseHtmlSource(source) {
+export function parseHtmlSource(source: string): string {
   // TODO this check is a bit brittle, figure out a better way to check whether we have a web
   // source vs something else. Just checking for <html in the source doesn't work because fake
   // driver app sources can include embedded <html elements even though the overall source is not
@@ -43,7 +54,7 @@ export function parseHtmlSource(source) {
     return source;
   }
 
-  const $ = load(source, {_useHtmlParser2: true});
+  const $ = load(source, {_useHtmlParser2: true} as CheerioOptions);
 
   // Remove the head and the scripts
   const head = $('head');
@@ -63,8 +74,9 @@ export function parseHtmlSource(source) {
       const $el = $(this);
 
       ['width', 'height', 'x', 'y'].forEach((rectAttr) => {
-        if ($el.attr(`data-appium-inspector-${rectAttr}`)) {
-          $el.attr(rectAttr, $el.attr(`data-appium-inspector-${rectAttr}`));
+        const value = $el.attr(`data-appium-inspector-${rectAttr}`);
+        if (value) {
+          $el.attr(rectAttr, value);
 
           /* remove the old attribute */
           $el.removeAttr(`data-appium-inspector-${rectAttr}`);

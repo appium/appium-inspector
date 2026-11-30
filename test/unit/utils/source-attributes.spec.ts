@@ -1,12 +1,15 @@
 import {describe, expect, it} from 'vitest';
 
+import type {SourceNode} from '../../../app/common/renderer/types/source.js';
 import {
   getVisibleSourceAttributes,
   sourceElementMatchesSearch,
 } from '../../../app/common/renderer/utils/source-attributes.js';
 import {IMPORTANT_SOURCE_ATTRS} from '../../../app/common/shared/setting-defs.js';
 
-const element = {
+const element: SourceNode = {
+  children: [],
+  path: '',
   tagName: 'android.widget.EditText',
   attributes: {text: 'Email', hint: 'Enter your email', focused: 'false', 'content-desc': ''},
 };

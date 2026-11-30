@@ -1,7 +1,10 @@
+/** A native keyboard event, optionally a React one (which wraps the native event) */
+export type ShortcutKeyboardEvent = KeyboardEvent & {nativeEvent?: {isComposing?: boolean}};
+
 /**
  * Handle an Inspector shortcut using its physical key code.
  */
-export function handleInspectorShortcut(event, actions) {
+export function handleInspectorShortcut(event: ShortcutKeyboardEvent, actions: Record<string, () => void>): void {
   if (
     event.defaultPrevented ||
     event.repeat ||

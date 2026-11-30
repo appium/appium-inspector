@@ -1,6 +1,7 @@
 import {STANDARD_W3C_CAPS} from '../constants/session-builder.js';
+import type {CapabilityEntry} from '../types/capabilities.js';
 
-export const copyToClipboard = (text) => navigator.clipboard.writeText(text);
+export const copyToClipboard = (text: string) => navigator.clipboard.writeText(text);
 
 /**
  * Generates a random ID string for persistent data like session details or gestures.
@@ -10,7 +11,7 @@ export const copyToClipboard = (text) => navigator.clipboard.writeText(text);
  */
 export const getRandomId = () => crypto.getRandomValues(new Uint32Array(3)).join('-');
 
-export function addVendorPrefixes(caps) {
+export function addVendorPrefixes(caps: CapabilityEntry[]): CapabilityEntry[] {
   return caps.map((cap) => {
     // if we don't have a valid unprefixed cap or a cap with an existing prefix, update it
     if (typeof cap.name === 'string' && !STANDARD_W3C_CAPS.includes(cap.name) && !cap.name.includes(':')) {
@@ -20,22 +21,29 @@ export function addVendorPrefixes(caps) {
   });
 }
 
-export function pixelsToPercentage(px, maxPixels) {
+export function pixelsToPercentage(px: number, maxPixels: number): number | undefined {
   if (!isNaN(px)) {
-    return parseFloat(((px / maxPixels) * 100).toFixed(1), 10);
+    return parseFloat(((px / maxPixels) * 100).toFixed(1));
   }
 }
 
-export function percentageToPixels(pct, maxPixels) {
+export function percentageToPixels(pct: number, maxPixels: number): number | undefined {
   if (!isNaN(pct)) {
     return Math.round(maxPixels * (pct / 100));
   }
 }
 
+export interface Coordinates {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 // Extracts element coordinates from its properties.
 // Depending on the platform, this is contained either in the 'bounds' property,
 // or the 'x'/'y'/'width'/'height' properties
-export function parseCoordinates(element) {
+export function parseCoordinates(element: {attributes?: Record<string, string>}): Coordinates | Record<string, never> {
   const {bounds, x, y, width, height} = element.attributes || {};
 
   if (bounds) {
