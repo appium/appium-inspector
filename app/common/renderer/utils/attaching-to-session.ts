@@ -53,42 +53,42 @@ export interface SeleniumGridStatus {
 }
 
 class DefaultKeySessionCaps {
-  protected _caps: SessionCaps;
+  protected readonly caps: SessionCaps;
 
   constructor(caps: SessionCaps) {
-    this._caps = caps;
+    this.caps = caps;
   }
 
   // sessionName is only populated for cloud providers
-  _fetchSessionName(): string | undefined {
-    return this._caps.sessionName;
+  private fetchSessionName(): string | undefined {
+    return this.caps.sessionName;
   }
 
-  _fetchDeviceIdentifier(): string | undefined {
-    return this._caps.deviceName || this._caps.avd || this._caps.udid;
+  protected fetchDeviceIdentifier(): string | undefined {
+    return this.caps.deviceName || this.caps.avd || this.caps.udid;
   }
 
-  _fetchPlatformInfo(): string | undefined {
-    if (this._caps.platformName) {
-      const platformInfo = this._caps.platformVersion
-        ? `${this._caps.platformName} ${this._caps.platformVersion}`
-        : this._caps.platformName;
+  private fetchPlatformInfo(): string | undefined {
+    if (this.caps.platformName) {
+      const platformInfo = this.caps.platformVersion
+        ? `${this.caps.platformName} ${this.caps.platformVersion}`
+        : this.caps.platformName;
       // Capabilities may not have automationName for e.g. Selenium Grid
-      return this._caps.automationName ? `${platformInfo} (${this._caps.automationName})` : platformInfo;
+      return this.caps.automationName ? `${platformInfo} (${this.caps.automationName})` : platformInfo;
     }
-    return this._caps.automationName;
+    return this.caps.automationName;
   }
 
-  _fetchAppIdentifier(): string | undefined {
-    return this._caps.app || this._caps.bundleId || this._caps.appPackage;
+  private fetchAppIdentifier(): string | undefined {
+    return this.caps.app || this.caps.bundleId || this.caps.appPackage;
   }
 
   assemble(): Omit<SessionInfo, 'id' | 'timestamp'> {
     return {
-      sessionName: this._fetchSessionName(),
-      deviceId: this._fetchDeviceIdentifier(),
-      platformInfo: this._fetchPlatformInfo(),
-      appId: this._fetchAppIdentifier(),
+      sessionName: this.fetchSessionName(),
+      deviceId: this.fetchDeviceIdentifier(),
+      platformInfo: this.fetchPlatformInfo(),
+      appId: this.fetchAppIdentifier(),
     };
   }
 }
@@ -98,8 +98,8 @@ class TestMuAIKeySessionCaps extends DefaultKeySessionCaps {
     super('capabilities' in caps ? (caps.capabilities as SessionCaps) : caps);
   }
 
-  override _fetchDeviceIdentifier(): string | undefined {
-    return 'desired' in this._caps ? this._caps.desired?.deviceName : this._caps.deviceName;
+  protected override fetchDeviceIdentifier(): string | undefined {
+    return 'desired' in this.caps ? this.caps.desired?.deviceName : this.caps.deviceName;
   }
 }
 
