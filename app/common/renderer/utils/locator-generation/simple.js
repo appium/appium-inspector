@@ -1,11 +1,7 @@
 import cssEscape from 'css.escape';
 import XPath from 'xpath';
 
-import {
-  DEFAULT_STRATEGIES,
-  DRIVER_STRATEGIES,
-  ALL_STRATEGIES as STRATEGIES,
-} from '../../constants/locator-strategies.js';
+import {DEFAULT_STRATEGIES, DRIVER_STRATEGIES, ALL_STRATEGIES} from '../../constants/locator-strategies.js';
 import {isEmpty} from '../common.js';
 
 /**
@@ -55,11 +51,11 @@ class SimpleLocatorGenerator {
     // id (css)
     const idValue = this._attributes?.id;
     if (idValue && areAttrAndValueUnique('id', idValue, this._doc)) {
-      webStrategyMap[STRATEGIES.CSS] = `#${cssEscape(idValue)}`;
+      webStrategyMap[ALL_STRATEGIES.CSS] = `#${cssEscape(idValue)}`;
     }
     // tag name
     if (isTagUnique(this._tag, this._doc)) {
-      webStrategyMap[STRATEGIES.TAG_NAME] = this._tag;
+      webStrategyMap[ALL_STRATEGIES.TAG_NAME] = this._tag;
     }
     return webStrategyMap;
   }
