@@ -68,9 +68,9 @@ export const RENDERED_STRATEGIES = Object.fromEntries(
 // Strategies used in native view for drivers not specified below
 export const DEFAULT_STRATEGIES: LocatorStrategyMap = {
   [ALL_STRATEGIES.ID]: {mappedAttrs: ['id', 'rntestid', 'resource-id']},
-  [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['AutomationId', 'name', 'content-desc']},
+  [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['name', 'content-desc', 'AutomationId']},
   [ALL_STRATEGIES.NAME]: {mappedAttrs: ['Name']},
-  [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['class', 'ClassName', 'type']},
+  [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['class', 'type', 'ClassName']},
   [ALL_STRATEGIES.XPATH]: {},
 };
 
