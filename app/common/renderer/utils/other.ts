@@ -43,7 +43,7 @@ export interface Coordinates {
 // Extracts element coordinates from its properties.
 // Depending on the platform, this is contained either in the 'bounds' property,
 // or the 'x'/'y'/'width'/'height' properties
-export function parseCoordinates(element: {attributes?: Record<string, string>}): Partial<Coordinates> {
+export function parseCoordinates(element: {attributes?: Record<string, string>}): Coordinates | Record<string, never> {
   const {bounds, x, y, width, height} = element.attributes || {};
 
   if (bounds) {

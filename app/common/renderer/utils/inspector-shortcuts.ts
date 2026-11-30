@@ -1,16 +1,5 @@
-/** The parts of a (React or native) keyboard event used to detect shortcuts */
-export type ShortcutKeyboardEvent = Pick<
-  KeyboardEvent,
-  | 'code'
-  | 'defaultPrevented'
-  | 'repeat'
-  | 'isComposing'
-  | 'ctrlKey'
-  | 'shiftKey'
-  | 'altKey'
-  | 'metaKey'
-  | 'preventDefault'
-> & {nativeEvent?: {isComposing?: boolean}};
+/** A native keyboard event, optionally a React one (which wraps the native event) */
+export type ShortcutKeyboardEvent = KeyboardEvent & {nativeEvent?: {isComposing?: boolean}};
 
 /**
  * Handle an Inspector shortcut using its physical key code.
