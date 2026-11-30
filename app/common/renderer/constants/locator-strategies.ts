@@ -65,7 +65,7 @@ export const RENDERED_STRATEGIES = Object.fromEntries(
 
 // Driver-specific mapping
 
-// Strategies shown for drivers not specified below
+// Strategies used in native view for drivers not specified below
 export const DEFAULT_STRATEGIES: LocatorStrategyMap = {
   [ALL_STRATEGIES.ID]: {mappedAttrs: ['id', 'rntestid', 'resource-id']},
   [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['AutomationId', 'name', 'content-desc']},
@@ -98,7 +98,7 @@ const ESPRESSO_STRATEGIES: LocatorStrategyMap = {
   [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['class']},
   [ALL_STRATEGIES.TEXT]: {mappedAttrs: ['text']},
   [ALL_STRATEGIES.ANDROID_VIEWTAG]: {mappedAttrs: ['view-tag']},
-  [ALL_STRATEGIES.TAG_NAME]: {mappedAttrs: ['view-tag']},
+  [ALL_STRATEGIES.TAG_NAME]: {}, // alias for ANDROID_VIEWTAG
   [ALL_STRATEGIES.ANDROID_DATAMATCHER]: {
     docs: 'https://appium.github.io/appium-espresso-driver/latest/guides/datamatcher-selector/',
   },
@@ -108,9 +108,9 @@ const ESPRESSO_STRATEGIES: LocatorStrategyMap = {
 
 // https://appium.github.io/appium-xcuitest-driver/latest/reference/locator-strategies/
 const XCUITEST_STRATEGIES: LocatorStrategyMap = {
-  [ALL_STRATEGIES.ID]: {mappedAttrs: ['name']},
+  [ALL_STRATEGIES.ID]: {}, // alias for ACCESSIBILITY_ID
   [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['name']},
-  [ALL_STRATEGIES.NAME]: {mappedAttrs: ['name']},
+  [ALL_STRATEGIES.NAME]: {}, // alias for ACCESSIBILITY_ID
   [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['type']},
   [ALL_STRATEGIES.IOS_PREDICATE]: {
     docs: 'https://appium.github.io/appium-xcuitest-driver/latest/reference/ios-predicate/',
@@ -123,10 +123,10 @@ const XCUITEST_STRATEGIES: LocatorStrategyMap = {
 
 // https://appium.github.io/appium-mac2-driver/latest/reference/locator-strategies/
 const MAC2_STRATEGIES: LocatorStrategyMap = {
-  [ALL_STRATEGIES.ID]: {mappedAttrs: ['identifier']},
+  [ALL_STRATEGIES.ID]: {}, // alias for ACCESSIBILITY_ID
   [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['identifier']},
-  [ALL_STRATEGIES.NAME]: {mappedAttrs: ['identifier']},
-  [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['elementType']},
+  [ALL_STRATEGIES.NAME]: {}, // alias for ACCESSIBILITY_ID
+  [ALL_STRATEGIES.CLASS_NAME]: {}, // strategy uses type name, but elementType attribute uses its integer-encoded value
   [ALL_STRATEGIES.IOS_PREDICATE]: {docs: 'https://appium.github.io/appium-mac2-driver/latest/guides/predicate/'},
   [ALL_STRATEGIES.IOS_CLASS_CHAIN]: {docs: 'https://appium.github.io/appium-mac2-driver/latest/guides/class-chain/'},
   [ALL_STRATEGIES.XPATH]: {},
