@@ -4,7 +4,7 @@ import {sanitizeUrlState} from '../../../app/common/renderer/utils/url-state.js'
 
 const CAPS = [{type: 'text', name: 'platformName', value: 'Android'}];
 
-describe('utils/url-state.js', function () {
+describe('utils/url-state.ts', function () {
   describe('#sanitizeUrlState', function () {
     it('should keep capabilities and a session id to attach to', function () {
       expect(sanitizeUrlState({caps: CAPS, attachSessId: 'abc'})).toEqual({

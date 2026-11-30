@@ -9,11 +9,15 @@ import {areSessionCapsValid} from './sessionfile-parsing.js';
 // slices are excluded: a vendor falls back to credentials from environment variables, so a link
 // that selected a vendor and chose its host could send those credentials to a server of its own.
 const URL_SERVER_TYPES: ServerType[] = [SERVER_TYPES.LOCAL, SERVER_TYPES.REMOTE];
-const URL_SERVER_FIELDS: Record<string, Record<string, string | string[]> | undefined> = {
+const URL_SERVER_FIELDS = {
   [SERVER_TYPES.LOCAL]: {hostname: 'string', port: ['string', 'number'], path: 'string', ssl: 'boolean'},
   [SERVER_TYPES.REMOTE]: {hostname: 'string', port: ['string', 'number'], path: 'string', ssl: 'boolean'},
   [SERVER_TYPES.ADVANCED]: {allowUnauthorized: 'boolean', useProxy: 'boolean', proxy: 'string'},
-};
+} satisfies Partial<Record<ServerType, Record<string, string | string[]>>>;
+
+// Own properties only, so names like `constructor` are not treated as server types
+const hasUrlServerFields = (serverType: string): serverType is keyof typeof URL_SERVER_FIELDS =>
+  Object.hasOwn(URL_SERVER_FIELDS, serverType);
 
 const isUrlServerType = (value: unknown): value is ServerType => (URL_SERVER_TYPES as unknown[]).includes(value);
 
@@ -53,15 +57,14 @@ export function sanitizeUrlState(state: unknown): {state: UrlState; dropped: str
       allowed.serverType = value;
     } else if (key === 'server' && isPlainObject(value)) {
       for (const [serverType, config] of Object.entries(value)) {
-        // own properties only, so names like `constructor` are not treated as server types
-        const fields = Object.hasOwn(URL_SERVER_FIELDS, serverType) ? URL_SERVER_FIELDS[serverType] : undefined;
-        if (!fields || !isPlainObject(config)) {
+        if (!hasUrlServerFields(serverType) || !isPlainObject(config)) {
           dropped.push(`server.${serverType}`);
           continue;
         }
+        const fields: Record<string, string | string[]> = URL_SERVER_FIELDS[serverType];
         for (const [field, fieldValue] of Object.entries(config)) {
           if (Object.hasOwn(fields, field) && hasFieldType(fields, field, fieldValue)) {
-            const server = (allowed.server ??= {}) as Record<string, Record<string, unknown>>;
+            const server = (allowed.server ??= {});
             (server[serverType] ??= {})[field] = fieldValue;
           } else {
             dropped.push(`server.${serverType}.${field}`);

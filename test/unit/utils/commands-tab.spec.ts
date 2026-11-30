@@ -14,7 +14,7 @@ import type {
   MethodPair,
 } from '../../../app/common/renderer/utils/commands-tab.js';
 
-describe('utils/commands-tab.js', function () {
+describe('utils/commands-tab.ts', function () {
   describe('#adjustParamValueType', function () {
     const commonCases: [string, unknown][] = [
       ['test', 'test'],
