@@ -1,4 +1,5 @@
-import {DOMParser, type Document, type Element, MIME_TYPE, type Node, XMLSerializer} from '@xmldom/xmldom';
+import {DOMParser, MIME_TYPE, XMLSerializer} from '@xmldom/xmldom';
+import type {Document, Element, Node} from '@xmldom/xmldom';
 
 import type {EmptySource, SourceNode} from '../types/source.js';
 

@@ -12,7 +12,7 @@ export function getVisibleSourceAttributes(
 
 /** Searches the tag and visible attributes, matching what the source tree displays. */
 export function sourceElementMatchesSearch(
-  element: Pick<SourceNode, 'tagName' | 'attributes'>,
+  element: SourceNode,
   value: string,
   importantAttrs?: string[],
   showAll?: boolean,

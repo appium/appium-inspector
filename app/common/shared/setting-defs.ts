@@ -3,7 +3,8 @@
 import type {ServerType} from '../renderer/constants/session-builder.js';
 import type {ClientFramework} from '../renderer/constants/session-inspector.js';
 import type {LocatorSearchHistoryEntry} from '../renderer/types/locator.js';
-import {fallbackLng, type LanguageCode} from './i18next.config.js';
+import {fallbackLng} from './i18next.config.js';
+import type {LanguageCode} from './i18next.config.js';
 
 export const PREFERRED_LANGUAGE = 'PREFERRED_LANGUAGE';
 export const PREFERRED_THEME = 'PREFERRED_THEME';

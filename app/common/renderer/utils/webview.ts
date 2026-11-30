@@ -1,4 +1,5 @@
-import {type CheerioOptions, load} from 'cheerio';
+import {load} from 'cheerio';
+import type {CheerioOptions} from 'cheerio';
 
 /**
  * JS code that is executed in the webview to set the needed attributes on the DOM so the source can be used for the
