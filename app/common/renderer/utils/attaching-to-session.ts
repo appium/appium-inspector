@@ -114,7 +114,7 @@ const getKeySessionCaps = (caps: SessionCaps, serverType: ServerType) => {
 
 export const getSessionInfo = (session: RunningSession, serverType: ServerType): SessionInfo => {
   let timestamp: string | undefined;
-  if ('created' in session && session.created !== undefined) {
+  if (session.created !== undefined) {
     // Add the timestamp for standard Appium sessions.
     // May not exist for Grid or TestMu AI-based sessions
     timestamp = new Date(session.created).toJSON();
@@ -155,16 +155,12 @@ export function formatSeleniumGridSessions(res: SeleniumGridStatus): RunningSess
   for (const node of nodes) {
     const slots = node.slots ?? [];
     for (const slot of slots) {
-      const sessionDetails = slot.session;
-      if (sessionDetails?.capabilities?.['appium:automationName'] === undefined) {
+      const {sessionId, capabilities} = slot.session ?? {};
+      if (capabilities?.['appium:automationName'] === undefined || !sessionId || !capabilities.desired) {
         // not a valid Appium 2+ session
         continue;
       }
-      formattedGridSessions.push({
-        // present for any valid Appium 2+ session
-        id: sessionDetails.sessionId as string,
-        capabilities: sessionDetails.capabilities.desired as SessionCaps,
-      });
+      formattedGridSessions.push({id: sessionId, capabilities: capabilities.desired});
     }
   }
   return formattedGridSessions;
