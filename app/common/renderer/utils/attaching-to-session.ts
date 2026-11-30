@@ -59,13 +59,22 @@ class DefaultKeySessionCaps {
     this.caps = caps;
   }
 
-  // sessionName is only populated for cloud providers
-  private fetchSessionName(): string | undefined {
-    return this.caps.sessionName;
+  assemble(): Omit<SessionInfo, 'id' | 'timestamp'> {
+    return {
+      sessionName: this.fetchSessionName(),
+      deviceId: this.fetchDeviceIdentifier(),
+      platformInfo: this.fetchPlatformInfo(),
+      appId: this.fetchAppIdentifier(),
+    };
   }
 
   protected fetchDeviceIdentifier(): string | undefined {
     return this.caps.deviceName || this.caps.avd || this.caps.udid;
+  }
+
+  // sessionName is only populated for cloud providers
+  private fetchSessionName(): string | undefined {
+    return this.caps.sessionName;
   }
 
   private fetchPlatformInfo(): string | undefined {
@@ -81,15 +90,6 @@ class DefaultKeySessionCaps {
 
   private fetchAppIdentifier(): string | undefined {
     return this.caps.app || this.caps.bundleId || this.caps.appPackage;
-  }
-
-  assemble(): Omit<SessionInfo, 'id' | 'timestamp'> {
-    return {
-      sessionName: this.fetchSessionName(),
-      deviceId: this.fetchDeviceIdentifier(),
-      platformInfo: this.fetchPlatformInfo(),
-      appId: this.fetchAppIdentifier(),
-    };
   }
 }
 
