@@ -197,50 +197,49 @@ describe('utils/locator-generation/simple.js', function () {
     });
 
     describe('non-native context', function () {
+      const getSimpleWebLocators = (elementProps, sourceDoc) =>
+        getSimpleSuggestedLocators(elementProps, sourceDoc, 'fake', false);
+
       it('should find tag name', function () {
-        expect(getSimpleSuggestedLocators({tag: 'tag'}, null, false)['tag name']).toBe('tag');
+        expect(getSimpleWebLocators({tag: 'tag'}, null)['tag name']).toBe('tag');
       });
 
       it('should not find tag name if it is not unique', function () {
         expect(
-          getSimpleSuggestedLocators(
+          getSimpleWebLocators(
             {tag: 'node'},
             xmlToDOM(`<root>
               <node></node>
               <node></node>
             </root>`),
-            false,
           )['tag name'],
         ).toBeUndefined();
       });
 
       it('should find ID', function () {
-        expect(getSimpleSuggestedLocators({attributes: {id: 'ID'}}, null, false)['css selector']).toBe('#ID');
+        expect(getSimpleWebLocators({attributes: {id: 'ID'}}, null)['css selector']).toBe('#ID');
       });
 
       it('should not find ID if ID is not unique', function () {
         expect(
-          getSimpleSuggestedLocators(
+          getSimpleWebLocators(
             {attributes: {id: 'ID'}},
             xmlToDOM(`<root>
               <node id='ID'></node>
               <node id='ID'></node>
             </root>`),
-            false,
           )['css selector'],
         ).toBeUndefined();
       });
 
       it('should find and escape unique ID with special characters', function () {
-        expect(
-          getSimpleSuggestedLocators({attributes: {id: '!@£$#%^&*(-_=/\\.>°§"'}}, null, false)['css selector'],
-        ).toBe('#\\!\\@£\\$\\#\\%\\^\\&\\*\\(-_\\=\\/\\\\\\.\\>°§\\"');
+        expect(getSimpleWebLocators({attributes: {id: '!@£$#%^&*(-_=/\\.>°§"'}}, null)['css selector']).toBe(
+          '#\\!\\@£\\$\\#\\%\\^\\&\\*\\(-_\\=\\/\\\\\\.\\>°§\\"',
+        );
       });
 
       it('should not use any native context locator strategies', function () {
-        expect(
-          getSimpleSuggestedLocators({attributes: {'resource-id': 'Resource ID'}}, null, false).id,
-        ).toBeUndefined();
+        expect(getSimpleWebLocators({attributes: {'resource-id': 'Resource ID'}}, null).id).toBeUndefined();
       });
     });
   });
