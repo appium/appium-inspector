@@ -134,7 +134,7 @@ const MAC2_STRATEGIES: LocatorStrategyMap = {
 
 // https://appium.github.io/appium-wincore-driver/latest/reference/locator-strategies/
 const WINCORE_STRATEGIES: LocatorStrategyMap = {
-  [ALL_STRATEGIES.ID]: {mappedAttrs: ['RuntimeId']},
+  [ALL_STRATEGIES.ID]: {}, // RuntimeId is not stable between runs
   [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['AutomationId']},
   [ALL_STRATEGIES.NAME]: {mappedAttrs: ['Name']},
   [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['ClassName']},
@@ -148,7 +148,7 @@ const WINCORE_STRATEGIES: LocatorStrategyMap = {
 
 // https://github.com/appium/appium-windows-driver/#element-location
 const WINDOWS_STRATEGIES: LocatorStrategyMap = {
-  [ALL_STRATEGIES.ID]: {mappedAttrs: ['RuntimeId']},
+  [ALL_STRATEGIES.ID]: {}, // RuntimeId is not stable between runs
   [ALL_STRATEGIES.ACCESSIBILITY_ID]: {mappedAttrs: ['AutomationId']},
   [ALL_STRATEGIES.NAME]: {mappedAttrs: ['Name']},
   [ALL_STRATEGIES.CLASS_NAME]: {mappedAttrs: ['ClassName']},

@@ -23,10 +23,11 @@ const modifySuggestedLocatorsData = (automationName, suggestedLocatorsData) => {
   for (const locator of suggestedLocsDataCopy) {
     if (automationName in DRIVER_STRATEGIES) {
       // Only drivers defined in the strategy map can have a docs link
-      // Locator generation is also based on DRIVER_STRATEGIES, so using locator.key as a key is safe
-      const driverStrategyProperties = DRIVER_STRATEGIES[automationName][locator.key];
-      if ('docs' in driverStrategyProperties) {
-        locator.find = locatorStrategyDocsLink(locator.key, driverStrategyProperties.docs);
+      // Since map is only used for native strategies, if the driver supports hybrid mode,
+      // webview strategies won't have any entries
+      const driverStrategyDocs = DRIVER_STRATEGIES[automationName]?.[locator.key]?.docs;
+      if (driverStrategyDocs) {
+        locator.find = locatorStrategyDocsLink(locator.key, driverStrategyDocs);
       }
     }
   }

@@ -191,9 +191,13 @@ describe('utils/locator-generation/simple.js', function () {
       });
 
       it('should find Windows UI Automation locators', function () {
-        const locators = getSimpleSuggestedLocators({
-          attributes: {AutomationId: 'btnSave', Name: 'Save', ClassName: 'Button', RuntimeId: '42.1234.4.5'},
-        });
+        const locators = getSimpleSuggestedLocators(
+          {
+            attributes: {AutomationId: 'btnSave', Name: 'Save', ClassName: 'Button', RuntimeId: '42.1234.4.5'},
+          },
+          '',
+          DRIVERS.WINCORE,
+        );
         expect(locators['accessibility id']).toBe('btnSave');
         expect(locators.name).toBe('Save');
         expect(locators['class name']).toBe('Button');
@@ -208,6 +212,7 @@ describe('utils/locator-generation/simple.js', function () {
             <Button AutomationId='btnSave' Name='OK' ClassName='Button'></Button>
             <Button AutomationId='btnCancel' Name='OK' ClassName='Button'></Button>
           </Window>`),
+          DRIVERS.WINCORE,
         );
         expect(locators['accessibility id']).toBe('btnSave');
         expect(locators.name).toBeUndefined();
