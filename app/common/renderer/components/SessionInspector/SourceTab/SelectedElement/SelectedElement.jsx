@@ -31,6 +31,7 @@ const SelectedElement = (props) => {
     elementInteractionsNotAvailable,
     selectedElementSearchInProgress,
     sessionSettings,
+    featureCaps,
   } = props;
 
   const elementActionsDisabled = selectedElementSearchInProgress || isFindingElementsTimes;
@@ -73,6 +74,7 @@ const SelectedElement = (props) => {
           findElementsExecutionTimes={findElementsExecutionTimes}
           isFindingElementsTimes={isFindingElementsTimes}
           elementLocatorsData={elementLocatorsData}
+          automationName={featureCaps.automationName}
         />
         <XpathNotRecommendedMessage currentContext={currentContext} elementLocatorsData={elementLocatorsData} />
         <SelectedElementBoxModel selectedElement={selectedElement} />

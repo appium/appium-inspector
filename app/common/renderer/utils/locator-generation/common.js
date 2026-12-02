@@ -21,7 +21,7 @@ export function getSuggestedLocators(selectedElement, sourceXML, isNative, autom
     attributes: selectedElement.attributes,
   };
   const sourceDoc = xmlToDOM(sourceXML);
-  const simpleLocators = getSimpleSuggestedLocators(simpleLocElementProps, sourceDoc, isNative);
+  const simpleLocators = getSimpleSuggestedLocators(simpleLocElementProps, sourceDoc, automationName, isNative);
   const complexLocators = getComplexSuggestedLocators(selectedElement.path, sourceDoc, isNative, automationName);
   return Object.entries({...simpleLocators, ...complexLocators});
 }
@@ -59,7 +59,7 @@ function getComplexSuggestedLocators(path, sourceDoc, isNative, automationName) 
   if (isNative) {
     const complexLocatorGenList = createComplexLocatorGenList(path, sourceDoc, domNode, automationName);
     for (const stratPair of complexLocatorGenList) {
-      if (automationName in DRIVER_STRATEGIES && DRIVER_STRATEGIES[automationName].includes(stratPair.strat)) {
+      if (automationName in DRIVER_STRATEGIES && stratPair.strat in DRIVER_STRATEGIES[automationName]) {
         complexLocators[stratPair.strat] = stratPair.gen();
       }
     }

@@ -18,9 +18,9 @@ const locatorStrategies = (automationName, currentContext) => {
   if (currentContext && currentContext !== NATIVE_APP) {
     supportedStrategies = Object.values(W3C_STRATEGIES);
   } else if (automationName in DRIVER_STRATEGIES) {
-    supportedStrategies = DRIVER_STRATEGIES[automationName];
+    supportedStrategies = Object.keys(DRIVER_STRATEGIES[automationName]);
   } else {
-    supportedStrategies = DEFAULT_STRATEGIES;
+    supportedStrategies = Object.keys(DEFAULT_STRATEGIES);
   }
   return supportedStrategies.map((s) => [s, RENDERED_STRATEGIES[s]]);
 };

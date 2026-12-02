@@ -1,7 +1,7 @@
 import cssEscape from 'css.escape';
 import XPath from 'xpath';
 
-import {ALL_STRATEGIES as STRATEGIES} from '../../constants/locator-strategies.js';
+import {DEFAULT_STRATEGIES, DRIVER_STRATEGIES, ALL_STRATEGIES} from '../../constants/locator-strategies.js';
 import {isEmpty} from '../common.js';
 
 /**
@@ -9,42 +9,32 @@ import {isEmpty} from '../common.js';
  * @private
  */
 class SimpleLocatorGenerator {
-  // Map of native element attributes to their matching simple (optimal) locator strategies
-  static NATIVE_STRATEGY_MAP = [
-    ['name', STRATEGIES.ACCESSIBILITY_ID],
-    ['content-desc', STRATEGIES.ACCESSIBILITY_ID],
-    ['id', STRATEGIES.ID],
-    ['rntestid', STRATEGIES.ID],
-    ['resource-id', STRATEGIES.ID],
-    ['class', STRATEGIES.CLASS_NAME],
-    ['type', STRATEGIES.CLASS_NAME],
-    // Windows UI Automation (windows / wincore drivers). RuntimeId is not used: it changes every run.
-    ['AutomationId', STRATEGIES.ACCESSIBILITY_ID],
-    ['Name', STRATEGIES.NAME],
-    ['ClassName', STRATEGIES.CLASS_NAME],
-  ];
-
   /**
    * @param {Record<string, string|object>} elementProps relevant element properties
    * @param {Document} sourceDoc - the source document
+   * @param {string} automationName
    */
-  constructor(elementProps, sourceDoc) {
+  constructor(elementProps, sourceDoc, automationName) {
     this._doc = sourceDoc;
     this._tag = elementProps.tag;
     this._attributes = elementProps.attributes;
+    this._strategies = automationName in DRIVER_STRATEGIES ? DRIVER_STRATEGIES[automationName] : DEFAULT_STRATEGIES;
   }
 
   /**
-   * Get suggested selectors for simple locator strategies in native context:
-   * id, class name, and accessibility id
+   * Get suggested selectors for driver-defined simple locator strategies in native context
    *
    * @returns {Record<string, string>} mapping of native strategies to selectors
    */
   generateNativeSelectors() {
-    return SimpleLocatorGenerator.NATIVE_STRATEGY_MAP.reduce((res, [strategyAlias, strategy]) => {
-      const value = this._attributes?.[strategyAlias];
-      if (value && areAttrAndValueUnique(strategyAlias, value, this._doc)) {
-        res[strategy] = value;
+    return Object.entries(this._strategies).reduce((res, [strategy, strategyProps]) => {
+      if ('mappedAttrs' in strategyProps) {
+        for (const attr of strategyProps.mappedAttrs) {
+          const value = this._attributes?.[attr];
+          if (value && areAttrAndValueUnique(attr, value, this._doc)) {
+            res[strategy] = value;
+          }
+        }
       }
       return res;
     }, {});
@@ -61,11 +51,11 @@ class SimpleLocatorGenerator {
     // id (css)
     const idValue = this._attributes?.id;
     if (idValue && areAttrAndValueUnique('id', idValue, this._doc)) {
-      webStrategyMap[STRATEGIES.CSS] = `#${cssEscape(idValue)}`;
+      webStrategyMap[ALL_STRATEGIES.CSS] = `#${cssEscape(idValue)}`;
     }
     // tag name
     if (isTagUnique(this._tag, this._doc)) {
-      webStrategyMap[STRATEGIES.TAG_NAME] = this._tag;
+      webStrategyMap[ALL_STRATEGIES.TAG_NAME] = this._tag;
     }
     return webStrategyMap;
   }
@@ -76,11 +66,12 @@ class SimpleLocatorGenerator {
  *
  * @param {Record<string, string|object>} elementProps relevant element properties
  * @param {Document} sourceDoc
+ * @param {string} automationName
  * @param {boolean} [isNative=true] whether native context is active
  * @returns {Record<string, string>} mapping of strategies to selectors
  */
-export function getSimpleSuggestedLocators(elementProps, sourceDoc, isNative = true) {
-  const simpleLocGen = new SimpleLocatorGenerator(elementProps, sourceDoc);
+export function getSimpleSuggestedLocators(elementProps, sourceDoc, automationName, isNative = true) {
+  const simpleLocGen = new SimpleLocatorGenerator(elementProps, sourceDoc, automationName);
   return isNative ? simpleLocGen.generateNativeSelectors() : simpleLocGen.generateWebSelectors();
 }
 
