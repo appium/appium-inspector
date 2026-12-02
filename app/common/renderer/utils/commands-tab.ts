@@ -1,29 +1,14 @@
+import type {
+  ListCommandsResponse,
+  ListExtensionsResponse,
+  RestCommandItem,
+  RestMethodsToCommandsMap,
+} from '@appium/types';
+
 import {APPIUM_TO_WD_COMMANDS, COMMANDS_WITH_MISMATCHED_PARAMS} from '../constants/commands.js';
-import type {CommandParam} from '../constants/commands.js';
 import {isEmpty, isPlainObject} from './common.js';
 
-/** Details of an Appium command or execute method, as listed by the server. */
-export interface MethodDetails {
-  command?: string;
-  params?: CommandParam[];
-  deprecated?: unknown;
-  [key: string]: unknown;
-}
-
-export type MethodPair = [string, MethodDetails];
-
-/** Command paths mapped to their HTTP methods and details. */
-type CommandPaths = Record<string, Record<string, MethodDetails>>;
-
-/** {@link https://github.com/appium/appium/blob/master/packages/types/lib/command-maps.ts `ListCommandsResponse`} */
-export interface CommandsResponse {
-  rest?: {base?: CommandPaths; driver?: CommandPaths; plugins?: Record<string, CommandPaths>};
-}
-
-/** {@link https://github.com/appium/appium/blob/master/packages/types/lib/command-maps.ts `ListExtensionsResponse`} */
-export interface ExecMethodsResponse {
-  rest?: {driver?: Record<string, MethodDetails>; plugins?: Record<string, Record<string, MethodDetails>>};
-}
+export type MethodPair = [string, RestCommandItem];
 
 /**
  * Try to detect if the input value should be a boolean/number/array/object,
@@ -117,17 +102,17 @@ export function extractParamsFromCommandPath(path: string): string[] {
  * @param cmdsResponse REST/BiDi to base/driver/plugins source map
  * @returns array of key-value pairs with command names and their details
  */
-export function transformCommandsMap(cmdsResponse: CommandsResponse): MethodPair[] {
+export function transformCommandsMap(cmdsResponse: ListCommandsResponse): MethodPair[] {
   // cmdsResponse: REST/BiDi to base/driver/plugins source map
   // only use the REST commands for now
   if (isEmpty(cmdsResponse) || !('rest' in cmdsResponse) || isEmpty(cmdsResponse.rest)) {
     return [];
   }
   // base/driver: command paths to HTTP methods map; plugins: plugin names to such maps
-  const {base, driver, plugins} = cmdsResponse.rest as NonNullable<CommandsResponse['rest']>;
+  const {base, driver, plugins} = cmdsResponse.rest as NonNullable<ListCommandsResponse['rest']>;
   const adjBaseCmdsMap = transformInnerCommandsMap(base ?? {});
   const adjDriverCmdsMap = transformInnerCommandsMap(driver ?? {});
-  let adjPluginCmdsMap: Record<string, MethodDetails> = {};
+  let adjPluginCmdsMap: Record<string, RestCommandItem> = {};
   for (const pluginCmdsMap of Object.values(plugins ?? {})) {
     // Use spread operator to handle multiple plugins
     adjPluginCmdsMap = {...adjPluginCmdsMap, ...transformInnerCommandsMap(pluginCmdsMap)};
@@ -145,19 +130,19 @@ export function transformCommandsMap(cmdsResponse: CommandsResponse): MethodPair
  * @param execMethodsResponse REST to driver/plugins source map
  * @returns array of key-value pairs with execute method names and their details
  */
-export function transformExecMethodsMap(execMethodsResponse: ExecMethodsResponse): MethodPair[] {
+export function transformExecMethodsMap(execMethodsResponse: ListExtensionsResponse): MethodPair[] {
   // execMethodsResponse: REST to driver/plugins source map
   if (isEmpty(execMethodsResponse) || !('rest' in execMethodsResponse) || isEmpty(execMethodsResponse.rest)) {
     return [];
   }
   // driver: execute method names to method details map; plugins: plugin names to such maps
-  const {driver, plugins} = execMethodsResponse.rest as NonNullable<ExecMethodsResponse['rest']>;
-  let adjExecMethodsMap = deepFilterEmpty(driver ?? {}) as Record<string, MethodDetails>;
+  const {driver, plugins} = execMethodsResponse.rest as NonNullable<ListExtensionsResponse['rest']>;
+  let adjExecMethodsMap = deepFilterEmpty(driver ?? {}) as Record<string, RestCommandItem>;
   for (const pluginExecMethodsMap of Object.values(plugins ?? {})) {
     // Any plugin execute methods should override driver ones if there are name conflicts
     adjExecMethodsMap = {
       ...adjExecMethodsMap,
-      ...(deepFilterEmpty(pluginExecMethodsMap) as Record<string, MethodDetails>),
+      ...(deepFilterEmpty(pluginExecMethodsMap) as Record<string, RestCommandItem>),
     };
   }
   return Object.entries(adjExecMethodsMap);
@@ -169,8 +154,10 @@ export function transformExecMethodsMap(execMethodsResponse: ExecMethodsResponse
  * @param pathsToCmdsMap map of command paths to their HTTP methods and details
  * @returns flat map of command names to their details
  */
-function transformInnerCommandsMap(pathsToCmdsMap: CommandPaths): Record<string, MethodDetails> {
-  const transformedMap: Record<string, MethodDetails> = {};
+function transformInnerCommandsMap(
+  pathsToCmdsMap: Record<string, RestMethodsToCommandsMap>,
+): Record<string, RestCommandItem> {
+  const transformedMap: Record<string, RestCommandItem> = {};
   for (const path in pathsToCmdsMap) {
     const pathsCmdsMap = pathsToCmdsMap[path];
     // pathsCmdsMap: HTTP methods to commands map
@@ -185,7 +172,7 @@ function transformInnerCommandsMap(pathsToCmdsMap: CommandPaths): Record<string,
         continue;
       }
       // Filter out any entries with empty values
-      const commandDetails = deepFilterEmpty(pathsCmdsMap[method]) as MethodDetails;
+      const commandDetails = deepFilterEmpty(pathsCmdsMap[method]) as RestCommandItem;
       // If we have multiple entries for the same method name in the same source (e.g. /execute
       // and /execute/sync in Appium 2 are both named 'execute'), skip any deprecated entries
       if (APPIUM_TO_WD_COMMANDS[cmdName] in transformedMap && 'deprecated' in commandDetails) {

@@ -1,12 +1,9 @@
+import type {RestCommandItemParam} from '@appium/types';
+
 import type {GridBreakpoint} from './common.js';
 
-export interface CommandParam {
-  name: string;
-  required: boolean;
-}
-
 export interface CommandDefinition {
-  params?: CommandParam[];
+  params?: RestCommandItemParam[];
   /** Refresh the source and screenshot after the command is executed */
   refresh?: boolean;
 }
@@ -154,7 +151,7 @@ export const APPIUM_TO_WD_COMMANDS: Record<string, string> = {
  * so the WDIO formats must be explicitly defined.
  * Any URL parameters are excluded, as they are handled separately.
  */
-export const COMMANDS_WITH_MISMATCHED_PARAMS: Record<string, CommandParam[]> = {
+export const COMMANDS_WITH_MISMATCHED_PARAMS: Record<string, RestCommandItemParam[]> = {
   execute: [
     // The WebDriver spec requires 'args' to be an array
     // (https://w3c.github.io/webdriver/#dfn-extract-the-script-arguments-from-a-request),

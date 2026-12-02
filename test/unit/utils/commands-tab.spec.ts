@@ -1,3 +1,4 @@
+import type {ListCommandsResponse, ListExtensionsResponse} from '@appium/types';
 import {describe, expect, it} from 'vitest';
 
 import {
@@ -8,11 +9,7 @@ import {
   transformCommandsMap,
   transformExecMethodsMap,
 } from '../../../app/common/renderer/utils/commands-tab.js';
-import type {
-  CommandsResponse,
-  ExecMethodsResponse,
-  MethodPair,
-} from '../../../app/common/renderer/utils/commands-tab.js';
+import type {MethodPair} from '../../../app/common/renderer/utils/commands-tab.js';
 
 describe('utils/commands-tab.ts', function () {
   describe('#adjustParamValueType', function () {
@@ -140,12 +137,13 @@ describe('utils/commands-tab.ts', function () {
         {rest: {base: {}}},
         {rest: {base: {'/status': {}}}},
         {rest: {base: {'/status': {GET: {}}}}},
-      ] as CommandsResponse[];
+      ] as ListCommandsResponse[];
       structsWithoutRestCmdDetails.forEach((input) => expect(transformCommandsMap(input)).toEqual([]));
     });
     it('should transform a basic response whose command names match those in WDIO', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/session/:sessionId/forward': {GET: {command: 'forward'}},
             '/session/:sessionId/appium/device/pull_file': {
@@ -162,6 +160,7 @@ describe('utils/commands-tab.ts', function () {
     it('should translate supported command names if they differ between Appium and WDIO', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/status': {GET: {command: 'getStatus'}},
             '/session/:sessionId/frame': {
@@ -178,6 +177,7 @@ describe('utils/commands-tab.ts', function () {
     it('should filter out commands with missing or unsupported command names', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/status': {GET: {notcommand: 'getStatus'}},
             '/session/:sessionId/appium/commands': {GET: {command: 'notListCommands'}},
@@ -186,11 +186,14 @@ describe('utils/commands-tab.ts', function () {
           },
         },
       };
-      expect(transformCommandsMap(getCmdsResponse)).toEqual([['getAppiumExtensions', {command: 'listExtensions'}]]);
+      expect(transformCommandsMap(getCmdsResponse as ListCommandsResponse)).toEqual([
+        ['getAppiumExtensions', {command: 'listExtensions'}],
+      ]);
     });
     it('should filter out empty command parameters', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/status': {GET: {command: 'getStatus', params: []}},
             '/session/:sessionId/appium/device/pull_file': {
@@ -199,7 +202,7 @@ describe('utils/commands-tab.ts', function () {
           },
         },
       };
-      expect(transformCommandsMap(getCmdsResponse as CommandsResponse)).toEqual([
+      expect(transformCommandsMap(getCmdsResponse as ListCommandsResponse)).toEqual([
         ['status', {command: 'getStatus'}],
         ['pullFile', {command: 'pullFile', params: [{name: 'path', required: true}]}],
       ]);
@@ -207,6 +210,7 @@ describe('utils/commands-tab.ts', function () {
     it('should extract parameters from the command path', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/session/:sessionId/element/:elementId/value': {
               POST: {command: 'setValue', params: [{name: 'text', required: true}]},
@@ -282,6 +286,7 @@ describe('utils/commands-tab.ts', function () {
     it('should prefer plugin commands over driver commands in case of overrides', function () {
       const getCmdsResponse = {
         rest: {
+          base: {},
           driver: {
             '/session/:sessionId/forward': {POST: {command: 'forward', info: 'from-driver'}},
           },
@@ -297,6 +302,7 @@ describe('utils/commands-tab.ts', function () {
     it('should not apply intra-source overrides using deprecated methods', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/session/:sessionId/forward_1': {
               POST: {command: 'forward', info: 'forward-supported'},
@@ -321,11 +327,11 @@ describe('utils/commands-tab.ts', function () {
         {rest: {}},
         {rest: {driver: {}}},
         {rest: {driver: {'mobile: shell': {}}}},
-      ] as ExecMethodsResponse[];
+      ] as ListExtensionsResponse[];
       structsWithoutRestCmdDetails.forEach((input) => expect(transformExecMethodsMap(input)).toEqual([]));
     });
     it('should transform a basic response', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: startLogsBroadcast': {command: 'mobileStartLogsBroadcast'},
@@ -336,7 +342,7 @@ describe('utils/commands-tab.ts', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse)).toEqual([
         ['mobile: startLogsBroadcast', {command: 'mobileStartLogsBroadcast'}],
         [
           'mobile: performEditorAction',
@@ -348,7 +354,7 @@ describe('utils/commands-tab.ts', function () {
       ]);
     });
     it('should filter out empty method parameters', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: startLogsBroadcast': {command: 'mobileStartLogsBroadcast', params: []},
@@ -359,7 +365,7 @@ describe('utils/commands-tab.ts', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse as ExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse as ListExtensionsResponse)).toEqual([
         ['mobile: startLogsBroadcast', {command: 'mobileStartLogsBroadcast'}],
         [
           'mobile: performEditorAction',
@@ -371,7 +377,7 @@ describe('utils/commands-tab.ts', function () {
       ]);
     });
     it('should merge methods from all scopes into one', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: startLogsBroadcast': {command: 'mobileStartLogsBroadcast'},
@@ -389,7 +395,7 @@ describe('utils/commands-tab.ts', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse)).toEqual([
         ['mobile: startLogsBroadcast', {command: 'mobileStartLogsBroadcast'}],
         ['mobile: getNotifications', {command: 'mobileGetNotifications'}],
         [
@@ -402,7 +408,7 @@ describe('utils/commands-tab.ts', function () {
       ]);
     });
     it('should prefer plugin commands over driver commands in case of overrides', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: doThing': {command: 'doThing', info: 'from-driver'},
@@ -414,7 +420,7 @@ describe('utils/commands-tab.ts', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse)).toEqual([
         ['mobile: doThing', {command: 'doThing', info: 'from-plugin'}],
       ]);
     });
