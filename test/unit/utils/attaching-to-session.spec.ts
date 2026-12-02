@@ -87,8 +87,9 @@ describe('utils/attaching-to-session.ts', function () {
       expect(formatSeleniumGridSessions({value: {nodes: [{slots: [{session: {capabilities: {}}}]}]}})).toEqual([]);
     });
     it('should skip Appium sessions that have no session ID or desired capabilities', function () {
-      const capabilities = {'appium:automationName': 'UiAutomator2', desired: {platformName: 'Android'}};
-      const noId = {session: {capabilities}};
+      const noId = {
+        session: {capabilities: {'appium:automationName': 'UiAutomator2', desired: {platformName: 'Android'}}},
+      };
       const noDesired = {session: {sessionId: '12345', capabilities: {'appium:automationName': 'UiAutomator2'}}};
       expect(formatSeleniumGridSessions({value: {nodes: [{slots: [noId, noDesired]}]}})).toEqual([]);
     });

@@ -5,7 +5,7 @@ import {SERVER_TYPES} from '../constants/session-builder.js';
 import type {ServerType} from '../constants/session-builder.js';
 
 /** The capabilities of a running session that are used to describe it. TestMu AI nests them. */
-export interface SessionCaps {
+export interface KeySessionCaps {
   sessionName?: string;
   deviceName?: string;
   avd?: string;
@@ -18,7 +18,7 @@ export interface SessionCaps {
   appPackage?: string;
   browserName?: string;
   desired?: {deviceName?: string};
-  capabilities?: SessionCaps;
+  capabilities?: KeySessionCaps;
 }
 
 /** A running session as listed by the server. */
@@ -26,7 +26,7 @@ export interface RunningSession {
   id: string;
   /** Not present for Selenium Grid or TestMu AI sessions */
   created?: number | string;
-  capabilities: SessionCaps;
+  capabilities: KeySessionCaps;
 }
 
 export interface SessionInfo {
@@ -45,7 +45,7 @@ export interface SeleniumGridStatus {
       slots?: {
         session?: {
           sessionId?: string;
-          capabilities?: {'appium:automationName'?: string; desired?: SessionCaps; [cap: string]: unknown};
+          capabilities?: {'appium:automationName'?: string; desired?: KeySessionCaps; [cap: string]: unknown};
         };
       }[];
     }[];
@@ -53,9 +53,9 @@ export interface SeleniumGridStatus {
 }
 
 class DefaultKeySessionCaps {
-  protected readonly caps: SessionCaps;
+  protected readonly caps: KeySessionCaps;
 
-  constructor(caps: SessionCaps) {
+  constructor(caps: KeySessionCaps) {
     this.caps = caps;
   }
 
@@ -94,8 +94,8 @@ class DefaultKeySessionCaps {
 }
 
 class TestMuAIKeySessionCaps extends DefaultKeySessionCaps {
-  constructor(caps: SessionCaps) {
-    super('capabilities' in caps ? (caps.capabilities as SessionCaps) : caps);
+  constructor(caps: KeySessionCaps) {
+    super('capabilities' in caps ? (caps.capabilities as KeySessionCaps) : caps);
   }
 
   protected override fetchDeviceIdentifier(): string | undefined {
@@ -103,7 +103,7 @@ class TestMuAIKeySessionCaps extends DefaultKeySessionCaps {
   }
 }
 
-const getKeySessionCaps = (caps: SessionCaps, serverType: ServerType) => {
+const getKeySessionCaps = (caps: KeySessionCaps, serverType: ServerType) => {
   switch (serverType) {
     case SERVER_TYPES.TESTMUAI:
       return new TestMuAIKeySessionCaps(caps);
