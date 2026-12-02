@@ -473,25 +473,33 @@ export default class InspectorDriver {
    * @returns {Promise<{x: number, y: number} | undefined>} the origin, or undefined if the Chrome layout is not found
    */
   async getChromeViewportOrigin() {
-    let contentViews, toolbars;
-    try {
-      contentViews = await this.driver.findElements('xpath', CHROME_CONTENT_VIEW_SELECTOR);
-      if (contentViews.length !== 1) {
-        return undefined;
-      }
-      toolbars = await this.driver.findElements('id', CHROME_TOOLBAR_ID);
-    } catch (err) {
+    // A failed lookup means that part of the Chrome layout could not be read, unless it is an unknown error
+    const orFallback = (fallback) => (err) => {
       if (err.name === UNKNOWN_ERROR) {
         throw err;
       }
+      return fallback;
+    };
+
+    const contentViews = await this.driver.findElements('xpath', CHROME_CONTENT_VIEW_SELECTOR).catch(orFallback([]));
+    if (contentViews.length !== 1) {
       return undefined;
     }
-    const {x, y} = await contentViews[0].getElementRect();
-    if (toolbars.length !== 1) {
-      return {x, y};
+    const contentRect = await contentViews[0].getElementRect().catch(orFallback(undefined));
+    if (!contentRect) {
+      return undefined;
     }
-    const toolbarRect = await toolbars[0].getElementRect();
-    return {x, y: Math.max(y, toolbarRect.y + toolbarRect.height)};
+
+    // The toolbar is missing while it is scrolled away, and it does not push the page down when
+    // the address bar is moved to the bottom of the screen
+    const toolbars = await this.driver.findElements('id', CHROME_TOOLBAR_ID).catch(orFallback([]));
+    const toolbarRect =
+      toolbars.length === 1 ? await toolbars[0].getElementRect().catch(orFallback(undefined)) : undefined;
+    const isToolbarAtTop = toolbarRect !== undefined && toolbarRect.y < contentRect.y + contentRect.height / 2;
+    return {
+      x: contentRect.x,
+      y: isToolbarAtTop ? Math.max(contentRect.y, toolbarRect.y + toolbarRect.height) : contentRect.y,
+    };
   }
 
   /**
@@ -508,19 +516,21 @@ export default class InspectorDriver {
         strategy: 'class name',
         selector: ANDROID_WEBVIEW_SELECTOR,
       });
-      const chromeViewportOrigin = webview.el ? undefined : await this.getChromeViewportOrigin();
       if (webview.el) {
         const {x, y} = await webview.el.getElementRect();
         webviewTopOffset = y;
         webviewLeftOffset = x;
-      } else if (chromeViewportOrigin) {
-        webviewTopOffset = chromeViewportOrigin.y;
-        webviewLeftOffset = chromeViewportOrigin.x;
       } else {
-        // fallback to default top offset value if element retrieval failed
-        // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
-        const systemBars = await this.driver.executeScript('mobile:getSystemBars', []);
-        webviewTopOffset = systemBars.statusBar.height;
+        const chromeViewportOrigin = await this.getChromeViewportOrigin();
+        if (chromeViewportOrigin) {
+          webviewTopOffset = chromeViewportOrigin.y;
+          webviewLeftOffset = chromeViewportOrigin.x;
+        } else {
+          // fallback to default top offset value if element retrieval failed
+          // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
+          const systemBars = await this.driver.executeScript('mobile:getSystemBars', []);
+          webviewTopOffset = systemBars.statusBar.height;
+        }
       }
     } else if (automationName === DRIVERS.XCUITEST) {
       // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
