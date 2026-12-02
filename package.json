@@ -115,8 +115,5 @@
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1",
     "npm": ">=10.x"
   },
-  "allowScripts": {
-    "electron": true
-  },
   "desktopName": "io.appium.inspector"
 }
