@@ -1,4 +1,5 @@
 import type {ValueOf} from '../types/utility.js';
+import {isObjectValue} from '../utils/common.js';
 import {DRIVERS} from './common.js';
 import type {Driver} from './common.js';
 
@@ -166,3 +167,7 @@ export const DRIVER_STRATEGIES: Partial<Record<Driver, LocatorStrategyMap>> = {
   [DRIVERS.WINDOWS]: WINDOWS_STRATEGIES,
   [DRIVERS.XCUITEST]: XCUITEST_STRATEGIES,
 };
+
+/** Get the native locator strategies of a driver, or undefined if it has none (or is not a known driver) */
+export const getDriverStrategies = (automationName?: string): LocatorStrategyMap | undefined =>
+  isObjectValue(DRIVERS, automationName) ? DRIVER_STRATEGIES[automationName] : undefined;

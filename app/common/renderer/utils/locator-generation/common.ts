@@ -1,11 +1,9 @@
 import type {Document, Element} from '@xmldom/xmldom';
 
-import {DRIVERS} from '../../constants/common.js';
-import {ALL_STRATEGIES, DRIVER_STRATEGIES} from '../../constants/locator-strategies.js';
+import {ALL_STRATEGIES, getDriverStrategies} from '../../constants/locator-strategies.js';
 import type {LocatorStrategy} from '../../constants/locator-strategies.js';
 import type {SuggestedLocators} from '../../types/locator.js';
 import type {SourceNode} from '../../types/source.js';
-import {isObjectValue} from '../common.js';
 import {findDOMNodeByPath, xmlToDOM} from '../source-parsing.js';
 import {getOptimalClassChain} from './class-chain.js';
 import {getOptimalPredicateString} from './predicate.js';
@@ -78,8 +76,12 @@ function getComplexSuggestedLocators(
 ): SuggestedLocators {
   const complexLocators: Partial<Record<LocatorStrategy, string | null>> = {};
   const domNode = findDOMNodeByPath(path, sourceDoc);
+  if (!domNode) {
+    // The path does not match any element (e.g. a stale selection)
+    return {};
+  }
   if (isNative) {
-    const driverStrategies = isObjectValue(DRIVERS, automationName) ? DRIVER_STRATEGIES[automationName] : undefined;
+    const driverStrategies = getDriverStrategies(automationName);
     const complexLocatorGenList = createComplexLocatorGenList(path, sourceDoc, domNode, automationName);
     for (const stratPair of complexLocatorGenList) {
       if (driverStrategies && stratPair.strat in driverStrategies) {

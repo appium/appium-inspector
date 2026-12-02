@@ -30,8 +30,12 @@ describe('utils/source-parsing.js', function () {
             </firstC>
           </root>
         </hierarchy>`),
-        ).tagName,
+        )?.tagName,
       ).toBe('secondD');
+    });
+
+    it('should return undefined if the path does not match any element', function () {
+      expect(findDOMNodeByPath('0.5', xmlToDOM('<hierarchy><root/></hierarchy>'))).toBeUndefined();
     });
   });
 

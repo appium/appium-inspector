@@ -46,6 +46,9 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
 
       // Create a new document scope with only the last hierarchy child
       const {newDoc, newDomNode} = this.createLastHierarchyChildScope();
+      if (!newDomNode) {
+        return null;
+      }
 
       // Try to find a unique UiAutomator selector
       return this.tryFindUniqueSelector(newDoc, newDomNode) ?? null;
@@ -91,7 +94,7 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
    *
    * @returns new document and node in the new scope
    */
-  private createLastHierarchyChildScope(): {newDoc: Document; newDomNode: Element} {
+  private createLastHierarchyChildScope(): {newDoc: Document; newDomNode?: Element} {
     const hierarchyChildren = this.getHierarchyChildren();
     const lastHierarchyChild = hierarchyChildren[hierarchyChildren.length - 1];
 

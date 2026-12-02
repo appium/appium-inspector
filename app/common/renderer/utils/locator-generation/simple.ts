@@ -2,11 +2,10 @@ import type {Document} from '@xmldom/xmldom';
 import cssEscape from 'css.escape';
 import {parse as xpathParse} from 'xpath';
 
-import {DRIVERS} from '../../constants/common.js';
-import {ALL_STRATEGIES, DEFAULT_STRATEGIES, DRIVER_STRATEGIES} from '../../constants/locator-strategies.js';
+import {ALL_STRATEGIES, DEFAULT_STRATEGIES, getDriverStrategies} from '../../constants/locator-strategies.js';
 import type {LocatorStrategy, LocatorStrategyMap} from '../../constants/locator-strategies.js';
 import type {SuggestedLocators} from '../../types/locator.js';
-import {isEmpty, isObjectValue} from '../common.js';
+import {isEmpty} from '../common.js';
 
 /** The element properties used for generating simple locators */
 export interface SimpleLocatorElementProps {
@@ -27,8 +26,7 @@ class SimpleLocatorGenerator {
     this.doc = sourceDoc;
     this.tag = elementProps.tag;
     this.attributes = elementProps.attributes;
-    this.strategies =
-      (isObjectValue(DRIVERS, automationName) && DRIVER_STRATEGIES[automationName]) || DEFAULT_STRATEGIES;
+    this.strategies = getDriverStrategies(automationName) ?? DEFAULT_STRATEGIES;
   }
 
   /**
