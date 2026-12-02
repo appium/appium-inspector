@@ -1,3 +1,4 @@
+import type {Document, Element, Node} from '@xmldom/xmldom';
 import {describe, expect, it, vi} from 'vitest';
 import * as xpath from 'xpath';
 
@@ -6,21 +7,21 @@ import {xmlToDOM} from '../../../../app/common/renderer/utils/source-parsing.js'
 
 // Create identical mock of xpath, so that xpath.select can be modified as needed
 vi.mock('xpath', async (importOriginal) => {
-  const originalXpath = await importOriginal();
+  const originalXpath = await importOriginal<typeof xpath>();
   return {
     ...originalXpath,
-    select: vi.fn(originalXpath.select),
+    select: vi.fn<typeof xpath.select>(originalXpath.select),
   };
 });
 
 // Helper that checks that the optimal xpath for a node is the one that we expect and also
 // checks that the XPath successfully locates the node in its doc
-function testXPath(doc, node, expectedXPath) {
-  expect(getOptimalXPath(doc, node)).toBe(expectedXPath);
-  expect(xpath.select(expectedXPath, doc)[0]).toEqual(node);
+function testXPath(doc: Document, node: Node | null | undefined, expectedXPath: string) {
+  expect(getOptimalXPath(doc, node as Element)).toBe(expectedXPath);
+  expect((xpath.select(expectedXPath, doc as unknown as globalThis.Node) as unknown[])[0]).toEqual(node);
 }
 
-describe('utils/locator-generation/xpath.js', function () {
+describe('utils/locator-generation/xpath.ts', function () {
   describe('#getOptimalXPath', function () {
     // oxlint-disable vitest/expect-expect -- all tests use the testXPath helper
 
@@ -47,9 +48,9 @@ describe('utils/locator-generation/xpath.js', function () {
 
       it('should use Windows UI Automation attributes, preferring AutomationId over Name', function () {
         const doc = xmlToDOM(`<Window><Button Name='Save' AutomationId='btnSave' ClassName='Button'/></Window>`);
-        testXPath(doc, doc.firstChild.firstChild, '//Button[@AutomationId="btnSave"]');
+        testXPath(doc, doc.documentElement?.firstChild, '//Button[@AutomationId="btnSave"]');
         const named = xmlToDOM(`<Window><Button Name='Save' ClassName='Button'/></Window>`);
-        testXPath(named, named.firstChild.firstChild, '//Button[@Name="Save"]');
+        testXPath(named, named.documentElement?.firstChild, '//Button[@Name="Save"]');
       });
 
       it('should use a relative xpath if the node has no unique or maybe-unique attributes', function () {
@@ -391,7 +392,7 @@ describe('utils/locator-generation/xpath.js', function () {
             <node id='hello'></node>
           </parent>
         </root>`);
-        expect(getOptimalXPath(doc, doc.getElementById('hello'))).toBe('/root/parent[2]/node');
+        expect(getOptimalXPath(doc, doc.getElementById('hello') as Element)).toBe('/root/parent[2]/node');
       });
 
       it('should return null if anything else throws an exception', function () {
@@ -401,7 +402,7 @@ describe('utils/locator-generation/xpath.js', function () {
             <node id='hello'></node>
           </parent>
         </root>`);
-        const node = doc.getElementById('hello');
+        const node = doc.getElementById('hello') as Element;
         node.getAttribute = () => {
           throw new Error('Some unexpected error');
         };

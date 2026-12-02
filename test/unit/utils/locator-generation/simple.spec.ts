@@ -1,3 +1,4 @@
+import type {Document} from '@xmldom/xmldom';
 import {describe, expect, it} from 'vitest';
 
 import {DRIVERS} from '../../../../app/common/renderer/constants/common.js';
@@ -6,9 +7,10 @@ import {
   getSimpleSuggestedLocators,
   isTagUnique,
 } from '../../../../app/common/renderer/utils/locator-generation/simple.js';
+import type {SimpleLocatorElementProps} from '../../../../app/common/renderer/utils/locator-generation/simple.js';
 import {xmlToDOM} from '../../../../app/common/renderer/utils/source-parsing.js';
 
-describe('utils/locator-generation/simple.js', function () {
+describe('utils/locator-generation/simple.ts', function () {
   describe('#isTagUnique', function () {
     it('should return true if there is exactly one node with this tag', function () {
       expect(isTagUnique('root', xmlToDOM(`<root></root>`))).toBe(true);
@@ -195,7 +197,7 @@ describe('utils/locator-generation/simple.js', function () {
           {
             attributes: {AutomationId: 'btnSave', Name: 'Save', ClassName: 'Button', RuntimeId: '42.1234.4.5'},
           },
-          '',
+          undefined,
           DRIVERS.WINCORE,
         );
         expect(locators['accessibility id']).toBe('btnSave');
@@ -219,17 +221,25 @@ describe('utils/locator-generation/simple.js', function () {
         expect(locators['class name']).toBeUndefined();
       });
 
+      it('should use default strategies for names that are not drivers', function () {
+        expect(getSimpleSuggestedLocators({attributes: {id: 'ID'}}, undefined, 'toString').id).toBe('ID');
+      });
+
       it('should not use any non-native context locator strategies', function () {
         expect(getSimpleSuggestedLocators({tag: 'tag', attributes: {}})['tag name']).toBeUndefined();
       });
     });
 
     describe('non-native context', function () {
-      const getSimpleWebLocators = (elementProps, sourceDoc) =>
+      const getSimpleWebLocators = (elementProps: SimpleLocatorElementProps, sourceDoc?: Document) =>
         getSimpleSuggestedLocators(elementProps, sourceDoc, 'fake', false);
 
+      it('should not find tag name if the tag is absent', function () {
+        expect(getSimpleWebLocators({attributes: {}})).toEqual({});
+      });
+
       it('should find tag name', function () {
-        expect(getSimpleWebLocators({tag: 'tag'}, null)['tag name']).toBe('tag');
+        expect(getSimpleWebLocators({tag: 'tag'}, undefined)['tag name']).toBe('tag');
       });
 
       it('should not find tag name if it is not unique', function () {
@@ -245,7 +255,7 @@ describe('utils/locator-generation/simple.js', function () {
       });
 
       it('should find ID', function () {
-        expect(getSimpleWebLocators({attributes: {id: 'ID'}}, null)['css selector']).toBe('#ID');
+        expect(getSimpleWebLocators({attributes: {id: 'ID'}}, undefined)['css selector']).toBe('#ID');
       });
 
       it('should not find ID if ID is not unique', function () {
@@ -261,13 +271,13 @@ describe('utils/locator-generation/simple.js', function () {
       });
 
       it('should find and escape unique ID with special characters', function () {
-        expect(getSimpleWebLocators({attributes: {id: '!@£$#%^&*(-_=/\\.>°§"'}}, null)['css selector']).toBe(
+        expect(getSimpleWebLocators({attributes: {id: '!@£$#%^&*(-_=/\\.>°§"'}}, undefined)['css selector']).toBe(
           '#\\!\\@£\\$\\#\\%\\^\\&\\*\\(-_\\=\\/\\\\\\.\\>°§\\"',
         );
       });
 
       it('should not use any native context locator strategies', function () {
-        expect(getSimpleWebLocators({attributes: {'resource-id': 'Resource ID'}}, null).id).toBeUndefined();
+        expect(getSimpleWebLocators({attributes: {'resource-id': 'Resource ID'}}, undefined).id).toBeUndefined();
       });
     });
   });

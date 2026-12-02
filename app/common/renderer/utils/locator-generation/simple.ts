@@ -1,61 +1,70 @@
+import type {Document} from '@xmldom/xmldom';
 import cssEscape from 'css.escape';
-import XPath from 'xpath';
+import {parse as xpathParse} from 'xpath';
 
-import {DEFAULT_STRATEGIES, DRIVER_STRATEGIES, ALL_STRATEGIES} from '../../constants/locator-strategies.js';
-import {isEmpty} from '../common.js';
+import {DRIVERS} from '../../constants/common.js';
+import {ALL_STRATEGIES, DEFAULT_STRATEGIES, DRIVER_STRATEGIES} from '../../constants/locator-strategies.js';
+import type {LocatorStrategy, LocatorStrategyMap} from '../../constants/locator-strategies.js';
+import type {SuggestedLocators} from '../../types/locator.js';
+import {isEmpty, isObjectValue} from '../common.js';
+
+/** The element properties used for generating simple locators */
+export interface SimpleLocatorElementProps {
+  tag?: string;
+  attributes?: Record<string, string>;
+}
 
 /**
  * Generator for simple locator strategies in both native and webview contexts
- * @private
  */
 class SimpleLocatorGenerator {
-  /**
-   * @param {Record<string, string|object>} elementProps relevant element properties
-   * @param {Document} sourceDoc - the source document
-   * @param {string} automationName
-   */
-  constructor(elementProps, sourceDoc, automationName) {
-    this._doc = sourceDoc;
-    this._tag = elementProps.tag;
-    this._attributes = elementProps.attributes;
-    this._strategies = automationName in DRIVER_STRATEGIES ? DRIVER_STRATEGIES[automationName] : DEFAULT_STRATEGIES;
+  private readonly doc: Document | undefined;
+  private readonly tag: string | undefined;
+  private readonly attributes: Record<string, string> | undefined;
+  private readonly strategies: LocatorStrategyMap;
+
+  constructor(elementProps: SimpleLocatorElementProps, sourceDoc?: Document, automationName?: string) {
+    this.doc = sourceDoc;
+    this.tag = elementProps.tag;
+    this.attributes = elementProps.attributes;
+    this.strategies =
+      (isObjectValue(DRIVERS, automationName) && DRIVER_STRATEGIES[automationName]) || DEFAULT_STRATEGIES;
   }
 
   /**
    * Get suggested selectors for driver-defined simple locator strategies in native context
    *
-   * @returns {Record<string, string>} mapping of native strategies to selectors
+   * @returns mapping of native strategies to selectors
    */
-  generateNativeSelectors() {
-    return Object.entries(this._strategies).reduce((res, [strategy, strategyProps]) => {
-      if ('mappedAttrs' in strategyProps) {
-        for (const attr of strategyProps.mappedAttrs) {
-          const value = this._attributes?.[attr];
-          if (value && areAttrAndValueUnique(attr, value, this._doc)) {
-            res[strategy] = value;
-          }
+  generateNativeSelectors(): SuggestedLocators {
+    const nativeStrategyMap: SuggestedLocators = {};
+    for (const [strategy, strategyProps] of Object.entries(this.strategies)) {
+      for (const attr of strategyProps.mappedAttrs ?? []) {
+        const value = this.attributes?.[attr];
+        if (value && areAttrAndValueUnique(attr, value, this.doc)) {
+          nativeStrategyMap[strategy as LocatorStrategy] = value;
         }
       }
-      return res;
-    }, {});
+    }
+    return nativeStrategyMap;
   }
 
   /**
    * Get suggested selectors for simple locator strategies in webview context:
    * id (css) and tag name
    *
-   * @returns {Record<string, string>} mapping of web strategies to selectors
+   * @returns mapping of web strategies to selectors
    */
-  generateWebSelectors() {
-    const webStrategyMap = {};
+  generateWebSelectors(): SuggestedLocators {
+    const webStrategyMap: SuggestedLocators = {};
     // id (css)
-    const idValue = this._attributes?.id;
-    if (idValue && areAttrAndValueUnique('id', idValue, this._doc)) {
+    const idValue = this.attributes?.id;
+    if (idValue && areAttrAndValueUnique('id', idValue, this.doc)) {
       webStrategyMap[ALL_STRATEGIES.CSS] = `#${cssEscape(idValue)}`;
     }
     // tag name
-    if (isTagUnique(this._tag, this._doc)) {
-      webStrategyMap[ALL_STRATEGIES.TAG_NAME] = this._tag;
+    if (this.tag && isTagUnique(this.tag, this.doc)) {
+      webStrategyMap[ALL_STRATEGIES.TAG_NAME] = this.tag;
     }
     return webStrategyMap;
   }
@@ -64,13 +73,18 @@ class SimpleLocatorGenerator {
 /**
  * Get suggested selectors for simple locator strategies (which match a specific attribute)
  *
- * @param {Record<string, string|object>} elementProps relevant element properties
- * @param {Document} sourceDoc
- * @param {string} automationName
- * @param {boolean} [isNative=true] whether native context is active
- * @returns {Record<string, string>} mapping of strategies to selectors
+ * @param elementProps relevant element properties
+ * @param sourceDoc
+ * @param automationName
+ * @param isNative whether native context is active
+ * @returns mapping of strategies to selectors
  */
-export function getSimpleSuggestedLocators(elementProps, sourceDoc, automationName, isNative = true) {
+export function getSimpleSuggestedLocators(
+  elementProps: SimpleLocatorElementProps,
+  sourceDoc?: Document,
+  automationName?: string,
+  isNative = true,
+): SuggestedLocators {
   const simpleLocGen = new SimpleLocatorGenerator(elementProps, sourceDoc, automationName);
   return isNative ? simpleLocGen.generateNativeSelectors() : simpleLocGen.generateWebSelectors();
 }
@@ -80,15 +94,14 @@ export function getSimpleSuggestedLocators(elementProps, sourceDoc, automationNa
  * Applies whitespace normalization to the input tag name,
  * since they cannot have spaces
  *
- * @param {string} tagName
- * @param {Document} node
- * @returns {boolean}
+ * @param tagName
+ * @param node
  */
-export function isTagUnique(tagName, node) {
+export function isTagUnique(tagName: string | null | undefined, node?: Document): boolean {
   if (!doesDocumentExist(node)) {
     return true;
   }
-  const trimmedTagName = toTrimmedString(tagName);
+  const trimmedTagName = tagName?.trim();
   if (!trimmedTagName) {
     return false;
   }
@@ -100,17 +113,20 @@ export function isTagUnique(tagName, node) {
  * Applies whitespace normalization to the attribute name,
  * since they cannot have spaces
  *
- * @param {string} attrName
- * @param {string} attrValue
- * @param {Document} node
- * @returns {boolean}
+ * @param attrName
+ * @param attrValue
+ * @param node
  */
-export function areAttrAndValueUnique(attrName, attrValue, node) {
+export function areAttrAndValueUnique(
+  attrName: string | null | undefined,
+  attrValue: string | null | undefined,
+  node?: Document,
+): boolean {
   if (!doesDocumentExist(node)) {
     return true;
   }
-  const trimmedAttrName = toTrimmedString(attrName);
-  if (!trimmedAttrName || !toTrimmedString(attrValue)) {
+  const trimmedAttrName = attrName?.trim();
+  if (!trimmedAttrName || !attrValue?.trim()) {
     return false;
   }
   // if node exists, that means xmlToDOM was called, which already validates attribute names,
@@ -119,23 +135,11 @@ export function areAttrAndValueUnique(attrName, attrValue, node) {
 }
 
 /**
- * Trim whitespace from a string value,
- * otherwise return an empty string
- *
- * @param {*} value input value
- * @returns {string} trimmed string
- */
-function toTrimmedString(value) {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-/**
  * Convenience check for whether the document node exists
  *
- * @param {Document | undefined} node document node
- * @returns {boolean}
+ * @param node document node
  */
-function doesDocumentExist(node) {
+function doesDocumentExist(node: Document | undefined): node is Document {
   // If no node provided, assume the xpath is unique
   return Boolean(node) && !isEmpty(node);
 }
@@ -144,11 +148,11 @@ function doesDocumentExist(node) {
  * Parse and evaluate an xpath using the built-in safe variable replacement,
  * then check whether it finds exactly one element
  *
- * @param {string} xpath
- * @param {Record<string, unknown>} options options for XPathEvaluator
+ * @param xpath
+ * @param options options for XPathEvaluator
  * @see https://github.com/goto100/xpath/blob/master/docs/XPathEvaluator.md
- * @returns {boolean}
  */
-function isXpathUnique(xpath, options) {
-  return XPath.parse(xpath).select(options).length === 1;
+function isXpathUnique(xpath: string, options: {variables: Record<string, string>; node: Document}): boolean {
+  // xmldom nodes are not assignable to the DOM lib nodes that xpath is typed against
+  return xpathParse(xpath).select({...options, node: options.node as unknown as globalThis.Node}).length === 1;
 }

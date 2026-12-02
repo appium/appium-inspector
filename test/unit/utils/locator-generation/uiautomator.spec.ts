@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {getOptimalUiAutomatorSelector} from '../../../../app/common/renderer/utils/locator-generation/uiautomator.js';
 import {xmlToDOM} from '../../../../app/common/renderer/utils/source-parsing.js';
 
-describe('utils/locator-generation/uiautomator.js', function () {
+describe('utils/locator-generation/uiautomator.ts', function () {
   describe('#getOptimalUiAutomatorSelector', function () {
     it('should use unique UiAutomator attributes if the node has them', function () {
       const doc = xmlToDOM(`<xml>
@@ -63,6 +63,15 @@ describe('utils/locator-generation/uiautomator.js', function () {
         <child>
           <grandchild resource-id='foo'>Foo</grandchild>
           <grandchild resource-id='bar'>Bar</grandchild>
+        </child>
+      </root>`);
+      expect(getOptimalUiAutomatorSelector(doc, doc.getElementsByTagName('grandchild')[0], '0.0')).toBeNull();
+    });
+
+    it('should return null if the element has none of the checked attributes', function () {
+      const doc = xmlToDOM(`<root>
+        <child>
+          <grandchild></grandchild>
         </child>
       </root>`);
       expect(getOptimalUiAutomatorSelector(doc, doc.getElementsByTagName('grandchild')[0], '0.0')).toBeNull();

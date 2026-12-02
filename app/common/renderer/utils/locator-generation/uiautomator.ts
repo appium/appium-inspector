@@ -1,4 +1,4 @@
-import {select as xpathSelect} from 'xpath';
+import type {Document, Element, Node} from '@xmldom/xmldom';
 
 import {isEmpty} from '../common.js';
 import {childNodesOf, domToXML, findDOMNodeByPath, xmlToDOM} from '../source-parsing.js';
@@ -6,52 +6,51 @@ import {LocatorGeneratorBase} from './base.js';
 
 /**
  * Generator for Android UiAutomator locators
- * @private
  */
 class UiAutomatorGenerator extends LocatorGeneratorBase {
   // Map of element attributes to their UiAutomator syntax, ordered by (likely) decreasing uniqueness
-  static CHECKED_ATTRIBUTES = [
+  private static readonly CHECKED_ATTRIBUTES: [attr: string, uiSelectorMethod: string][] = [
     ['resource-id', 'resourceId'],
     ['text', 'text'],
     ['content-desc', 'description'],
     ['class', 'className'],
   ];
 
+  private readonly path: string;
+
   /**
-   * @param {Document} doc - the document containing the DOM
-   * @param {Node} domNode - the DOM node to generate locators for
-   * @param {string} path - a dot-separated string of indices
+   * @param doc the document containing the DOM
+   * @param domNode the DOM node to generate locators for
+   * @param path a dot-separated string of indices
    */
-  constructor(doc, domNode, path) {
+  constructor(doc: Document, domNode: Element, path: string) {
     super(doc, domNode);
-    this._path = path;
+    this.path = path;
   }
 
   /**
    * Get an optimal UiAutomator selector for a Node
    * Only works for elements inside the last direct child of the hierarchy (xpath: /hierarchy/*[last()] )
-   *
-   * @returns {string|null}
    */
-  generate() {
+  generate(): string | null {
     try {
       // If this isn't an element, return empty string
-      if (!this._isValidElementNode()) {
+      if (!this.isValidElementNode()) {
         return '';
       }
 
       // Check if element is in the last hierarchy child
-      if (!this._isInLastHierarchyChild()) {
+      if (!this.isInLastHierarchyChild()) {
         return null;
       }
 
       // Create a new document scope with only the last hierarchy child
-      const {newDoc, newDomNode} = this._createLastHierarchyChildScope();
+      const {newDoc, newDomNode} = this.createLastHierarchyChildScope();
 
       // Try to find a unique UiAutomator selector
-      return this._tryFindUniqueSelector(newDoc, newDomNode);
+      return this.tryFindUniqueSelector(newDoc, newDomNode) ?? null;
     } catch (error) {
-      this._logLocatorError('uiautomator selector', error);
+      this.logLocatorError('uiautomator selector', error);
       return null;
     }
   }
@@ -59,30 +58,29 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
   /**
    * Get the hierarchy children from the document
    *
-   * @returns {Node[]} array of hierarchy children
+   * @returns hierarchy children
    */
-  _getHierarchyChildren() {
-    const docChildren = childNodesOf(this._doc);
+  private getHierarchyChildren(): Element[] {
+    const docChildren = childNodesOf(this.doc);
     if (isEmpty(docChildren)) {
       return [];
     }
-    const hierarchyChildren = childNodesOf(docChildren[0]);
-    return hierarchyChildren || [];
+    return childNodesOf(docChildren[0]);
   }
 
   /**
    * Check if the element is in the last hierarchy child
    *
-   * @returns {boolean} true if element is in the last hierarchy child
+   * @returns true if element is in the last hierarchy child
    */
-  _isInLastHierarchyChild() {
-    const hierarchyChildren = this._getHierarchyChildren();
+  private isInLastHierarchyChild(): boolean {
+    const hierarchyChildren = this.getHierarchyChildren();
     if (isEmpty(hierarchyChildren)) {
       return false;
     }
 
     const lastHierarchyChildIndex = (hierarchyChildren.length - 1).toString();
-    const pathArray = this._path.split('.');
+    const pathArray = this.path.split('.');
     const requestedHierarchyChildIndex = pathArray[0];
 
     return requestedHierarchyChildIndex === lastHierarchyChildIndex;
@@ -91,19 +89,18 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
   /**
    * Create a new document scope containing only the last hierarchy child
    *
-   * @returns {{newDoc: Document, newDomNode: Node}} new document and node in the new scope
+   * @returns new document and node in the new scope
    */
-  _createLastHierarchyChildScope() {
-    const hierarchyChildren = this._getHierarchyChildren();
-    const lastHierarchyChildIndex = (hierarchyChildren.length - 1).toString();
-    const lastHierarchyChild = hierarchyChildren[lastHierarchyChildIndex];
+  private createLastHierarchyChildScope(): {newDoc: Document; newDomNode: Element} {
+    const hierarchyChildren = this.getHierarchyChildren();
+    const lastHierarchyChild = hierarchyChildren[hierarchyChildren.length - 1];
 
     // Convert the last hierarchy child to XML and wrap it in a dummy tag to create a Document
     const newXml = domToXML(lastHierarchyChild);
     const newDoc = xmlToDOM(`<dummy>${newXml}</dummy>`);
 
     // Modify the path to start from index 0 in the new scope
-    const pathArray = this._path.split('.');
+    const pathArray = this.path.split('.');
     pathArray[0] = '0';
     const newPath = pathArray.join('.');
 
@@ -116,22 +113,22 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
   /**
    * Build a UiAutomator selector from an attribute
    *
-   * @param {string} attrTranslation - the UiAutomator method name
-   * @param {string} attrValue - the attribute value
-   * @returns {string} the UiAutomator selector
+   * @param attrTranslation the UiAutomator method name
+   * @param attrValue the attribute value
+   * @returns the UiAutomator selector
    */
-  _buildUiSelector(attrTranslation, attrValue) {
+  private buildUiSelector(attrTranslation: string, attrValue: string): string {
     return `new UiSelector().${attrTranslation}("${attrValue}")`;
   }
 
   /**
    * Build a UiAutomator selector with instance index
    *
-   * @param {string} uiSelector - the base UiAutomator selector
-   * @param {number} index - the instance index
-   * @returns {string} the UiAutomator selector with instance
+   * @param uiSelector the base UiAutomator selector
+   * @param index the instance index
+   * @returns the UiAutomator selector with instance
    */
-  _buildUiSelectorWithInstance(uiSelector, index) {
+  private buildUiSelectorWithInstance(uiSelector: string, index: number): string {
     return `${uiSelector}.instance(${index})`;
   }
 
@@ -140,38 +137,38 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
    * UiSelector attribute methods match elements of any class, so the XPath must not
    * be limited to the tag name of the node.
    *
-   * @param {string} attrName - the attribute name
-   * @param {string} attrValue - the attribute value
-   * @returns {string} the XPath expression
+   * @param attrName the attribute name
+   * @param attrValue the attribute value
+   * @returns the XPath expression
    */
-  _buildUniquenessXPath(attrName, attrValue) {
+  private buildUniquenessXPath(attrName: string, attrValue: string): string {
     return `//*[@${attrName}="${attrValue}"]`;
   }
 
   /**
    * Try to find a unique UiAutomator selector based on attributes
    *
-   * @param {Document} doc - the document scope to search in
-   * @param {Node} domNode - the DOM node in the new scope
-   * @returns {string|undefined} the most unique selector found, or undefined
+   * @param doc the document scope to search in
+   * @param domNode the DOM node in the new scope
+   * @returns the most unique selector found, or undefined
    */
-  _tryFindUniqueSelector(doc, domNode) {
-    let mostUniqueSelector;
-    let othersWithAttrMinCount;
+  private tryFindUniqueSelector(doc: Document, domNode: Element): string | undefined {
+    let mostUniqueSelector: string | undefined;
+    let othersWithAttrMinCount: number | undefined;
 
     for (const [attrName, attrTranslation] of UiAutomatorGenerator.CHECKED_ATTRIBUTES) {
       const attrValue = domNode.getAttribute(attrName);
-      if (isEmpty(attrValue)) {
+      if (!attrValue) {
         continue;
       }
 
-      const xpath = this._buildUniquenessXPath(attrName, attrValue);
-      const uiSelector = this._buildUiSelector(attrTranslation, attrValue);
+      const xpath = this.buildUniquenessXPath(attrName, attrValue);
+      const uiSelector = this.buildUiSelector(attrTranslation, attrValue);
 
       // If the XPath does not parse, move to the next attribute
-      let othersWithAttr;
+      let othersWithAttr: Node[];
       try {
-        othersWithAttr = xpathSelect(xpath, doc);
+        othersWithAttr = this.selectNodes(xpath, doc);
       } catch {
         continue;
       }
@@ -185,7 +182,7 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
       if (!othersWithAttrMinCount || othersWithAttr.length < othersWithAttrMinCount) {
         othersWithAttrMinCount = othersWithAttr.length;
         const index = othersWithAttr.indexOf(domNode);
-        mostUniqueSelector = this._buildUiSelectorWithInstance(uiSelector, index);
+        mostUniqueSelector = this.buildUiSelectorWithInstance(uiSelector, index);
       }
     }
 
@@ -197,11 +194,10 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
  * Get an optimal UiAutomator selector for a Node
  * Only works for elements inside the last direct child of the hierarchy (xpath: /hierarchy/*[last()] )
  *
- * @param {Document} doc
- * @param {Node} domNode
- * @param {string} path a dot-separated string of indices
- * @returns {string|null}
+ * @param doc
+ * @param domNode
+ * @param path a dot-separated string of indices
  */
-export function getOptimalUiAutomatorSelector(doc, domNode, path) {
+export function getOptimalUiAutomatorSelector(doc: Document, domNode: Element, path: string): string | null {
   return new UiAutomatorGenerator(doc, domNode, path).generate();
 }
