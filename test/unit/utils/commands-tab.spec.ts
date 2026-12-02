@@ -1,3 +1,4 @@
+import type {ListCommandsResponse, ListExtensionsResponse} from '@appium/types';
 import {describe, expect, it} from 'vitest';
 
 import {
@@ -8,10 +9,11 @@ import {
   transformCommandsMap,
   transformExecMethodsMap,
 } from '../../../app/common/renderer/utils/commands-tab.js';
+import type {MethodPair} from '../../../app/common/renderer/utils/commands-tab.js';
 
-describe('utils/commands-tab.js', function () {
+describe('utils/commands-tab.ts', function () {
   describe('#adjustParamValueType', function () {
-    const commonCases = [
+    const commonCases: [string, unknown][] = [
       ['test', 'test'],
       ['109', 109],
       ['true', true],
@@ -25,7 +27,7 @@ describe('utils/commands-tab.js', function () {
         expect(adjustParamValueType(input)).toEqual(expected);
       });
     });
-    const edgeCases = [
+    const edgeCases: [string, unknown][] = [
       // Leading zero numeric string should be left as string
       ['01', '01'],
       // Empty string -> null
@@ -43,15 +45,15 @@ describe('utils/commands-tab.js', function () {
 
   describe('#filterMethodPairs', function () {
     it('should return the same array if the search query is empty', function () {
-      const methodPairs = [['method', {command: 'test'}]];
+      const methodPairs: MethodPair[] = [['method', {command: 'test'}]];
       expect(filterMethodPairs(methodPairs, '')).toEqual([['method', {command: 'test'}]]);
     });
     it('should filter the array to methods that match the search query', function () {
-      const methodPairs = [
+      const methodPairs: MethodPair[] = [
         ['method1', {command: 'test'}],
         ['method2', {command: 'rest'}],
       ];
-      const queriesToResults = [
+      const queriesToResults: [string, MethodPair[]][] = [
         ['hod2', [['method2', {command: 'rest'}]]],
         ['method1', [['method1', {command: 'test'}]]],
         ['somethingelse', []],
@@ -135,12 +137,13 @@ describe('utils/commands-tab.js', function () {
         {rest: {base: {}}},
         {rest: {base: {'/status': {}}}},
         {rest: {base: {'/status': {GET: {}}}}},
-      ];
+      ] as ListCommandsResponse[];
       structsWithoutRestCmdDetails.forEach((input) => expect(transformCommandsMap(input)).toEqual([]));
     });
     it('should transform a basic response whose command names match those in WDIO', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/session/:sessionId/forward': {GET: {command: 'forward'}},
             '/session/:sessionId/appium/device/pull_file': {
@@ -157,6 +160,7 @@ describe('utils/commands-tab.js', function () {
     it('should translate supported command names if they differ between Appium and WDIO', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/status': {GET: {command: 'getStatus'}},
             '/session/:sessionId/frame': {
@@ -173,6 +177,7 @@ describe('utils/commands-tab.js', function () {
     it('should filter out commands with missing or unsupported command names', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/status': {GET: {notcommand: 'getStatus'}},
             '/session/:sessionId/appium/commands': {GET: {command: 'notListCommands'}},
@@ -181,11 +186,14 @@ describe('utils/commands-tab.js', function () {
           },
         },
       };
-      expect(transformCommandsMap(getCmdsResponse)).toEqual([['getAppiumExtensions', {command: 'listExtensions'}]]);
+      expect(transformCommandsMap(getCmdsResponse as ListCommandsResponse)).toEqual([
+        ['getAppiumExtensions', {command: 'listExtensions'}],
+      ]);
     });
     it('should filter out empty command parameters', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/status': {GET: {command: 'getStatus', params: []}},
             '/session/:sessionId/appium/device/pull_file': {
@@ -194,7 +202,7 @@ describe('utils/commands-tab.js', function () {
           },
         },
       };
-      expect(transformCommandsMap(getCmdsResponse)).toEqual([
+      expect(transformCommandsMap(getCmdsResponse as ListCommandsResponse)).toEqual([
         ['status', {command: 'getStatus'}],
         ['pullFile', {command: 'pullFile', params: [{name: 'path', required: true}]}],
       ]);
@@ -202,6 +210,7 @@ describe('utils/commands-tab.js', function () {
     it('should extract parameters from the command path', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/session/:sessionId/element/:elementId/value': {
               POST: {command: 'setValue', params: [{name: 'text', required: true}]},
@@ -277,6 +286,7 @@ describe('utils/commands-tab.js', function () {
     it('should prefer plugin commands over driver commands in case of overrides', function () {
       const getCmdsResponse = {
         rest: {
+          base: {},
           driver: {
             '/session/:sessionId/forward': {POST: {command: 'forward', info: 'from-driver'}},
           },
@@ -292,6 +302,7 @@ describe('utils/commands-tab.js', function () {
     it('should not apply intra-source overrides using deprecated methods', function () {
       const getCmdsResponse = {
         rest: {
+          driver: {},
           base: {
             '/session/:sessionId/forward_1': {
               POST: {command: 'forward', info: 'forward-supported'},
@@ -316,11 +327,11 @@ describe('utils/commands-tab.js', function () {
         {rest: {}},
         {rest: {driver: {}}},
         {rest: {driver: {'mobile: shell': {}}}},
-      ];
-      structsWithoutRestCmdDetails.forEach((input) => expect(transformCommandsMap(input)).toEqual([]));
+      ] as ListExtensionsResponse[];
+      structsWithoutRestCmdDetails.forEach((input) => expect(transformExecMethodsMap(input)).toEqual([]));
     });
     it('should transform a basic response', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: startLogsBroadcast': {command: 'mobileStartLogsBroadcast'},
@@ -331,7 +342,7 @@ describe('utils/commands-tab.js', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse)).toEqual([
         ['mobile: startLogsBroadcast', {command: 'mobileStartLogsBroadcast'}],
         [
           'mobile: performEditorAction',
@@ -343,7 +354,7 @@ describe('utils/commands-tab.js', function () {
       ]);
     });
     it('should filter out empty method parameters', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: startLogsBroadcast': {command: 'mobileStartLogsBroadcast', params: []},
@@ -354,7 +365,7 @@ describe('utils/commands-tab.js', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse as ListExtensionsResponse)).toEqual([
         ['mobile: startLogsBroadcast', {command: 'mobileStartLogsBroadcast'}],
         [
           'mobile: performEditorAction',
@@ -366,7 +377,7 @@ describe('utils/commands-tab.js', function () {
       ]);
     });
     it('should merge methods from all scopes into one', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: startLogsBroadcast': {command: 'mobileStartLogsBroadcast'},
@@ -384,7 +395,7 @@ describe('utils/commands-tab.js', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse)).toEqual([
         ['mobile: startLogsBroadcast', {command: 'mobileStartLogsBroadcast'}],
         ['mobile: getNotifications', {command: 'mobileGetNotifications'}],
         [
@@ -397,7 +408,7 @@ describe('utils/commands-tab.js', function () {
       ]);
     });
     it('should prefer plugin commands over driver commands in case of overrides', function () {
-      const getExecMethodsResponse = {
+      const getListExtensionsResponse = {
         rest: {
           driver: {
             'mobile: doThing': {command: 'doThing', info: 'from-driver'},
@@ -409,7 +420,7 @@ describe('utils/commands-tab.js', function () {
           },
         },
       };
-      expect(transformExecMethodsMap(getExecMethodsResponse)).toEqual([
+      expect(transformExecMethodsMap(getListExtensionsResponse)).toEqual([
         ['mobile: doThing', {command: 'doThing', info: 'from-plugin'}],
       ]);
     });

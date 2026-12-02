@@ -6,18 +6,19 @@ import {
   SERVER_TYPES,
   SESSION_FILE_VERSIONS,
 } from '../constants/session-builder.js';
-import {isPlainObject} from './common.js';
+import type {SessionFile} from '../types/session.js';
+import {isObjectValue, isPlainObject} from './common.js';
 import {log} from './logger.js';
 
 /**
  * Parses the session file contents in JSON, migrates them to the latest session file format,
  * and runs various validation checks for the JSON contents.
  *
- * @param {string} sessionFileString session file contents
+ * @param sessionFileString session file contents
  * @returns session file in JSON format, or null if any validations failed
  */
-export function parseSessionFileContents(sessionFileString) {
-  let sessionJSON;
+export function parseSessionFileContents(sessionFileString: string): SessionFile | null {
+  let sessionJSON: unknown;
   try {
     sessionJSON = JSON.parse(sessionFileString);
   } catch {
@@ -30,10 +31,10 @@ export function parseSessionFileContents(sessionFileString) {
 /**
  * Validates the properties of a session file.
  *
- * @param {object} sessionJSON session file contents in JSON
+ * @param sessionJSON session file contents in JSON
  * @returns validated JSON, or null if any validations failed
  */
-export function validateSessionJSON(sessionJSON) {
+export function validateSessionJSON(sessionJSON: Record<string, unknown> | null): SessionFile | null {
   if (
     !sessionJSON ||
     !isSessionNameValid(sessionJSON) ||
@@ -42,17 +43,20 @@ export function validateSessionJSON(sessionJSON) {
   ) {
     return null;
   }
-  return sessionJSON;
+  return sessionJSON as unknown as SessionFile;
 }
 
 /**
  * Migrates a session file to the latest version, if required.
  * The file may or may not be a fully valid session file.
  *
- * @param {object} sessionJSON session file contents in JSON
+ * @param sessionJSON session file contents in JSON
  * @returns migrated JSON, or null if any validations failed
  */
-export function migrateSessionJSON(sessionJSON) {
+export function migrateSessionJSON(sessionJSON: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(sessionJSON)) {
+    return logParsingError('file is not a JSON object');
+  }
   // First validate if the version field exists
   if (!('version' in sessionJSON)) {
     return logParsingError("'version' property is missing");
@@ -61,11 +65,11 @@ export function migrateSessionJSON(sessionJSON) {
   if (sessionJSON.version === SESSION_FILE_VERSIONS.LATEST) {
     return sessionJSON;
   }
-  let updatedSessionJSON = structuredClone(sessionJSON);
+  let updatedSessionJSON: Record<string, unknown> | null = structuredClone(sessionJSON);
   if (sessionJSON.version === SESSION_FILE_VERSIONS.V1) {
-    updatedSessionJSON = migrateSessionJsonToV2(updatedSessionJSON);
+    updatedSessionJSON = migrateSessionJsonToV2(updatedSessionJSON as Record<string, unknown>);
   } else {
-    return logParsingError(`unsupported 'version' value '${sessionJSON.version}'`);
+    return logParsingError(`unsupported 'version' value '${String(sessionJSON.version)}'`);
   }
   return updatedSessionJSON;
 }
@@ -74,10 +78,10 @@ export function migrateSessionJSON(sessionJSON) {
  * Upgrades a session file from 1.0 to v2.
  * The file may or may not be a fully valid session file.
  *
- * @param {object} sessionJSON session file JSON with version 1.0
+ * @param sessionJSON session file JSON with version 1.0
  * @returns migrated JSON, or null if any validations failed
  */
-function migrateSessionJsonToV2(sessionJSON) {
+function migrateSessionJsonToV2(sessionJSON: Record<string, unknown>): Record<string, unknown> | null {
   // Add name (placeholder)
   sessionJSON.name = DEFAULT_SESSION_NAME;
   // Bump version
@@ -87,10 +91,12 @@ function migrateSessionJsonToV2(sessionJSON) {
   if (!('serverType' in sessionJSON)) {
     return logParsingError("'serverType' property is missing");
   }
-  const serverTypeValue = sessionJSON.server?.[sessionJSON.serverType] ?? {};
-  const advancedValue = sessionJSON.server?.[SERVER_TYPES.ADVANCED] ?? {};
+  const serverType = String(sessionJSON.serverType);
+  const oldServer = isPlainObject(sessionJSON.server) ? sessionJSON.server : undefined;
+  const serverTypeValue = oldServer?.[serverType] ?? {};
+  const advancedValue = oldServer?.[SERVER_TYPES.ADVANCED] ?? {};
   sessionJSON.server = {
-    [sessionJSON.serverType]: serverTypeValue,
+    [serverType]: serverTypeValue,
     [SERVER_TYPES.ADVANCED]: advancedValue,
   };
   // Remove serverType and visibleProviders if they exist
@@ -102,10 +108,10 @@ function migrateSessionJsonToV2(sessionJSON) {
 /**
  * Checks if the caps field in the session file is valid.
  *
- * @param {object} sessionJSON session file contents in JSON
+ * @param sessionJSON session file contents in JSON
  * @returns true if the caps field is valid, otherwise false
  */
-export function areSessionCapsValid(sessionJSON) {
+export function areSessionCapsValid(sessionJSON: Record<string, unknown>): boolean {
   if (!('caps' in sessionJSON && Array.isArray(sessionJSON.caps))) {
     return logValidationError("'caps' property is missing or not an array");
   }
@@ -118,8 +124,8 @@ export function areSessionCapsValid(sessionJSON) {
         return logValidationError(`capability '${JSON.stringify(cap)}' must have the '${capProp}' property`);
       }
     }
-    if (!Object.values(CAPABILITY_TYPES).includes(cap.type)) {
-      return logValidationError(`'${cap.type}' is not a valid capability type`);
+    if (!isObjectValue(CAPABILITY_TYPES, cap.type)) {
+      return logValidationError(`'${String(cap.type)}' is not a valid capability type`);
     }
   }
   return true;
@@ -128,10 +134,10 @@ export function areSessionCapsValid(sessionJSON) {
 /**
  * Checks if the name field in the session file is valid.
  *
- * @param {object} sessionJSON session file contents in JSON
+ * @param sessionJSON session file contents in JSON
  * @returns true if the name field is valid, otherwise false
  */
-function isSessionNameValid(sessionJSON) {
+function isSessionNameValid(sessionJSON: Record<string, unknown>): boolean {
   if (!('name' in sessionJSON && typeof sessionJSON.name === 'string')) {
     return logValidationError("'name' property is missing or not a string");
   }
@@ -144,19 +150,17 @@ function isSessionNameValid(sessionJSON) {
 /**
  * Checks if the server field in the session file is valid.
  *
- * @param {object} sessionJSON session file contents in JSON
+ * @param sessionJSON session file contents in JSON
  * @returns true if the server field is valid, otherwise false
  */
-function isSessionServerValid(sessionJSON) {
-  if (!('server' in sessionJSON && isPlainObject(sessionJSON.server))) {
+function isSessionServerValid(sessionJSON: Record<string, unknown>): boolean {
+  const {server} = sessionJSON;
+  if (!isPlainObject(server)) {
     return logValidationError("'server' property is missing or not an object");
   }
-  const serverKeys = Object.keys(sessionJSON.server);
-  if (
-    serverKeys.length !== 2 ||
-    !serverKeys.includes(SERVER_TYPES.ADVANCED) ||
-    !isPlainObject(sessionJSON.server.advanced)
-  ) {
+  const serverKeys = Object.keys(server);
+  const {advanced} = server;
+  if (serverKeys.length !== 2 || !serverKeys.includes(SERVER_TYPES.ADVANCED) || !isPlainObject(advanced)) {
     return logValidationError(
       "'server' property must have exactly two properties, " +
         "and one of them must be 'advanced', whose value must be an object",
@@ -164,29 +168,30 @@ function isSessionServerValid(sessionJSON) {
   }
 
   for (const key of serverKeys) {
-    if (!Object.values(SERVER_TYPES).includes(key)) {
+    if (!isObjectValue(SERVER_TYPES, key)) {
       return logValidationError(`unsupported server type '${key}'`);
     }
     if (key !== SERVER_TYPES.ADVANCED) {
-      if (!isPlainObject(sessionJSON.server[key])) {
+      const serverConfig = server[key];
+      if (!isPlainObject(serverConfig)) {
         return logValidationError(`'${key}' server property must be an object`);
       }
       // The data center becomes part of the hostname the Sauce Labs credentials are sent to,
       // so a file may only use one of the data centers the server tab offers
-      if (key === SERVER_TYPES.SAUCE && 'dataCenter' in sessionJSON.server.sauce) {
-        const {dataCenter} = sessionJSON.server.sauce;
+      if (key === SERVER_TYPES.SAUCE && 'dataCenter' in serverConfig) {
+        const {dataCenter} = serverConfig;
         if (!SAUCE_DATA_CENTERS.some(({value}) => value === dataCenter)) {
-          return logValidationError(`unsupported Sauce Labs data center '${dataCenter}'`);
+          return logValidationError(`unsupported Sauce Labs data center '${String(dataCenter)}'`);
         }
       }
       continue;
     }
-    for (const [advKey, advValue] of Object.entries(sessionJSON.server.advanced)) {
-      if (!Object.values(SERVER_ADVANCED_PARAMS).includes(advKey)) {
+    for (const [advKey, advValue] of Object.entries(advanced)) {
+      if (!isObjectValue(SERVER_ADVANCED_PARAMS, advKey)) {
         return logValidationError(`unsupported advanced server property '${advKey}'`);
       }
       if (
-        [SERVER_ADVANCED_PARAMS.ALLOW_UNAUTHORIZED, SERVER_ADVANCED_PARAMS.USE_PROXY].includes(advKey) &&
+        (advKey === SERVER_ADVANCED_PARAMS.ALLOW_UNAUTHORIZED || advKey === SERVER_ADVANCED_PARAMS.USE_PROXY) &&
         typeof advValue !== 'boolean'
       ) {
         return logValidationError(`'${advKey}' property is not a boolean`);
@@ -199,12 +204,12 @@ function isSessionServerValid(sessionJSON) {
   return true;
 }
 
-function logParsingError(text) {
+function logParsingError(text: string): null {
   log.error(`Error parsing session file: ${text}`);
   return null;
 }
 
-function logValidationError(text) {
+function logValidationError(text: string): false {
   log.error(`Error validating session file: ${text}`);
   return false;
 }

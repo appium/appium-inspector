@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest';
 
+import type {GesturePointer} from '../../../app/common/renderer/types/gesture.js';
 import {moveGestureTick} from '../../../app/common/renderer/utils/gesture-editing.js';
 
-const pointers = [
+const pointers: GesturePointer[] = [
   {
     id: '1',
     name: 'First pointer',
@@ -13,7 +14,7 @@ const pointers = [
       {id: '1.3', type: 'pause', duration: 750},
     ],
   },
-  {id: '2', name: 'Second pointer', ticks: [{id: '2.1', type: 'pointerUp', button: 0}]},
+  {id: '2', name: 'Second pointer', color: '#FF8F00', ticks: [{id: '2.1', type: 'pointerUp', button: 0}]},
 ];
 
 describe('moveGestureTick', () => {
@@ -64,7 +65,14 @@ describe('moveGestureTick', () => {
   });
 
   it('keeps an unfinished action and multi-character pointer IDs intact', () => {
-    const original = [{id: '12', ticks: [{id: '12.1'}, {id: '12.2', type: 'pause', duration: 50}]}];
+    const original: GesturePointer[] = [
+      {
+        id: '12',
+        name: 'Pointer',
+        color: '#FF3333',
+        ticks: [{id: '12.1'}, {id: '12.2', type: 'pause', duration: 50}],
+      },
+    ];
     expect(moveGestureTick(original, '12', '12.1', 1)[0].ticks).toEqual([
       {id: '12.1', type: 'pause', duration: 50},
       {id: '12.2'},

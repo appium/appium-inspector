@@ -11,7 +11,7 @@ import {
   validateSessionJSON,
 } from '../../../app/common/renderer/utils/sessionfile-parsing.js';
 
-describe('utils/sessionfile-parsing.js', function () {
+describe('utils/sessionfile-parsing.ts', function () {
   describe('#migrateSessionJSON', function () {
     it('should not migrate if already on the latest version', function () {
       const session = {version: SESSION_FILE_VERSIONS.LATEST};
@@ -156,9 +156,12 @@ describe('utils/sessionfile-parsing.js', function () {
   });
 
   describe('#parseSessionFileContents', function () {
-    it('should return null for invalid JSON', function () {
-      expect(parseSessionFileContents('not json')).toBeNull();
-    });
+    it.each(['not json', 'null', '5', '"text"', '[]'])(
+      'should return null for invalid or non-object JSON %s',
+      (contents) => {
+        expect(parseSessionFileContents(contents)).toBeNull();
+      },
+    );
 
     it('should work for a valid v1 session file', function () {
       const v1 = JSON.stringify({

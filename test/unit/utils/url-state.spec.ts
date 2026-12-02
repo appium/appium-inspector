@@ -4,7 +4,7 @@ import {sanitizeUrlState} from '../../../app/common/renderer/utils/url-state.js'
 
 const CAPS = [{type: 'text', name: 'platformName', value: 'Android'}];
 
-describe('utils/url-state.js', function () {
+describe('utils/url-state.ts', function () {
   describe('#sanitizeUrlState', function () {
     it('should keep capabilities and a session id to attach to', function () {
       expect(sanitizeUrlState({caps: CAPS, attachSessId: 'abc'})).toEqual({
@@ -41,6 +41,16 @@ describe('utils/url-state.js', function () {
       });
       expect(state).toEqual({server: {remote: {hostname: 'grid.example'}}});
       expect(dropped).toEqual(['server.remote.headers', 'server.remote.ssl', 'server.advanced.proxy']);
+    });
+
+    it('should drop server types and fields that only exist on Object.prototype', function () {
+      const server = JSON.parse(
+        '{"constructor": {"name": "x"}, "__proto__": {"hostname": "x"}, "local": {"toString": "x", "hostname": "h"}}',
+      );
+      expect(sanitizeUrlState({server})).toEqual({
+        state: {server: {local: {hostname: 'h'}}},
+        dropped: ['server.constructor', 'server.__proto__', 'server.local.toString'],
+      });
     });
 
     it('should drop invalid capabilities and unrelated builder state', function () {

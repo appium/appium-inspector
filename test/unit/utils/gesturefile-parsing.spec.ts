@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import {parseGestureFileContents, validateGestureJSON} from '../../../app/common/renderer/utils/gesturefile-parsing.js';
 
-describe('utils/gesturefile-parsing.js', function () {
+describe('utils/gesturefile-parsing.ts', function () {
   describe('#validateGestureJSON', function () {
     const nameProp = {name: 'test'};
     const descProp = {description: 'desc'};
@@ -99,9 +99,12 @@ describe('utils/gesturefile-parsing.js', function () {
   });
 
   describe('#parseGestureFileContents', function () {
-    it('should return null for invalid JSON', function () {
-      expect(parseGestureFileContents('not json')).toBeNull();
-    });
+    it.each(['not json', 'null', '5', '"text"', '[]'])(
+      'should return null for invalid or non-object JSON %s',
+      (contents) => {
+        expect(parseGestureFileContents(contents)).toBeNull();
+      },
+    );
 
     it('should parse a valid gesture file', function () {
       const validGesture = {

@@ -1,6 +1,13 @@
 import {describe, expect, it, vi} from 'vitest';
 
-import {debounce, isEmpty, isEqual, isPlainObject, omit} from '../../../app/common/renderer/utils/common.js';
+import {
+  debounce,
+  isEmpty,
+  isEqual,
+  isObjectValue,
+  isPlainObject,
+  omit,
+} from '../../../app/common/renderer/utils/common.js';
 
 describe('utils/common.js', function () {
   describe('#isPlainObject', function () {
@@ -17,6 +24,21 @@ describe('utils/common.js', function () {
       expect(isPlainObject('foo')).toBe(false);
       expect(isPlainObject(1)).toBe(false);
       expect(isPlainObject(new Date())).toBe(false);
+    });
+  });
+
+  describe('#isObjectValue', function () {
+    const modes = {A: 'a', B: 'b', C: 3} as const;
+
+    it('should return true for values of the object', function () {
+      expect(isObjectValue(modes, 'a')).toBe(true);
+      expect(isObjectValue(modes, 3)).toBe(true);
+    });
+
+    it('should return false for keys and other values', function () {
+      expect(isObjectValue(modes, 'A')).toBe(false);
+      expect(isObjectValue(modes, '3')).toBe(false);
+      expect(isObjectValue(modes, undefined)).toBe(false);
     });
   });
 

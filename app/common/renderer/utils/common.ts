@@ -15,6 +15,11 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return prototype === null || prototype === Object.prototype;
 }
 
+/** Returns true if the value is one of the values of a constants object (as const). */
+export function isObjectValue<T extends Record<string, string | number>>(obj: T, value: unknown): value is T[keyof T] {
+  return (Object.values(obj) as unknown[]).includes(value);
+}
+
 /**
  * Returns true when the value has no elements/properties (mirrors lodash's `isEmpty`
  * for the value types actually used in this codebase: null/undefined, strings, arrays,

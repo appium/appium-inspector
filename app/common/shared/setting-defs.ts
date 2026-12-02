@@ -2,7 +2,9 @@
 
 import type {ServerType} from '../renderer/constants/session-builder.js';
 import type {ClientFramework} from '../renderer/constants/session-inspector.js';
+import type {SavedGesture} from '../renderer/types/gesture.js';
 import type {LocatorSearchHistoryEntry} from '../renderer/types/locator.js';
+import type {SavedSession} from '../renderer/types/session.js';
 import {fallbackLng} from './i18next.config.js';
 import type {LanguageCode} from './i18next.config.js';
 
@@ -40,9 +42,8 @@ export interface Settings {
   [PREFERRED_LANGUAGE]: LanguageCode;
   [PREFERRED_THEME]: Theme;
   [PREFER_SOURCE_FIRST]: boolean;
-  // TODO(ts): replace unknown with SavedSession/SavedGesture once these types exist
-  [SAVED_SESSIONS]: unknown[];
-  [SET_SAVED_GESTURES]: unknown[];
+  [SAVED_SESSIONS]: SavedSession[];
+  [SET_SAVED_GESTURES]: SavedGesture[];
   [SERVER_ARGS]: Record<string, unknown> | null;
   [SESSION_SERVER_PARAMS]: Record<string, unknown> | null;
   [SESSION_SERVER_TYPE]: ServerType | null;

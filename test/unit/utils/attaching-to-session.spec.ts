@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {SERVER_TYPES} from '../../../app/common/renderer/constants/session-builder.js';
 import {formatSeleniumGridSessions, getSessionInfo} from '../../../app/common/renderer/utils/attaching-to-session.js';
 
-describe('utils/attaching-to-session.js', function () {
+describe('utils/attaching-to-session.ts', function () {
   describe('#getSessionInfo', function () {
     it('should show correct info if all expected parameters are defined', function () {
       const session = {
@@ -85,6 +85,13 @@ describe('utils/attaching-to-session.js', function () {
       expect(formatSeleniumGridSessions({value: {nodes: [{slots: [{}]}]}})).toEqual([]);
       expect(formatSeleniumGridSessions({value: {nodes: [{slots: [{session: {}}]}]}})).toEqual([]);
       expect(formatSeleniumGridSessions({value: {nodes: [{slots: [{session: {capabilities: {}}}]}]}})).toEqual([]);
+    });
+    it('should skip Appium sessions that have no session ID or desired capabilities', function () {
+      const noId = {
+        session: {capabilities: {'appium:automationName': 'UiAutomator2', desired: {platformName: 'Android'}}},
+      };
+      const noDesired = {session: {sessionId: '12345', capabilities: {'appium:automationName': 'UiAutomator2'}}};
+      expect(formatSeleniumGridSessions({value: {nodes: [{slots: [noId, noDesired]}]}})).toEqual([]);
     });
     it('should find and format an Appium session', function () {
       expect(
