@@ -3,7 +3,7 @@ import JavaFramework from './java-common.js';
 export default class JavaJUnit5Framework extends JavaFramework {
   static readableName = 'Java - JUnit5';
 
-  wrapWithBoilerplate(code) {
+  wrapWithBoilerplate(code: string): string {
     const [pkg, cls, capStr] = this.getBoilerplateParams();
     // Import everything from Selenium in order to use WebElement, Point and other classes.
     return `// This sample code supports Appium Java client >=9
