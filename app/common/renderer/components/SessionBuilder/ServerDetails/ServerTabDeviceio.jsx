@@ -5,8 +5,10 @@ import {INPUT} from '../../../constants/antd-types.js';
 import {SERVER_TYPES} from '../../../constants/session-builder.js';
 
 const deviceioApiKeyPlaceholder = (t) => {
-  if ((process.env.DEVICEIO_API_KEY || process.env.TVLABS_API_KEY)) {
-    return t('usingDataFoundIn', {environmentVariable: process.env.DEVICEIO_API_KEY ? 'DEVICEIO_API_KEY' : 'TVLABS_API_KEY'});
+  if (process.env.DEVICEIO_API_KEY || process.env.TVLABS_API_KEY) {
+    return t('usingDataFoundIn', {
+      environmentVariable: process.env.DEVICEIO_API_KEY ? 'DEVICEIO_API_KEY' : 'TVLABS_API_KEY',
+    });
   }
   return t('yourApiKey');
 };
