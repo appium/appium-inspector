@@ -80,11 +80,11 @@ function getComplexSuggestedLocators(
     // The path does not match any element (e.g. a stale selection)
     return {};
   }
-  if (isNative) {
-    const driverStrategies = getDriverStrategies(automationName);
+  const driverStrategies = getDriverStrategies(automationName);
+  if (isNative && driverStrategies) {
     const complexLocatorGenList = createComplexLocatorGenList(path, sourceDoc, domNode, automationName);
     for (const stratPair of complexLocatorGenList) {
-      if (driverStrategies && stratPair.strat in driverStrategies) {
+      if (stratPair.strat in driverStrategies) {
         complexLocators[stratPair.strat] = stratPair.gen();
       }
     }

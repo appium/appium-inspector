@@ -1,4 +1,4 @@
-import type {Document, Element, Node} from '@xmldom/xmldom';
+import type {Document, Element} from '@xmldom/xmldom';
 
 import {DRIVERS} from '../../constants/common.js';
 import {LocatorGeneratorBase} from './base.js';
@@ -163,7 +163,7 @@ class ClassChainGenerator extends LocatorGeneratorBase {
       attrsWithValue[attrName] = attrValue;
       const nodeClassChain = this.buildClassChainFromAttributes([[attrName, attrValue]]);
       if (nodeIndex === 0) {
-        // Optimal class chain found - return it without the recorded attributes
+        // Optimal class chain found
         return {singleAttrClassChain: nodeClassChain, singleAttrIndex: nodeIndex, attrsWithValue};
       }
 
@@ -261,11 +261,10 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    * @param targetNode the node to find siblings for, defaults to the main DOM node if not provided
    * @returns sibling nodes with the same class name
    */
-  private getSiblingsWithSameClass(targetNode: Element = this.domNode): Node[] {
+  private getSiblingsWithSameClass(targetNode: Element = this.domNode): Element[] {
     return this.getSiblingsWithSameProperty(
       targetNode,
-      (sibling) =>
-        this.isValidElementNode(sibling) && sibling.getAttribute('class') === targetNode.getAttribute('class'),
+      (sibling) => sibling.getAttribute('class') === targetNode.getAttribute('class'),
     );
   }
 }

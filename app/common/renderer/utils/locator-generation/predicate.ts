@@ -77,7 +77,7 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
       try {
         const foundResults = this.selectNodes(`//*[@${attrName}="${attrValue}"]`, this.doc);
         if (foundResults.length === 1) {
-          // Optimal string found - return it without the recorded attributes
+          // Optimal string found
           return {
             optimalPredicate: `${attrName} == "${this.escapeTrailingBackslashes(attrValue)}"`,
             attrsWithValue,

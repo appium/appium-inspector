@@ -17,12 +17,12 @@ export interface SimpleLocatorElementProps {
  * Generator for simple locator strategies in both native and webview contexts
  */
 class SimpleLocatorGenerator {
-  private readonly doc: Document | undefined;
+  private readonly doc: Document;
   private readonly tag: string | undefined;
   private readonly attributes: Record<string, string> | undefined;
   private readonly strategies: LocatorStrategyMap;
 
-  constructor(elementProps: SimpleLocatorElementProps, sourceDoc?: Document, automationName?: string) {
+  constructor(elementProps: SimpleLocatorElementProps, sourceDoc: Document, automationName: string) {
     this.doc = sourceDoc;
     this.tag = elementProps.tag;
     this.attributes = elementProps.attributes;
@@ -79,8 +79,8 @@ class SimpleLocatorGenerator {
  */
 export function getSimpleSuggestedLocators(
   elementProps: SimpleLocatorElementProps,
-  sourceDoc?: Document,
-  automationName?: string,
+  sourceDoc: Document,
+  automationName: string,
   isNative = true,
 ): SuggestedLocators {
   const simpleLocGen = new SimpleLocatorGenerator(elementProps, sourceDoc, automationName);

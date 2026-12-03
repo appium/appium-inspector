@@ -80,11 +80,13 @@ export class LocatorGeneratorBase {
    * @param comparatorFn function for comparing targetNode to its siblings
    * @returns sibling nodes with the same property
    */
-  protected getSiblingsWithSameProperty(targetNode: Node, comparatorFn: (sibling: Node) => boolean): Node[] {
+  protected getSiblingsWithSameProperty(targetNode: Node, comparatorFn: (sibling: Element) => boolean): Element[] {
     if (!targetNode.parentNode) {
       return [];
     }
-    return Array.from(targetNode.parentNode.childNodes).filter(comparatorFn);
+    return Array.from(targetNode.parentNode.childNodes).filter(
+      (sibling): sibling is Element => this.isValidElementNode(sibling) && comparatorFn(sibling),
+    );
   }
 
   /**
@@ -93,11 +95,8 @@ export class LocatorGeneratorBase {
    * @param targetNode the node to find siblings for, defaults to the main DOM node if not provided
    * @returns sibling nodes with the same tag name
    */
-  protected getSiblingsWithSameTag(targetNode: Element = this.domNode): Node[] {
-    return this.getSiblingsWithSameProperty(
-      targetNode,
-      (sibling) => this.isValidElementNode(sibling) && sibling.tagName === targetNode.tagName,
-    );
+  protected getSiblingsWithSameTag(targetNode: Element = this.domNode): Element[] {
+    return this.getSiblingsWithSameProperty(targetNode, (sibling) => sibling.tagName === targetNode.tagName);
   }
 
   /**
@@ -107,7 +106,8 @@ export class LocatorGeneratorBase {
    * @returns true if the node is a valid element
    */
   protected isValidElementNode(targetNode: Node | null | undefined = this.domNode): targetNode is Element {
-    return Boolean(targetNode && 'tagName' in targetNode && targetNode.tagName && targetNode.nodeType === 1);
+    // nodeType 1 is ELEMENT_NODE
+    return targetNode?.nodeType === 1 && Boolean((targetNode as Element).tagName);
   }
 
   /**
