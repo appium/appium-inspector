@@ -11,7 +11,6 @@ export default abstract class CommonClientFramework {
   actions: RecordedAction[] = [];
   protected localVarCount = 0;
   protected localVarCache: Record<string, string> = {};
-  protected lastAssignedVar: string | null = null;
 
   constructor(serverUrl: string, serverUrlParts: ServerUrlParts, caps?: SessionCapabilities) {
     this.serverUrl = serverUrl;
@@ -76,10 +75,7 @@ export default abstract class CommonClientFramework {
 
   indent(str: string, spaces: number): string {
     const lines = str.split('\n');
-    let spaceStr = '';
-    for (let i = 0; i < spaces; i++) {
-      spaceStr += ' ';
-    }
+    const spaceStr = ' '.repeat(spaces);
     return lines
       .filter((l) => !!l.trim())
       .map((l) => `${spaceStr}${l}`)
@@ -121,7 +117,6 @@ export default abstract class CommonClientFramework {
       this.localVarCache[key] = this.getNewLocalVar();
       wasNew = true;
     }
-    this.lastAssignedVar = this.localVarCache[key];
     return [this.localVarCache[key], wasNew];
   }
 

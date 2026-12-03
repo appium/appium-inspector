@@ -60,7 +60,9 @@ export default class RobotFramework extends CommonClientFramework {
       variables.push(`${variable} =    Create ${isList ? 'List' : 'Dictionary'}    ${items.join('    ')}`);
       return variable;
     }
-    return typeof jsonVal === 'string' ? this.escapeRobotString(jsonVal) : JSON.stringify(jsonVal);
+    // Only non-JSON values (e.g. undefined) get here
+    // oxlint-disable-next-line typescript/no-base-to-string
+    return typeof jsonVal === 'string' ? this.escapeRobotString(jsonVal) : String(jsonVal);
   }
 
   wrapWithBoilerplate(code: string): string {
