@@ -1,6 +1,8 @@
 import refractorPython from 'refractor/python';
 
 import {ALL_STRATEGIES} from '../../constants/locator-strategies.js';
+import type {LocatorStrategy} from '../../constants/locator-strategies.js';
+import type {PointerActions} from '../../types/client-framework.js';
 import CommonClientFramework from './common.js';
 
 const STRATEGY_MAP = {
@@ -32,24 +34,7 @@ export default class PythonFramework extends CommonClientFramework {
   static refractorLang = 'python';
   static refractorLib = refractorPython;
 
-  getPythonVal(jsonVal) {
-    if (jsonVal === null) {
-      return 'None';
-    } else if (typeof jsonVal === 'boolean') {
-      return jsonVal ? 'True' : 'False';
-    } else if (Array.isArray(jsonVal)) {
-      const convertedItems = jsonVal.map((item) => this.getPythonVal(item));
-      return `[${convertedItems.join(', ')}]`;
-    } else if (typeof jsonVal === 'object') {
-      const convertedItems = Object.entries(jsonVal)
-        .filter(([, v]) => v !== undefined)
-        .map(([k, v]) => `${JSON.stringify(k)}: ${this.getPythonVal(v)}`);
-      return `{${convertedItems.join(', ')}}`;
-    }
-    return JSON.stringify(jsonVal);
-  }
-
-  wrapWithBoilerplate(code) {
+  wrapWithBoilerplate(code: string): string {
     let optionsStr = Object.entries(this.caps)
       .map(([k, v]) => `${JSON.stringify(k)}: ${this.getPythonVal(v)}`)
       .join(',\n\t');
@@ -77,11 +62,11 @@ ${code}
 driver.quit()`;
   }
 
-  addComment(comment) {
+  addComment(comment: string): string {
     return `# ${comment}`;
   }
 
-  codeFor_findAndAssign(strategy, locator, localVar, isArray) {
+  codeFor_findAndAssign(strategy: LocatorStrategy, locator: string, localVar: string, isArray?: boolean): string {
     if (!STRATEGY_MAP[strategy]) {
       return this.handleUnsupportedLocatorStrategy(strategy, locator);
     }
@@ -92,19 +77,19 @@ driver.quit()`;
     }
   }
 
-  codeFor_elementClick(varName, varIndex) {
+  codeFor_elementClick(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.click()`;
   }
 
-  codeFor_elementClear(varName, varIndex) {
+  codeFor_elementClear(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.clear()`;
   }
 
-  codeFor_elementSendKeys(varName, varIndex, text) {
+  codeFor_elementSendKeys(varName: string, varIndex: number | undefined, text: string): string {
     return `${this.getVarName(varName, varIndex)}.send_keys(${JSON.stringify(text)})`;
   }
 
-  codeFor_tap(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
     return `actions = ActionChains(driver)
 actions.w3c_actions = ActionBuilder(driver, mouse=PointerInput(interaction.POINTER_TOUCH, "touch"))
@@ -116,7 +101,7 @@ actions.perform()
 `;
   }
 
-  codeFor_swipe(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
     return `actions = ActionChains(driver)
 actions.w3c_actions = ActionBuilder(driver, mouse=PointerInput(interaction.POINTER_TOUCH, "touch"))
@@ -130,191 +115,223 @@ actions.perform()
 
   // Top-Level Commands
 
-  codeFor_executeScriptNoArgs(scriptCmd) {
+  codeFor_executeScriptNoArgs(scriptCmd: string): string {
     return `driver.execute_script(${this.quote(scriptCmd)})`;
   }
 
-  codeFor_executeScriptWithArgs(scriptCmd, jsonArg) {
+  codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[]): string {
     return `driver.execute_script(${this.quote(scriptCmd)}, ${this.getPythonVal(jsonArg[0])})`;
   }
 
-  codeFor_updateSettings(varNameIgnore, varIndexIgnore, settingsJson) {
+  codeFor_updateSettings(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    settingsJson: Record<string, unknown>,
+  ): string {
     return `driver.update_settings(${this.getPythonVal(settingsJson)})`;
   }
 
-  codeFor_getSettings() {
+  codeFor_getSettings(): string {
     return `settings = driver.get_settings()`;
   }
 
   // Session
 
-  codeFor_status() {
+  codeFor_status(): string {
     return `status = driver.get_status()`;
   }
 
-  codeFor_getSession() {
+  codeFor_getSession(): string {
     return `desired_caps = driver.desired_capabilities()`;
   }
 
-  codeFor_getAppiumCommands() {
+  codeFor_getAppiumCommands(): string {
     return `# Not supported: getAppiumCommands`;
   }
 
-  codeFor_getAppiumExtensions() {
+  codeFor_getAppiumExtensions(): string {
     return `# Not supported: getAppiumExtensions`;
   }
 
-  codeFor_getAppiumSessionCapabilities() {
+  codeFor_getAppiumSessionCapabilities(): string {
     return `# Not supported: getAppiumSessionCapabilities`;
   }
 
-  codeFor_getTimeouts() {
+  codeFor_getTimeouts(): string {
     return 'timeouts = driver.timeouts()';
   }
 
-  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/) {
+  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
     return '# TODO implement setTimeouts';
   }
 
-  codeFor_getLogTypes() {
+  codeFor_getLogTypes(): string {
     return `log_types = driver.log_types()`;
   }
 
-  codeFor_getLogs(varNameIgnore, varIndexIgnore, logType) {
+  codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
     return `logs = driver.get_log(${this.quote(logType)})`;
   }
 
   // Context
 
-  codeFor_getAppiumContext() {
+  codeFor_getAppiumContext(): string {
     return `context = driver.current_context`;
   }
 
-  codeFor_getAppiumContexts() {
+  codeFor_getAppiumContexts(): string {
     return `contexts = driver.contexts`;
   }
 
-  codeFor_switchAppiumContext(varNameIgnore, varIndexIgnore, name) {
+  codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
     return `driver.switch_to.context(${this.quote(name)})`;
   }
 
   // Device Interaction
 
-  codeFor_getWindowRect() {
+  codeFor_getWindowRect(): string {
     return `window_rect = driver.get_window_rect()`;
   }
 
-  codeFor_takeScreenshot() {
+  codeFor_takeScreenshot(): string {
     return `screenshot = driver.get_screenshot_as_base64()`;
   }
 
-  codeFor_isKeyboardShown() {
+  codeFor_isKeyboardShown(): string {
     return `is_keyboard_shown = driver.is_keyboard_shown()`;
   }
 
-  codeFor_getOrientation() {
+  codeFor_getOrientation(): string {
     return `orientation = driver.orientation`;
   }
 
-  codeFor_setOrientation(varNameIgnore, varIndexIgnore, orientation) {
+  codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
     return `driver.orientation = ${this.quote(orientation)}`;
   }
 
-  codeFor_getGeoLocation() {
+  codeFor_getGeoLocation(): string {
     return `location = driver.location()`;
   }
 
-  codeFor_setGeoLocation(varNameIgnore, varIndexIgnore, latitude, longitude, altitude) {
+  codeFor_setGeoLocation(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    latitude: number,
+    longitude: number,
+    altitude: number,
+  ): string {
     return `driver.set_location(${latitude}, ${longitude}, ${altitude})`;
   }
 
-  codeFor_rotateDevice() {
+  codeFor_rotateDevice(): string {
     return `# Not supported: rotate device`;
   }
 
   // App Management
 
-  codeFor_installApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.install_app(${this.quote(app)})`;
   }
 
-  codeFor_isAppInstalled(varNameIgnore, varIndexIgnore, app) {
+  codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `is_app_installed = driver.is_app_installed(${this.quote(app)})`;
   }
 
-  codeFor_activateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.activate_app(${this.quote(app)})`;
   }
 
-  codeFor_terminateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_terminateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.terminate_app(${this.quote(app)})`;
   }
 
-  codeFor_removeApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.remove_app(${this.quote(app)})`;
   }
 
-  codeFor_queryAppState(varNameIgnore, varIndexIgnore, app) {
+  codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `app_state = driver.query_app_state(${this.quote(app)})`;
   }
 
   // File Transfer
 
-  codeFor_pushFile(varNameIgnore, varIndexIgnore, pathToInstallTo, fileContentString) {
+  codeFor_pushFile(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    pathToInstallTo: string,
+    fileContentString: string,
+  ): string {
     return `driver.push_file(${this.quote(pathToInstallTo)}, ${this.quote(fileContentString)})`;
   }
 
-  codeFor_pullFile(varNameIgnore, varIndexIgnore, pathToPullFrom) {
+  codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
     return `file_base64 = driver.pull_file(${this.quote(pathToPullFrom)})`;
   }
 
-  codeFor_pullFolder(varNameIgnore, varIndexIgnore, folderToPullFrom) {
+  codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
     return `folder_base64 = driver.pull_folder(${this.quote(folderToPullFrom)})`;
   }
 
   // Web
 
-  codeFor_navigateTo(varNameIgnore, varIndexIgnore, url) {
+  codeFor_navigateTo(varNameIgnore: unknown, varIndexIgnore: unknown, url: string): string {
     return `driver.get(${this.quote(url)})`;
   }
 
-  codeFor_getUrl() {
+  codeFor_getUrl(): string {
     return `current_url = driver.current_url`;
   }
 
-  codeFor_back() {
+  codeFor_back(): string {
     return `driver.back()`;
   }
 
-  codeFor_forward() {
+  codeFor_forward(): string {
     return `driver.forward()`;
   }
 
-  codeFor_refresh() {
+  codeFor_refresh(): string {
     return `driver.refresh()`;
   }
 
-  codeFor_getTitle() {
+  codeFor_getTitle(): string {
     return `title = driver.title`;
   }
 
-  codeFor_getWindowHandle() {
+  codeFor_getWindowHandle(): string {
     return `window_handle = driver.current_window_handle`;
   }
 
-  codeFor_closeWindow() {
+  codeFor_closeWindow(): string {
     return `driver.close()`;
   }
 
-  codeFor_switchToWindow(varNameIgnore, varIndexIgnore, handle) {
+  codeFor_switchToWindow(varNameIgnore: unknown, varIndexIgnore: unknown, handle: string): string {
     return `driver.switch_to.window(${this.quote(handle)})`;
   }
 
-  codeFor_getWindowHandles() {
+  codeFor_getWindowHandles(): string {
     return `window_handles = driver.window_handles`;
   }
 
-  codeFor_createWindow() {
+  codeFor_createWindow(): string {
     return '# Not supported: createWindow';
+  }
+
+  private getPythonVal(jsonVal: unknown): string {
+    if (jsonVal === null) {
+      return 'None';
+    } else if (typeof jsonVal === 'boolean') {
+      return jsonVal ? 'True' : 'False';
+    } else if (Array.isArray(jsonVal)) {
+      const convertedItems = jsonVal.map((item) => this.getPythonVal(item));
+      return `[${convertedItems.join(', ')}]`;
+    } else if (typeof jsonVal === 'object') {
+      const convertedItems = Object.entries(jsonVal)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => `${JSON.stringify(k)}: ${this.getPythonVal(v)}`);
+      return `{${convertedItems.join(', ')}}`;
+    }
+    return JSON.stringify(jsonVal);
   }
 }

@@ -2,6 +2,8 @@ import refractorCsharp from 'refractor/csharp';
 
 import {DRIVERS, PLATFORMS} from '../../constants/common.js';
 import {ALL_STRATEGIES} from '../../constants/locator-strategies.js';
+import type {LocatorStrategy} from '../../constants/locator-strategies.js';
+import type {PointerActions} from '../../types/client-framework.js';
 import CommonClientFramework from './common.js';
 
 const PKG_AND_CLASS_MAP = {
@@ -63,7 +65,7 @@ export default class DotNetNUnitFramework extends CommonClientFramework {
   static refractorLang = 'csharp';
   static refractorLib = refractorCsharp;
 
-  getCSharpVal(jsonVal) {
+  getCSharpVal(jsonVal: unknown): string {
     if (Array.isArray(jsonVal)) {
       const convertedItems = jsonVal.map((item) => this.getCSharpVal(item));
       return `new object[] {${convertedItems.join(', ')}}`;
@@ -74,7 +76,7 @@ export default class DotNetNUnitFramework extends CommonClientFramework {
     return JSON.stringify(jsonVal);
   }
 
-  wrapWithBoilerplate(code) {
+  wrapWithBoilerplate(code: string): string {
     const [pkg, cls] = this.getPackageAndClass(AUTOMATION_NAME_MAP, PLATFORM_NAME_MAP, PKG_AND_CLASS_MAP.UNKNOWN);
     let capStr = this.indent(
       Object.entries(this.caps)
@@ -126,11 +128,11 @@ ${this.indent(code, 8)}
 `;
   }
 
-  addComment(comment) {
+  addComment(comment: string): string {
     return `// ${comment}`;
   }
 
-  codeFor_findAndAssign(strategy, locator, localVar, isArray) {
+  codeFor_findAndAssign(strategy: LocatorStrategy, locator: string, localVar: string, isArray?: boolean): string {
     if (!STRATEGY_MAP[strategy]) {
       return this.handleUnsupportedLocatorStrategy(strategy, locator);
     }
@@ -141,19 +143,19 @@ ${this.indent(code, 8)}
     }
   }
 
-  codeFor_elementClick(varName, varIndex) {
+  codeFor_elementClick(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.Click();`;
   }
 
-  codeFor_elementClear(varName, varIndex) {
+  codeFor_elementClear(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.Clear();`;
   }
 
-  codeFor_elementSendKeys(varName, varIndex, text) {
+  codeFor_elementSendKeys(varName: string, varIndex: number | undefined, text: string): string {
     return `${this.getVarName(varName, varIndex)}.SendKeys(${JSON.stringify(text)});`;
   }
 
-  codeFor_tap(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
     return `
 var finger = new PointerInputDevice(PointerKind.Touch);
@@ -167,7 +169,7 @@ _driver.PerformActions(new List<ActionSequence> { tap });
 `;
   }
 
-  codeFor_swipe(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
     return `
 var finger = new PointerInputDevice(PointerKind.Touch);
@@ -184,11 +186,11 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
 
   // Top-Level Commands
 
-  codeFor_executeScriptNoArgs(scriptCmd) {
+  codeFor_executeScriptNoArgs(scriptCmd: string): string {
     return `_driver.ExecuteScript(${JSON.stringify(scriptCmd)});`;
   }
 
-  codeFor_executeScriptWithArgs(scriptCmd, jsonArg) {
+  codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[]): string {
     // C# Dictionary accepts a sequence of tuples
     const scriptArg = jsonArg[0];
     const scriptArgVal = this.getCSharpVal(scriptArg);
@@ -197,7 +199,11 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
     return `_driver.ExecuteScript(${JSON.stringify(scriptCmd)}, ${wrappedScriptArgVal});`;
   }
 
-  codeFor_updateSettings(varNameIgnore, varIndexIgnore, settingsJson) {
+  codeFor_updateSettings(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    settingsJson: Record<string, unknown>,
+  ): string {
     try {
       const settings = Object.entries(settingsJson).map(
         ([settingName, settingValue]) =>
@@ -209,33 +215,33 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
     }
   }
 
-  codeFor_getSettings() {
+  codeFor_getSettings(): string {
     return `let settings = _driver.Settings();`;
   }
 
   // Session
 
-  codeFor_status() {
+  codeFor_status(): string {
     return `let status = _driver.Status;`;
   }
 
-  codeFor_getSession() {
+  codeFor_getSession(): string {
     return `let sessionDetails = _driver.SessionDetails;`;
   }
 
-  codeFor_getAppiumCommands() {
+  codeFor_getAppiumCommands(): string {
     return `// Not supported: getAppiumCommands`;
   }
 
-  codeFor_getAppiumExtensions() {
+  codeFor_getAppiumExtensions(): string {
     return `// Not supported: getAppiumExtensions`;
   }
 
-  codeFor_getAppiumSessionCapabilities() {
+  codeFor_getAppiumSessionCapabilities(): string {
     return `// Not supported: getAppiumSessionCapabilities`;
   }
 
-  codeFor_getTimeouts() {
+  codeFor_getTimeouts(): string {
     return `
 let timeouts = new Dictionary<string, TimeSpan>()
 {
@@ -246,149 +252,160 @@ let timeouts = new Dictionary<string, TimeSpan>()
 `;
   }
 
-  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/) {
+  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
     return '/* TODO implement setTimeouts */';
   }
 
-  codeFor_getLogTypes() {
+  codeFor_getLogTypes(): string {
     return `let logTypes = _driver.Manage().Logs.AvailableLogTypes;`;
   }
 
-  codeFor_getLogs(varNameIgnore, varIndexIgnore, logType) {
+  codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
     return `let logs = _driver.Manage().Logs.GetLog(${this.quote(logType)});`;
   }
 
   // Context
 
-  codeFor_getAppiumContext() {
+  codeFor_getAppiumContext(): string {
     return `var context = _driver.Context;`;
   }
 
-  codeFor_getAppiumContexts() {
+  codeFor_getAppiumContexts(): string {
     return `var contexts = _driver.Contexts;`;
   }
 
-  codeFor_switchAppiumContext(varNameIgnore, varIndexIgnore, name) {
+  codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
     return `_driver.Context = ${this.quote(name)};`;
   }
 
   // Device Interaction
 
-  codeFor_getWindowRect() {
+  codeFor_getWindowRect(): string {
     return `let windowRect = _driver.GetWindowRect;`;
   }
 
-  codeFor_takeScreenshot() {
+  codeFor_takeScreenshot(): string {
     return `let screenshotBase64 = _driver.GetScreenshot().AsBase64EncodedString;`;
   }
 
-  codeFor_isKeyboardShown() {
+  codeFor_isKeyboardShown(): string {
     return `let isKeyboardShown = _driver.IsKeyboardShown();`;
   }
 
-  codeFor_getOrientation() {
+  codeFor_getOrientation(): string {
     return `let orientation = _driver.Orientation;`;
   }
 
-  codeFor_setOrientation(varNameIgnore, varIndexIgnore, orientation) {
+  codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
     return `_driver.Orientation = ${this.quote(orientation)};`;
   }
 
-  codeFor_getGeoLocation() {
+  codeFor_getGeoLocation(): string {
     return `let location = _driver.Location;`;
   }
 
-  codeFor_setGeoLocation(varNameIgnore, varIndexIgnore, latitude, longitude, altitude) {
+  codeFor_setGeoLocation(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    latitude: number,
+    longitude: number,
+    altitude: number,
+  ): string {
     return `_driver.Location = new Location { Latitude = ${latitude}, Longitude = ${longitude}, Altitude = ${altitude} };`;
   }
 
-  codeFor_rotateDevice() {
+  codeFor_rotateDevice(): string {
     return `// Not supported: rotateDevice`;
   }
 
   // App Management
 
-  codeFor_installApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `_driver.InstallApp(${this.quote(app)});`;
   }
 
-  codeFor_isAppInstalled(varNameIgnore, varIndexIgnore, app) {
+  codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `var isAppInstalled = _driver.IsAppInstalled(${this.quote(app)});`;
   }
 
-  codeFor_activateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `_driver.ActivateApp(${this.quote(app)});`;
   }
 
-  codeFor_terminateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_terminateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `_driver.TerminateApp(${this.quote(app)});`;
   }
 
-  codeFor_removeApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `_driver.RemoveApp(${this.quote(app)})`;
   }
 
-  codeFor_queryAppState(varNameIgnore, varIndexIgnore, app) {
+  codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `var appState = _driver.GetAppState(${this.quote(app)});`;
   }
 
   // File Transfer
 
-  codeFor_pushFile(varNameIgnore, varIndexIgnore, pathToInstallTo, fileContentString) {
+  codeFor_pushFile(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    pathToInstallTo: string,
+    fileContentString: string,
+  ): string {
     return `_driver.PushFile(${this.quote(pathToInstallTo)}, ${this.quote(fileContentString)});`;
   }
 
-  codeFor_pullFile(varNameIgnore, varIndexIgnore, pathToPullFrom) {
+  codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
     return `var fileBase64 = _driver.PullFile(${this.quote(pathToPullFrom)});`;
   }
 
-  codeFor_pullFolder(varNameIgnore, varIndexIgnore, folderToPullFrom) {
+  codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
     return `var folderBase64 = _driver.PullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
 
-  codeFor_navigateTo(varNameIgnore, varIndexIgnore, url) {
+  codeFor_navigateTo(varNameIgnore: unknown, varIndexIgnore: unknown, url: string): string {
     return `_driver.Url = ${this.quote(url)};`;
   }
 
-  codeFor_getUrl() {
+  codeFor_getUrl(): string {
     return `var currentUrl = _driver.Url;`;
   }
 
-  codeFor_back() {
+  codeFor_back(): string {
     return `_driver.Navigate().Back();`;
   }
 
-  codeFor_forward() {
+  codeFor_forward(): string {
     return `_driver.Navigate().Forward();`;
   }
 
-  codeFor_refresh() {
+  codeFor_refresh(): string {
     return `_driver.Navigate().Refresh();`;
   }
 
-  codeFor_getTitle() {
+  codeFor_getTitle(): string {
     return `var title = _driver.Title;`;
   }
 
-  codeFor_getWindowHandle() {
+  codeFor_getWindowHandle(): string {
     return `var windowHandle = _driver.CurrentWindowHandle;`;
   }
 
-  codeFor_closeWindow() {
+  codeFor_closeWindow(): string {
     return `_driver.Close();`;
   }
 
-  codeFor_switchToWindow(varNameIgnore, varIndexIgnore, handle) {
+  codeFor_switchToWindow(varNameIgnore: unknown, varIndexIgnore: unknown, handle: string): string {
     return `_driver.SwitchTo().Window(${this.quote(handle)});`;
   }
 
-  codeFor_getWindowHandles() {
+  codeFor_getWindowHandles(): string {
     return `var windowHandles = _driver.WindowHandles;`;
   }
 
-  codeFor_createWindow() {
+  codeFor_createWindow(): string {
     return `// Not supported: createWindow`;
   }
 }

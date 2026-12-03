@@ -1,6 +1,8 @@
 import refractorRobot from 'refractor/robotframework';
 
 import {ALL_STRATEGIES} from '../../constants/locator-strategies.js';
+import type {LocatorStrategy} from '../../constants/locator-strategies.js';
+import type {PointerActions} from '../../types/client-framework.js';
 import CommonClientFramework from './common.js';
 
 const STRATEGY_MAP = {
@@ -28,11 +30,11 @@ const STRATEGY_MAP = {
 };
 
 // Characters with a short Robot escape: common whitespace and Robot syntax characters
-const ROBOT_ESCAPES = new Map([
+const ROBOT_ESCAPES = new Map<string, string>([
   ['\n', '\\n'],
   ['\r', '\\r'],
   ['\t', '\\t'],
-  ...Array.from('\\$@&%#=|', (character) => [character, `\\${character}`]),
+  ...Array.from('\\$@&%#=|', (character): [string, string] => [character, `\\${character}`]),
 ]);
 
 export default class RobotFramework extends CommonClientFramework {
@@ -40,39 +42,7 @@ export default class RobotFramework extends CommonClientFramework {
   static refractorLang = 'robot';
   static refractorLib = refractorRobot;
 
-  // User strings must stay in one literal cell, not become Robot syntax or keywords.
-  escapeRobotString(value) {
-    if (value === '') {
-      return '${EMPTY}';
-    }
-    const characters = Array.from(value);
-    return characters
-      .map((character, index) => {
-        if (ROBOT_ESCAPES.has(character)) {
-          return ROBOT_ESCAPES.get(character);
-        }
-        // A single interior space is legal in a space-separated Robot cell.
-        if (
-          character === ' ' &&
-          index > 0 &&
-          index < characters.length - 1 &&
-          !/\s/.test(characters[index - 1]) &&
-          !/\s/.test(characters[index + 1])
-        ) {
-          return character;
-        }
-        const code = character.charCodeAt(0);
-        const isControl = code < 0x20 || (code >= 0x7f && code <= 0x9f);
-        if (!/\s/.test(character) && !isControl) {
-          return character;
-        }
-        const hex = code.toString(16).padStart(code <= 0xff ? 2 : 4, '0');
-        return `\\${code <= 0xff ? 'x' : 'u'}${hex}`;
-      })
-      .join('');
-  }
-
-  getRobotVal(jsonVal, variables = []) {
+  getRobotVal(jsonVal: unknown, variables: string[] = []): string {
     if (jsonVal === null) {
       return '${None}';
     } else if (typeof jsonVal === 'boolean') {
@@ -90,11 +60,11 @@ export default class RobotFramework extends CommonClientFramework {
       variables.push(`${variable} =    Create ${isList ? 'List' : 'Dictionary'}    ${items.join('    ')}`);
       return variable;
     }
-    return typeof jsonVal === 'string' ? this.escapeRobotString(jsonVal) : jsonVal;
+    return typeof jsonVal === 'string' ? this.escapeRobotString(jsonVal) : JSON.stringify(jsonVal);
   }
 
-  wrapWithBoilerplate(code) {
-    const variables = [];
+  wrapWithBoilerplate(code: string): string {
+    const variables: string[] = [];
     const capsParams = Object.entries(this.caps).map(
       ([k, v]) => `${this.escapeRobotString(k)}=${this.getRobotVal(v, variables)}`,
     );
@@ -119,11 +89,11 @@ ${this.indent(code, 4)}
 `;
   }
 
-  addComment(comment) {
+  addComment(comment: string): string {
     return `# ${comment}`;
   }
 
-  codeFor_findAndAssign(strategy, locator, localVar /*, isArray*/) {
+  codeFor_findAndAssign(strategy: LocatorStrategy, locator: string, localVar: string /*, isArray*/): string {
     if (!STRATEGY_MAP[strategy]) {
       return this.handleUnsupportedLocatorStrategy(strategy, locator);
     }
@@ -131,43 +101,43 @@ ${this.indent(code, 4)}
     return `$\{${localVar}} =    Set Variable     ${STRATEGY_MAP[strategy]}=${this.escapeRobotString(locator)}`;
   }
 
-  codeFor_elementClick(varName, varIndex) {
+  codeFor_elementClick(varName: string, varIndex: number | undefined): string {
     return `Click Element    $\{${this.getVarName(varName, varIndex)}}`;
   }
 
-  codeFor_elementClear(varName, varIndex) {
+  codeFor_elementClear(varName: string, varIndex: number | undefined): string {
     return `Clear Text    $\{${this.getVarName(varName, varIndex)}}`;
   }
 
-  codeFor_elementSendKeys(varName, varIndex, text) {
+  codeFor_elementSendKeys(varName: string, varIndex: number | undefined, text: string): string {
     return `Input Text    $\{${this.getVarName(varName, varIndex)}}    ${this.escapeRobotString(text)}`;
   }
 
-  codeFor_tap(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
     return `@{finger} =    Create List    $\{${x}}    $\{${y}}
 @{positions} =    Create List    $\{finger}
 Tap With Positions    $\{100}    $\{positions}`;
   }
 
-  codeFor_swipe(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
     return `Swipe    $\{${x1}}    $\{${y1}}    $\{${x2}}    $\{${y2}}`;
   }
 
   // Top-Level Commands
 
-  codeFor_executeScriptNoArgs(scriptCmd) {
+  codeFor_executeScriptNoArgs(scriptCmd: string): string {
     return `Execute Script    ${this.escapeRobotString(scriptCmd)}`;
   }
 
-  codeFor_executeScriptWithArgs(scriptCmd, jsonArg, varAssignment = '') {
+  codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[], varAssignment = ''): string {
     if (jsonArg[0] === null) {
       return `${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{None}`;
     }
-    const variables = [];
+    const variables: string[] = [];
     // change the JSON object into a format accepted by Create Dictionary: a sequence of key=value
-    const argsValuesStrings = Object.entries(jsonArg[0])
+    const argsValuesStrings = Object.entries(jsonArg[0] as Record<string, unknown>)
       .filter(([, v]) => v !== undefined)
       .map(([k, v]) => `${this.escapeRobotString(k)}=${this.getRobotVal(v, variables)}`);
     variables.push(`&{scriptArgument} =    Create Dictionary    ${argsValuesStrings.join('    ')}`);
@@ -175,188 +145,233 @@ Tap With Positions    $\{100}    $\{positions}`;
 ${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{scriptArgument}`;
   }
 
-  codeFor_updateSettings() {
+  codeFor_updateSettings(): string {
     return '# Not supported: updateSettings';
   }
 
-  codeFor_getSettings() {
+  codeFor_getSettings(): string {
     return '# Not supported: getSettings';
   }
 
   // Session
 
-  codeFor_status() {
+  codeFor_status(): string {
     return '# Not supported: status';
   }
 
-  codeFor_getSession() {
+  codeFor_getSession(): string {
     return '# Not supported: getSession';
   }
 
-  codeFor_getAppiumCommands() {
+  codeFor_getAppiumCommands(): string {
     return `# Not supported: getAppiumCommands`;
   }
 
-  codeFor_getAppiumExtensions() {
+  codeFor_getAppiumExtensions(): string {
     return `# Not supported: getAppiumExtensions`;
   }
 
-  codeFor_getAppiumSessionCapabilities() {
+  codeFor_getAppiumSessionCapabilities(): string {
     return `# Not supported: getAppiumSessionCapabilities`;
   }
 
-  codeFor_getTimeouts() {
+  codeFor_getTimeouts(): string {
     return '# Not supported: getTimeouts';
   }
 
-  codeFor_setTimeouts() {
+  codeFor_setTimeouts(): string {
     // There is 'Set Appium Timeout' which may be different
     return '# Not supported: setTimeouts';
   }
 
-  codeFor_getLogTypes() {
+  codeFor_getLogTypes(): string {
     return '# Not supported: getLogTypes';
   }
 
-  codeFor_getLogs() {
+  codeFor_getLogs(): string {
     return '# Not supported: getLogs';
   }
 
   // Context
 
-  codeFor_getAppiumContext() {
+  codeFor_getAppiumContext(): string {
     return '${context} =    Get Current Context';
   }
 
-  codeFor_getAppiumContexts() {
+  codeFor_getAppiumContexts(): string {
     return '${contexts} =    Get Contexts';
   }
 
-  codeFor_switchAppiumContext(varNameIgnore, varIndexIgnore, name) {
+  codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
     return `Switch To Context    ${this.escapeRobotString(name)}`;
   }
 
   // Device Interaction
 
-  codeFor_getWindowRect() {
+  codeFor_getWindowRect(): string {
     return `# Not supported: getWindowRect`;
   }
 
-  codeFor_takeScreenshot() {
+  codeFor_takeScreenshot(): string {
     return `Capture Page Screenshot`;
   }
 
-  codeFor_isKeyboardShown() {
+  codeFor_isKeyboardShown(): string {
     return `$\{is_keyboard_shown} =    ${this.codeFor_executeScriptNoArgs('mobile: isKeyboardShown')}`;
   }
 
-  codeFor_getOrientation() {
+  codeFor_getOrientation(): string {
     return '# Not supported: getOrientation';
   }
 
-  codeFor_setOrientation(varNameIgnore, varIndexIgnore, orientation) {
+  codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string | undefined {
     if (orientation === 'LANDSCAPE') {
       return 'Landscape';
     } else if (orientation === 'PORTRAIT') {
       return 'Portrait';
     }
+    return undefined;
   }
 
-  codeFor_getGeoLocation() {
+  codeFor_getGeoLocation(): string {
     return '# Not supported: getGeoLocation';
   }
 
-  codeFor_setGeoLocation(varNameIgnore, varIndexIgnore, latitude, longitude, altitude) {
+  codeFor_setGeoLocation(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    latitude: number,
+    longitude: number,
+    altitude: number,
+  ): string {
     return `Set Location    $\{${latitude}}    $\{${longitude}}    $\{${altitude}}`;
   }
 
-  codeFor_rotateDevice() {
+  codeFor_rotateDevice(): string {
     return '# Not supported: rotateDevice';
   }
 
   // App Management
 
-  codeFor_installApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `Install App    ${this.escapeRobotString(app)}`;
   }
 
-  codeFor_isAppInstalled() {
+  codeFor_isAppInstalled(): string {
     return '# Not supported: isAppInstalled';
   }
 
-  codeFor_activateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `Activate Application    ${this.escapeRobotString(app)}`;
   }
 
-  codeFor_terminateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_terminateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `Terminate Application    ${this.escapeRobotString(app)}`;
   }
 
-  codeFor_removeApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `Remove Application    ${this.escapeRobotString(app)}`;
   }
 
-  codeFor_queryAppState() {
+  codeFor_queryAppState(): string {
     return `# Not supported: queryAppState`;
   }
 
   // File Transfer
 
-  codeFor_pushFile(varNameIgnore, varIndexIgnore, pathToInstallTo, fileContentString) {
+  codeFor_pushFile(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    pathToInstallTo: string,
+    fileContentString: string,
+  ): string {
     return `Push File    ${this.escapeRobotString(pathToInstallTo)}    ${this.escapeRobotString(fileContentString)}`;
   }
 
-  codeFor_pullFile(varNameIgnore, varIndexIgnore, pathToPullFrom) {
+  codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
     return `$\{file_base64} =    Pull File    ${this.escapeRobotString(pathToPullFrom)}`;
   }
 
-  codeFor_pullFolder(varNameIgnore, varIndexIgnore, folderToPullFrom) {
+  codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
     return `$\{folder_base64} =    Pull Folder    ${this.escapeRobotString(folderToPullFrom)}`;
   }
 
   // Web
 
-  codeFor_navigateTo(varNameIgnore, varIndexIgnore, url) {
+  codeFor_navigateTo(varNameIgnore: unknown, varIndexIgnore: unknown, url: string): string {
     return `Go To Url    ${this.escapeRobotString(url)}`;
   }
 
-  codeFor_getUrl() {
+  codeFor_getUrl(): string {
     return '${current_url} =    Get Window Url';
   }
 
-  codeFor_back() {
+  codeFor_back(): string {
     return `Go Back`;
   }
 
-  codeFor_forward() {
+  codeFor_forward(): string {
     return '# Not supported: forward';
   }
 
-  codeFor_refresh() {
+  codeFor_refresh(): string {
     return '# Not supported: refresh';
   }
 
-  codeFor_getTitle() {
+  codeFor_getTitle(): string {
     return '${title} =    Get Window Title';
   }
 
-  codeFor_getWindowHandle() {
+  codeFor_getWindowHandle(): string {
     return '# Not supported: getWindowHandle';
   }
 
-  codeFor_closeWindow() {
+  codeFor_closeWindow(): string {
     return `# Not supported: closeWindow`;
   }
 
-  codeFor_switchToWindow(varNameIgnore, varIndexIgnore, handle) {
+  codeFor_switchToWindow(varNameIgnore: unknown, varIndexIgnore: unknown, handle: string): string {
     return `Switch To Window    ${this.escapeRobotString(handle)}`;
   }
 
-  codeFor_getWindowHandles() {
+  codeFor_getWindowHandles(): string {
     return '${window_handles} =    Get Windows';
   }
 
-  codeFor_createWindow() {
+  codeFor_createWindow(): string {
     return '# Not supported: createWindow';
+  }
+
+  // User strings must stay in one literal cell, not become Robot syntax or keywords.
+  private escapeRobotString(value: string): string {
+    if (value === '') {
+      return '${EMPTY}';
+    }
+    const characters = Array.from(value);
+    return characters
+      .map((character, index) => {
+        const escapedCharacter = ROBOT_ESCAPES.get(character);
+        if (escapedCharacter !== undefined) {
+          return escapedCharacter;
+        }
+        // A single interior space is legal in a space-separated Robot cell.
+        if (
+          character === ' ' &&
+          index > 0 &&
+          index < characters.length - 1 &&
+          !/\s/.test(characters[index - 1]) &&
+          !/\s/.test(characters[index + 1])
+        ) {
+          return character;
+        }
+        const code = character.charCodeAt(0);
+        const isControl = code < 0x20 || (code >= 0x7f && code <= 0x9f);
+        if (!/\s/.test(character) && !isControl) {
+          return character;
+        }
+        const hex = code.toString(16).padStart(code <= 0xff ? 2 : 4, '0');
+        return `\\${code <= 0xff ? 'x' : 'u'}${hex}`;
+      })
+      .join('');
   }
 }

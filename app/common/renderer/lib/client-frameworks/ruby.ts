@@ -1,6 +1,8 @@
 import refractorRuby from 'refractor/ruby';
 
 import {ALL_STRATEGIES} from '../../constants/locator-strategies.js';
+import type {LocatorStrategy} from '../../constants/locator-strategies.js';
+import type {PointerActions} from '../../types/client-framework.js';
 import CommonClientFramework from './common.js';
 
 const STRATEGY_MAP = {
@@ -33,7 +35,7 @@ export default class RubyFramework extends CommonClientFramework {
   static refractorLib = refractorRuby;
 
   // Use this instead of JSON.stringify, as it puts quotes around dictionary keys
-  getRubyVal(jsonVal) {
+  getRubyVal(jsonVal: unknown): string {
     if (jsonVal === null) {
       return 'nil';
     } else if (Array.isArray(jsonVal)) {
@@ -50,32 +52,15 @@ export default class RubyFramework extends CommonClientFramework {
     return JSON.stringify(jsonVal);
   }
 
-  // Ruby normalizes raw CRLF inside strings, so line-break strings need escaped
-  // double quotes, with every # escaped to keep interpolation disabled.
-  getRubyString(str) {
-    if (/[\r\n]/.test(str)) {
-      const escaped = str
-        .replace(/\\/g, '\\\\')
-        .replace(/"/g, '\\"')
-        .replace(/#/g, '\\#')
-        .replace(/\r/g, '\\r')
-        .replace(/\n/g, '\\n');
-      return `"${escaped}"`;
-    }
-    // Single-quoted Ruby strings only escape backslashes and apostrophes.
-    const escaped = str.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    return `'${escaped}'`;
-  }
-
   // Keys are emitted as Ruby symbols. Plain identifiers stay bare (`foo:`).
-  getRubyKey(key) {
+  getRubyKey(key: string): string {
     if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
       return key;
     }
     return this.getRubyString(key);
   }
 
-  wrapWithBoilerplate(code) {
+  wrapWithBoilerplate(code: string): string {
     const capStr = Object.entries(this.caps)
       .map(([k, v]) => `caps[${this.getRubyString(k)}] = ${this.getRubyVal(v)}`)
       .join('\n');
@@ -95,11 +80,11 @@ ${code}
 driver.quit`;
   }
 
-  addComment(comment) {
+  addComment(comment: string): string {
     return `# ${comment}`;
   }
 
-  codeFor_findAndAssign(strategy, locator, localVar, isArray) {
+  codeFor_findAndAssign(strategy: LocatorStrategy, locator: string, localVar: string, isArray?: boolean): string {
     if (!STRATEGY_MAP[strategy]) {
       return this.handleUnsupportedLocatorStrategy(strategy, locator);
     }
@@ -110,19 +95,19 @@ driver.quit`;
     }
   }
 
-  codeFor_elementClick(varName, varIndex) {
+  codeFor_elementClick(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.click`;
   }
 
-  codeFor_elementClear(varName, varIndex) {
+  codeFor_elementClear(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.clear`;
   }
 
-  codeFor_elementSendKeys(varName, varIndex, text) {
+  codeFor_elementSendKeys(varName: string, varIndex: number | undefined, text: string): string {
     return `${this.getVarName(varName, varIndex)}.send_keys ${this.getRubyString(text)}`;
   }
 
-  codeFor_tap(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
     return `driver
   .action
@@ -133,7 +118,7 @@ driver.quit`;
 `;
   }
 
-  codeFor_swipe(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
     return `driver
   .action
@@ -147,191 +132,223 @@ driver.quit`;
 
   // Top-Level Commands
 
-  codeFor_executeScriptNoArgs(scriptCmd) {
+  codeFor_executeScriptNoArgs(scriptCmd: string): string {
     return `driver.execute_script ${this.getRubyString(scriptCmd)}`;
   }
 
-  codeFor_executeScriptWithArgs(scriptCmd, jsonArg) {
+  codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[]): string {
     return `driver.execute_script ${this.getRubyString(scriptCmd)}, ${this.getRubyVal(jsonArg[0])}`;
   }
 
-  codeFor_updateSettings(varNameIgnore, varIndexIgnore, settingsJson) {
+  codeFor_updateSettings(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    settingsJson: Record<string, unknown>,
+  ): string {
     return `driver.update_settings(${this.getRubyVal(settingsJson)})`;
   }
 
-  codeFor_getSettings() {
+  codeFor_getSettings(): string {
     return `settings = driver.settings.get`;
   }
 
   // Session
 
-  codeFor_status() {
+  codeFor_status(): string {
     return `status = driver.status`;
   }
 
-  codeFor_getSession() {
+  codeFor_getSession(): string {
     return `session_capabilities = driver.session_capabilities`;
   }
 
-  codeFor_getAppiumCommands() {
+  codeFor_getAppiumCommands(): string {
     return `# Not supported: getAppiumCommands`;
   }
 
-  codeFor_getAppiumExtensions() {
+  codeFor_getAppiumExtensions(): string {
     return `# Not supported: getAppiumExtensions`;
   }
 
-  codeFor_getAppiumSessionCapabilities() {
+  codeFor_getAppiumSessionCapabilities(): string {
     return `# Not supported: getAppiumSessionCapabilities`;
   }
 
-  codeFor_getTimeouts() {
+  codeFor_getTimeouts(): string {
     return `timeouts = driver.get_timeouts`;
   }
 
-  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/) {
+  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
     return '# TODO implement setTimeouts';
   }
 
-  codeFor_getLogTypes() {
+  codeFor_getLogTypes(): string {
     return `log_types = driver.logs.available_types`;
   }
 
-  codeFor_getLogs(varNameIgnore, varIndexIgnore, logType) {
+  codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
     return `logs = driver.logs.get :${this.getRubyString(logType.toLowerCase())}`;
   }
 
   // Context
 
-  codeFor_getAppiumContext() {
+  codeFor_getAppiumContext(): string {
     return `context = driver.current_context`;
   }
 
-  codeFor_getAppiumContexts() {
+  codeFor_getAppiumContexts(): string {
     return `contexts = driver.available_contexts`;
   }
 
-  codeFor_switchAppiumContext(varNameIgnore, varIndexIgnore, name) {
+  codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
     return `driver.context = ${this.getRubyString(name)}`;
   }
 
   // Device Interaction
 
-  codeFor_getWindowRect() {
+  codeFor_getWindowRect(): string {
     return `window_rect = driver.window_rect`;
   }
 
-  codeFor_takeScreenshot() {
+  codeFor_takeScreenshot(): string {
     return `screenshot = driver.screenshot_as :base64`;
   }
 
-  codeFor_isKeyboardShown() {
+  codeFor_isKeyboardShown(): string {
     return `is_keyboard_shown = driver.keyboard_shown?`;
   }
 
-  codeFor_getOrientation() {
+  codeFor_getOrientation(): string {
     return `orientation = driver.orientation`;
   }
 
-  codeFor_setOrientation(varNameIgnore, varIndexIgnore, orientation) {
+  codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
     return `driver.rotation = :${this.getRubyString(orientation.toLowerCase())}`;
   }
 
-  codeFor_getGeoLocation() {
+  codeFor_getGeoLocation(): string {
     return `location = driver.location`;
   }
 
-  codeFor_setGeoLocation(varNameIgnore, varIndexIgnore, latitude, longitude, altitude) {
+  codeFor_setGeoLocation(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    latitude: number,
+    longitude: number,
+    altitude: number,
+  ): string {
     return `driver.set_location ${latitude}, ${longitude}, ${altitude}`;
   }
 
-  codeFor_rotateDevice() {
+  codeFor_rotateDevice(): string {
     return `# Not supported: rotateDevice`;
   }
 
   // App Management
 
-  codeFor_installApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.install_app ${this.getRubyString(app)}`;
   }
 
-  codeFor_isAppInstalled(varNameIgnore, varIndexIgnore, app) {
+  codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `is_app_installed = driver.app_installed? ${this.getRubyString(app)}`;
   }
 
-  codeFor_activateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.activate_app ${this.getRubyString(app)}`;
   }
 
-  codeFor_terminateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_terminateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.terminate_app ${this.getRubyString(app)}`;
   }
 
-  codeFor_removeApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.remove_app ${this.getRubyString(app)}`;
   }
 
-  codeFor_queryAppState(varNameIgnore, varIndexIgnore, app) {
+  codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `app_state = driver.query_app_state ${this.getRubyString(app)}`;
   }
 
   // File Transfer
 
-  codeFor_pushFile(varNameIgnore, varIndexIgnore, pathToInstallTo, fileContentString) {
+  codeFor_pushFile(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    pathToInstallTo: string,
+    fileContentString: string,
+  ): string {
     return `driver.push_file ${this.getRubyString(pathToInstallTo)}, ${this.getRubyString(fileContentString)}`;
   }
 
-  codeFor_pullFile(varNameIgnore, varIndexIgnore, pathToPullFrom) {
+  codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
     return `driver.pull_file ${this.getRubyString(pathToPullFrom)}`;
   }
 
-  codeFor_pullFolder(varNameIgnore, varIndexIgnore, folderToPullFrom) {
+  codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
     return `driver.pull_folder ${this.getRubyString(folderToPullFrom)}`;
   }
 
   // Web
 
-  codeFor_navigateTo(varNameIgnore, varIndexIgnore, url) {
+  codeFor_navigateTo(varNameIgnore: unknown, varIndexIgnore: unknown, url: string): string {
     return `driver.get ${this.getRubyString(url)}`;
   }
 
-  codeFor_getUrl() {
+  codeFor_getUrl(): string {
     return `current_url = driver.current_url`;
   }
 
-  codeFor_back() {
+  codeFor_back(): string {
     return `driver.back`;
   }
 
-  codeFor_forward() {
+  codeFor_forward(): string {
     return `driver.navigate.forward`;
   }
 
-  codeFor_refresh() {
+  codeFor_refresh(): string {
     return `driver.navigate.refresh`;
   }
 
-  codeFor_getTitle() {
+  codeFor_getTitle(): string {
     return `title = driver.title`;
   }
 
-  codeFor_getWindowHandle() {
+  codeFor_getWindowHandle(): string {
     return `window_handle = driver.window_handle`;
   }
 
-  codeFor_closeWindow() {
+  codeFor_closeWindow(): string {
     return `driver.close`;
   }
 
-  codeFor_switchToWindow(varNameIgnore, varIndexIgnore, handle) {
+  codeFor_switchToWindow(varNameIgnore: unknown, varIndexIgnore: unknown, handle: string): string {
     return `driver.switch_to.window ${this.getRubyString(handle)}`;
   }
 
-  codeFor_getWindowHandles() {
+  codeFor_getWindowHandles(): string {
     return `window_handles = driver.window_handles`;
   }
 
-  codeFor_createWindow() {
+  codeFor_createWindow(): string {
     return `# Not supported: createWindow`;
+  }
+
+  // Ruby normalizes raw CRLF inside strings, so line-break strings need escaped
+  // double quotes, with every # escaped to keep interpolation disabled.
+  private getRubyString(str: string): string {
+    if (/[\r\n]/.test(str)) {
+      const escaped = str
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/#/g, '\\#')
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n');
+      return `"${escaped}"`;
+    }
+    // Single-quoted Ruby strings only escape backslashes and apostrophes.
+    const escaped = str.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `'${escaped}'`;
   }
 }
