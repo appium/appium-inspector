@@ -1,62 +1,77 @@
-import {isEmpty} from '../common.js';
+import type {Document, Element, Node} from '@xmldom/xmldom';
+
 import {LocatorGeneratorBase} from './base.js';
+
+/** Pair of attribute names that are used together in an XPath */
+type AttrPair = [string, string];
+
+/** An XPath for the node itself and its index in the set of matches (0 if unique), both absent if none was found */
+interface NodeScopeXPath {
+  nodeXpath?: string;
+  nodeIndex?: number;
+}
 
 /**
  * Generator for XPath locators
- * @private
  */
 class XPathGenerator extends LocatorGeneratorBase {
   // Attributes on nodes that are likely to be unique to the node so we should consider first when
   // suggesting xpath locators. These are considered IN ORDER.
   // (AutomationId and Name are the Windows UI Automation equivalents, used by the windows/wincore drivers)
-  static UNIQUE_ATTRIBUTES = ['name', 'content-desc', 'id', 'resource-id', 'accessibility-id', 'AutomationId', 'Name'];
+  private static readonly UNIQUE_ATTRIBUTES = [
+    'name',
+    'content-desc',
+    'id',
+    'resource-id',
+    'accessibility-id',
+    'AutomationId',
+    'Name',
+  ];
 
   // Attributes that we should recommend as a fallback but ideally only in conjunction with other
   // attributes
-  static MAYBE_UNIQUE_ATTRIBUTES = ['label', 'text', 'value'];
+  private static readonly MAYBE_UNIQUE_ATTRIBUTES = ['label', 'text', 'value'];
 
   // Limit for how many ancestors to traverse when looking for a unique parent scope in Phase 2,
   // if we already have a semi-unique xpath from Phase 1.
-  static ANCESTOR_TRAVERSAL_LIMIT = 2;
+  private static readonly ANCESTOR_TRAVERSAL_LIMIT = 2;
 
   // Regex to identify the last tag in an xpath, used for optimizing parent-scoped xpaths
   // by replacing it with a more specific semi-unique xpath from Phase 1
-  static LAST_TAG_REGEX = /\/[^/]+$/;
+  private static readonly LAST_TAG_REGEX = /\/[^/]+$/;
 
   // Regex to identify if an xpath ends with an index, used for optimizing parent-scoped xpaths
-  static LAST_INDEX_REGEX = /\[\d+\]$/;
+  private static readonly LAST_INDEX_REGEX = /\[\d+\]$/;
 
   /**
    * Get an optimal XPath for a Node
-   *
-   * @returns {string|null}
    */
-  generate() {
+  generate(): string | null {
     try {
       // Phase 0: if this isn't an element, we're above the root, return empty string
-      if (!this._isValidElementNode()) {
+      if (!this.isValidElementNode()) {
         return '';
       }
 
       // Phase 1: try to find a unique XPath based on the node itself (attributes or tagname)
-      const {nodeXpath, nodeIndex} = this._findBestNodeScopeXPath();
+      const {nodeXpath, nodeIndex} = this.findBestNodeScopeXPath();
       if (nodeXpath && nodeIndex === 0) {
         return nodeXpath;
       }
 
       // Phase 2: Try to find a scoped XPath using a unique ancestor
-      const scopedXpath = this._findBestParentScopeXPath(nodeXpath);
+      const scopedXpath = this.findBestParentScopeXPath(nodeXpath);
       if (scopedXpath) {
         return scopedXpath;
-      } else if (nodeXpath && nodeIndex > 0) {
+      } else if (nodeXpath && nodeIndex !== undefined && nodeIndex > 0) {
         // If the scoped xpath failed but we did previously find a semi-unique xpath, fallback to that
-        return this._buildSemiUniqueXPath(nodeXpath, nodeIndex);
+        return this.buildSemiUniqueXPath(nodeXpath, nodeIndex);
       }
 
       // Phase 3: Fall back to hierarchical XPath based on DOM position
-      return this._buildHierarchicalXPath();
+      return this.buildHierarchicalXPath();
     } catch (error) {
-      this._logLocatorError('XPath', error);
+      this.logLocatorError('XPath', error);
       return null;
     }
   }
@@ -66,18 +81,18 @@ class XPathGenerator extends LocatorGeneratorBase {
   /**
    * Try to find a unique XPath based on the node's tag name alone
    *
-   * @returns {{nodeXpath: string, nodeIndex: number}|{}} the XPath and index if unique, or empty object if not unique
+   * @returns the XPath and index if unique, or empty object if not unique
    */
-  _tryNodeTagNameForUniqueXPath() {
-    let nodeXpath = `${this._nodeAxis}${this._domNode.tagName}`;
-    const nodeIndex = this._determineXpathUniqueness(nodeXpath);
+  private tryNodeTagNameForUniqueXPath(): NodeScopeXPath {
+    let nodeXpath = `${this.nodeAxis}${this.domNode.tagName}`;
+    const nodeIndex = this.determineXpathUniqueness(nodeXpath);
     if (nodeIndex !== 0) {
       return {};
     }
 
     // Even if this node name is unique, if it's the root node, use '/' instead of '//'
-    if (!this._isValidElementNode(this._domNode.parentNode)) {
-      nodeXpath = `/${this._domNode.tagName}`;
+    if (!this.isValidElementNode(this.domNode.parentNode)) {
+      nodeXpath = `/${this.domNode.tagName}`;
     }
     return {nodeXpath, nodeIndex};
   }
@@ -85,68 +100,67 @@ class XPathGenerator extends LocatorGeneratorBase {
   /**
    * Build an XPath expression from a single attribute
    *
-   * @param {string} attrName - the attribute name
-   * @param {string} tagForXpath - the tag name to use in the XPath
-   * @returns {string|undefined} the XPath expression or undefined if attribute is missing
+   * @param attrName the attribute name
+   * @param tagForXpath the tag name to use in the XPath
+   * @returns the XPath expression or undefined if attribute is missing
    */
-  _buildXPathFromSingleAttribute(attrName, tagForXpath) {
-    const attrValue = this._domNode.getAttribute(attrName);
+  private buildXPathFromSingleAttribute(attrName: string, tagForXpath: string): string | undefined {
+    const attrValue = this.domNode.getAttribute(attrName);
     if (!attrValue) {
       return undefined;
     }
-    return `${this._nodeAxis}${tagForXpath}[@${attrName}="${attrValue}"]`;
+    return `${this.nodeAxis}${tagForXpath}[@${attrName}="${attrValue}"]`;
   }
 
   /**
    * Build an XPath expression from a pair of attributes
    *
-   * @param {[string, string]} attrPair - pair of attribute names
-   * @param {string} tagForXpath - the tag name to use in the XPath
-   * @returns {string|undefined} the XPath expression or undefined if any attribute is missing
+   * @param attrPair pair of attribute names
+   * @param tagForXpath the tag name to use in the XPath
+   * @returns the XPath expression or undefined if any attribute is missing
    */
-  _buildXPathFromAttributePair(attrPair, tagForXpath) {
+  private buildXPathFromAttributePair(attrPair: AttrPair, tagForXpath: string): string | undefined {
     const [attr1Name, attr2Name] = attrPair;
-    const attr1Value = this._domNode.getAttribute(attr1Name);
-    const attr2Value = this._domNode.getAttribute(attr2Name);
+    const attr1Value = this.domNode.getAttribute(attr1Name);
+    const attr2Value = this.domNode.getAttribute(attr2Name);
     if (!attr1Value || !attr2Value) {
       return undefined;
     }
-    return `${this._nodeAxis}${tagForXpath}[@${attr1Name}="${attr1Value}" and @${attr2Name}="${attr2Value}"]`;
+    return `${this.nodeAxis}${tagForXpath}[@${attr1Name}="${attr1Value}" and @${attr2Name}="${attr2Value}"]`;
   }
 
   /**
    * Build a semi-unique XPath with an index qualifier
    *
-   * @param {string} xpath - the base XPath expression
-   * @param {number} index - the index of the resulting element in the matching set (1-based)
-   * @returns {string} the XPath with index qualifier
+   * @param xpath the base XPath expression
+   * @param index the index of the resulting element in the matching set (1-based)
+   * @returns the XPath with index qualifier
    */
-  _buildSemiUniqueXPath(xpath, index) {
+  private buildSemiUniqueXPath(xpath: string, index: number): string {
     return `(${xpath})[${index}]`;
   }
 
   /**
    * Try to find a unique XPath by testing attributes
    *
-   * @param {string[]|[string, string][]} attrs - attributes to test (single attributes or pairs)
-   * @returns {{nodeXpath: string, nodeIndex: number}|{}} the XPath and node index if found, or empty object if not found
+   * @param attrs attributes to test (single attributes or pairs)
+   * @returns the XPath and node index if found, or empty object if not found
    */
-  _tryNodeAttributesForUniqueXPath(attrs) {
-    const tagForXpath = this._domNode.tagName || '*';
-    const isPairs = attrs.length > 0 && Array.isArray(attrs[0]);
-    let semiUniqueXpath;
-    let semiUniqueXpathIndex;
+  private tryNodeAttributesForUniqueXPath(attrs: (string | AttrPair)[]): NodeScopeXPath {
+    const tagForXpath = this.domNode.tagName || '*';
+    let semiUniqueXpath: string | undefined;
+    let semiUniqueXpathIndex: number | undefined;
 
-    for (const attrName of attrs) {
-      const nodeXpath = isPairs
-        ? this._buildXPathFromAttributePair(attrName, tagForXpath)
-        : this._buildXPathFromSingleAttribute(attrName, tagForXpath);
+    for (const attr of attrs) {
+      const nodeXpath = Array.isArray(attr)
+        ? this.buildXPathFromAttributePair(attr, tagForXpath)
+        : this.buildXPathFromSingleAttribute(attr, tagForXpath);
 
       if (!nodeXpath) {
         continue;
       }
 
-      const nodeIndex = this._determineXpathUniqueness(nodeXpath);
+      const nodeIndex = this.determineXpathUniqueness(nodeXpath);
       if (nodeIndex === 0) {
         return {nodeXpath, nodeIndex};
       }
@@ -155,7 +169,7 @@ class XPathGenerator extends LocatorGeneratorBase {
       // is better (lower) than any previously found semi-unique xpath.
       // This is not guaranteed to be the best option if parent nodes will also be required,
       // but it is still better than just saving the first one.
-      if (nodeIndex > 0 && (!semiUniqueXpathIndex || nodeIndex < semiUniqueXpathIndex)) {
+      if (nodeIndex !== undefined && nodeIndex > 0 && (!semiUniqueXpathIndex || nodeIndex < semiUniqueXpathIndex)) {
         semiUniqueXpath = nodeXpath;
         semiUniqueXpathIndex = nodeIndex;
       }
@@ -168,28 +182,30 @@ class XPathGenerator extends LocatorGeneratorBase {
    * Given an xml doc and a current dom node, try to find a robust xpath selector qualified by
    * key attributes, which is unique in the document (or unique plus index).
    *
-   * @param {string[]|[string, string][]} attrs - a list of attributes to consider, or
+   * @param attrs a list of attributes to consider, or
    * a list of pairs of attributes to consider in conjunction
    *
-   * @returns {{nodeXpath: string, nodeIndex: number}|{}} the XPath and node index if found, or empty object if not found
+   * @returns the XPath and node index if found, or empty object if not found
    */
-  _getUniqueNodeScopeXPath(attrs) {
+  private getUniqueNodeScopeXPath(attrs: (string | AttrPair)[]): NodeScopeXPath {
     // If we're looking for a unique //<nodetype>, return it only if it's actually unique
     if (attrs.length === 0) {
-      return this._tryNodeTagNameForUniqueXPath();
+      return this.tryNodeTagNameForUniqueXPath();
     }
 
-    return this._tryNodeAttributesForUniqueXPath(attrs);
+    return this.tryNodeAttributesForUniqueXPath(attrs);
   }
 
   /**
    * Build the list of cases to try when generating an XPath
    *
-   * @returns {Array<string[]|[string, string][]>} array of attribute configurations to test
+   * @returns attribute configurations to test
    */
-  _buildUniqueXPathFinderCases() {
+  private buildUniqueXPathFinderCases(): (string | AttrPair)[][] {
     const allAttributes = [...XPathGenerator.UNIQUE_ATTRIBUTES, ...XPathGenerator.MAYBE_UNIQUE_ATTRIBUTES];
-    const attrPairsPermutations = allAttributes.flatMap((v1, i) => allAttributes.slice(i + 1).map((v2) => [v1, v2]));
+    const attrPairsPermutations = allAttributes.flatMap((v1, i) =>
+      allAttributes.slice(i + 1).map((v2): AttrPair => [v1, v2]),
+    );
 
     return [
       // Try unique attributes first
@@ -206,15 +222,15 @@ class XPathGenerator extends LocatorGeneratorBase {
   /**
    * Try all XPath cases and return the first unique or best semi-unique result
    *
-   * @returns {{nodeXpath: string, nodeIndex: number}|{}} the XPath and node index if found, or empty object if not found
+   * @returns the XPath and node index if found, or empty object if not found
    */
-  _findBestNodeScopeXPath() {
-    const cases = this._buildUniqueXPathFinderCases();
-    let semiUniqueXpath;
-    let semiUniqueXpathIndex;
+  private findBestNodeScopeXPath(): NodeScopeXPath {
+    const cases = this.buildUniqueXPathFinderCases();
+    let semiUniqueXpath: string | undefined;
+    let semiUniqueXpathIndex: number | undefined;
 
     for (const attrs of cases) {
-      const {nodeXpath, nodeIndex} = this._getUniqueNodeScopeXPath(attrs);
+      const {nodeXpath, nodeIndex} = this.getUniqueNodeScopeXPath(attrs);
       if (nodeIndex === 0) {
         return {nodeXpath, nodeIndex};
       }
@@ -222,7 +238,7 @@ class XPathGenerator extends LocatorGeneratorBase {
       // is better (lower) than any previously found semi-unique xpath.
       // This is not guaranteed to be the best option if parent nodes will also be required,
       // but it is still better than just saving the first one.
-      if (nodeIndex > 0 && (!semiUniqueXpathIndex || nodeIndex < semiUniqueXpathIndex)) {
+      if (nodeIndex !== undefined && nodeIndex > 0 && (!semiUniqueXpathIndex || nodeIndex < semiUniqueXpathIndex)) {
         semiUniqueXpath = nodeXpath;
         semiUniqueXpathIndex = nodeIndex;
       }
@@ -242,19 +258,19 @@ class XPathGenerator extends LocatorGeneratorBase {
    * If we didn't get anything from Phase 1, we can ignore this limit, since if we were to return early due to this,
    * the code would proceed with Phase 3, which also traverses up the path, but without any limits.
    *
-   * @param {string|null} nodeScopeXpath - the semi-unique XPath from Phase 1, without index
-   * @returns {{node: ParentNode, xpath: string}|{}} Object with {node, xpath} or empty object if no unique ancestor found
+   * @param nodeScopeXpath the semi-unique XPath from Phase 1, without index
+   * @returns the ancestor node and its XPath, or undefined if no unique ancestor found
    */
-  _findUniqueAncestor(nodeScopeXpath) {
-    let ancestor = this._domNode.parentNode;
+  private findUniqueAncestor(nodeScopeXpath?: string): {node: Element; xpath: string} | undefined {
+    let ancestor = this.domNode.parentNode;
     let curAncestorCount = 1;
 
-    while (this._isValidElementNode(ancestor)) {
+    while (this.isValidElementNode(ancestor)) {
       if (nodeScopeXpath && curAncestorCount > XPathGenerator.ANCESTOR_TRAVERSAL_LIMIT) {
         break;
       }
-      const ancestorGenerator = new XPathGenerator(this._doc, ancestor);
-      const {nodeXpath, nodeIndex} = ancestorGenerator._findBestNodeScopeXPath();
+      const ancestorGenerator = new XPathGenerator(this.doc, ancestor);
+      const {nodeXpath, nodeIndex} = ancestorGenerator.findBestNodeScopeXPath();
       // Only use the xpath if it is fully unique
       if (nodeXpath && nodeIndex === 0) {
         return {node: ancestor, xpath: nodeXpath};
@@ -263,26 +279,26 @@ class XPathGenerator extends LocatorGeneratorBase {
       curAncestorCount++;
     }
 
-    return {};
+    return undefined;
   }
 
   /**
    * Build an XPath scoped to a unique ancestor
    *
-   * @param {Node} ancestorNode - The unique ancestor node
-   * @param {string} ancestorXpath - The XPath that uniquely identifies the ancestor
-   * @returns {string} Parent-scoped XPath
+   * @param ancestorNode The unique ancestor node
+   * @param ancestorXpath The XPath that uniquely identifies the ancestor
+   * @returns Parent-scoped XPath
    */
-  _buildParentScopedXPath(ancestorNode, ancestorXpath) {
-    let currentNode = this._domNode;
+  private buildParentScopedXPath(ancestorNode: Element, ancestorXpath: string): string {
+    let currentNode: Node | null = this.domNode;
     let cumulativeDescendantXpath = '';
 
     // Assemble the path upwards from the target node to the ancestor,
     // trying to use unique identifiers for each node along the path when possible
-    while (this._isValidElementNode(currentNode) && currentNode !== ancestorNode) {
+    while (this.isValidElementNode(currentNode) && currentNode !== ancestorNode) {
       // Try to uniquely identify the current node within the context of its parent node
-      const nodeParentScopeGenerator = new XPathGenerator(this._doc, currentNode, currentNode.parentNode);
-      const {nodeXpath, nodeIndex} = nodeParentScopeGenerator._findBestNodeScopeXPath();
+      const nodeParentScopeGenerator = new XPathGenerator(this.doc, currentNode, currentNode.parentNode);
+      const {nodeXpath, nodeIndex} = nodeParentScopeGenerator.findBestNodeScopeXPath();
 
       if (nodeXpath && nodeIndex === 0) {
         // If the path is fully unique, use that
@@ -290,7 +306,7 @@ class XPathGenerator extends LocatorGeneratorBase {
       } else {
         // If not unique, keep only the tag name and add a sibling index
         // This can probably be optimized further if the sibling index is greater than nodeIndex
-        const siblings = this._getSiblingsWithSameTag(currentNode);
+        const siblings = this.getSiblingsWithSameTag(currentNode);
         const nodeTagNameXpath = `/${currentNode.tagName}[${siblings.indexOf(currentNode) + 1}]`;
         cumulativeDescendantXpath = nodeTagNameXpath + cumulativeDescendantXpath;
       }
@@ -303,24 +319,24 @@ class XPathGenerator extends LocatorGeneratorBase {
   /**
    * Optimize a parent-scoped XPath by attempting to reduce its final index, if any
    *
-   * @param {string} parentScopedXpath - the parent-scoped XPath to optimize
-   * @param {string|null} nodeScopeXpath - the semi-unique XPath from Phase 1, without index
-   * @returns {string|null} Optimized parent-scoped XPath, or null if it is not good enough
+   * @param parentScopedXpath the parent-scoped XPath to optimize
+   * @param nodeScopeXpath the semi-unique XPath from Phase 1, without index
+   * @returns Optimized parent-scoped XPath, or null if it is not good enough
    */
-  _optimizeParentScopedXpath(parentScopedXpath, nodeScopeXpath) {
+  private optimizeParentScopedXpath(parentScopedXpath: string, nodeScopeXpath?: string): string | null {
     // If Phase 1 did not return any semi-unique xpath, or parentScopedXpath doesn't have an improvable index,
     // just use parentScopedXpath as is
     if (!nodeScopeXpath || !XPathGenerator.LAST_INDEX_REGEX.test(parentScopedXpath)) {
-      return this._determineXpathUniqueness(parentScopedXpath) === 0 ? parentScopedXpath : null;
+      return this.determineXpathUniqueness(parentScopedXpath) === 0 ? parentScopedXpath : null;
     }
     // Replace the last tag name + index with the Phase 1 xpath (without its index).
-    // It is guaranteed to NOT be unique (otherwise it would have been picked up by _buildParentScopedXPath),
+    // It is guaranteed to NOT be unique (otherwise it would have been picked up by buildParentScopedXPath),
     // but it could still give us a better index than the one in parentScopedXpath.
     const combinedScopeXpath = parentScopedXpath.replace(
       XPathGenerator.LAST_TAG_REGEX,
       nodeScopeXpath.replace(/^\/\//, '/'),
     );
-    const combinedScopeXpathIndex = this._determineXpathUniqueness(combinedScopeXpath);
+    const combinedScopeXpathIndex = this.determineXpathUniqueness(combinedScopeXpath);
     if (combinedScopeXpathIndex === undefined) {
       // Should never happen
       return null;
@@ -337,22 +353,22 @@ class XPathGenerator extends LocatorGeneratorBase {
     // We can unconditionally use combinedScopeXpathIndex, because:
     // * combinedScopeXpathIndex <= nodeScopeIndex: same node xpath, more specific parent tag
     // * combinedScopeXpathIndex <= parentScopedXpathNodeIndex: same parent xpath, more specific node tag
-    return this._buildSemiUniqueXPath(combinedScopeXpath, combinedScopeXpathIndex);
+    return this.buildSemiUniqueXPath(combinedScopeXpath, combinedScopeXpathIndex);
   }
 
   /**
    * Try to find a scoped XPath using a unique ancestor
    *
-   * @param {string|null} nodeScopeXpath - the semi-unique XPath from Phase 1, without index
-   * @returns {string|null} Parent-scoped XPath or null if not found
+   * @param nodeScopeXpath the semi-unique XPath from Phase 1, without index
+   * @returns Parent-scoped XPath or null if not found
    */
-  _findBestParentScopeXPath(nodeScopeXpath) {
-    const ancestor = this._findUniqueAncestor(nodeScopeXpath);
-    if (isEmpty(ancestor)) {
+  private findBestParentScopeXPath(nodeScopeXpath?: string): string | null {
+    const ancestor = this.findUniqueAncestor(nodeScopeXpath);
+    if (!ancestor) {
       return null;
     }
-    const parentScopedXpath = this._buildParentScopedXPath(ancestor.node, ancestor.xpath);
-    return this._optimizeParentScopedXpath(parentScopedXpath, nodeScopeXpath);
+    const parentScopedXpath = this.buildParentScopedXPath(ancestor.node, ancestor.xpath);
+    return this.optimizeParentScopedXpath(parentScopedXpath, nodeScopeXpath);
   }
 
   // #endregion
@@ -361,21 +377,22 @@ class XPathGenerator extends LocatorGeneratorBase {
   /**
    * Build a hierarchical XPath based on the node's position in the DOM tree
    *
-   * @returns {string} hierarchical XPath for this node
+   * @returns hierarchical XPath for this node, or null if its parent XPath could not be built
    */
-  _buildHierarchicalXPath() {
-    let xpath = `/${this._domNode.tagName}`;
-    const siblings = this._getSiblingsWithSameTag();
+  private buildHierarchicalXPath(): string | null {
+    let xpath = `/${this.domNode.tagName}`;
+    const siblings = this.getSiblingsWithSameTag();
 
     // Add index if there are multiple siblings with the same tag
     if (siblings.length > 1) {
-      const index = siblings.indexOf(this._domNode);
+      const index = siblings.indexOf(this.domNode);
       xpath += `[${index + 1}]`;
     }
 
-    // Recursively build parent path and prepend it
-    const parentGenerator = new XPathGenerator(this._doc, this._domNode.parentNode);
-    return parentGenerator.generate() + xpath;
+    // Recursively build parent path and prepend it (a parent above the root has an empty path)
+    const parentNode = this.domNode.parentNode;
+    const parentXpath = this.isValidElementNode(parentNode) ? new XPathGenerator(this.doc, parentNode).generate() : '';
+    return parentXpath === null ? null : parentXpath + xpath;
   }
 
   // #endregion
@@ -384,10 +401,9 @@ class XPathGenerator extends LocatorGeneratorBase {
 /**
  * Get an optimal XPath for a Node
  *
- * @param {Document} doc
- * @param {Node} domNode
- * @returns {string|null}
+ * @param doc
+ * @param domNode
  */
-export function getOptimalXPath(doc, domNode) {
+export function getOptimalXPath(doc: Document, domNode: Element): string | null {
   return new XPathGenerator(doc, domNode).generate();
 }

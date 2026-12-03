@@ -29,10 +29,10 @@ export function childNodesOf(domNode: Node | null | undefined): Element[] {
  *
  * @param path a dot-separated string of indices
  * @param sourceDoc app source in Document format
- * @returns element node
+ * @returns element node, or undefined if the path does not match any element
  */
-export function findDOMNodeByPath(path: string, sourceDoc: Document): Element {
-  let selectedElement = childNodesOf(sourceDoc)[0] || childNodesOf(sourceDoc.documentElement)[0];
+export function findDOMNodeByPath(path: string, sourceDoc: Document): Element | undefined {
+  let selectedElement: Element | undefined = childNodesOf(sourceDoc)[0] || childNodesOf(sourceDoc.documentElement)[0];
   for (const index of path.split('.')) {
     selectedElement = childNodesOf(selectedElement)[Number(index)];
   }

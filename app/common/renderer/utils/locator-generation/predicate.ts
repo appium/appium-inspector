@@ -1,48 +1,46 @@
-import {select as xpathSelect} from 'xpath';
+import type {Document, Element} from '@xmldom/xmldom';
 
 import {DRIVERS} from '../../constants/common.js';
-import {isEmpty} from '../common.js';
 import {LocatorGeneratorBase} from './base.js';
 
 /**
  * Generator for XCUITest & UiAutomator2 Predicate String locators
- * @private
  */
 class PredicateStringGenerator extends LocatorGeneratorBase {
+  private readonly driver: string;
+
   /**
-   * @param {Document} doc - the document containing the DOM
-   * @param {Node} domNode - the DOM node to generate locators for
-   * @param {string} automationName - name of the driver using this strategy
+   * @param doc the document containing the DOM
+   * @param domNode the DOM node to generate locators for
+   * @param automationName name of the driver using this strategy
    */
-  constructor(doc, domNode, automationName) {
+  constructor(doc: Document, domNode: Element, automationName: string) {
     super(doc, domNode, null);
-    this._driver = automationName;
+    this.driver = automationName;
   }
 
   /**
    * Get an optimal predicate string for a Node
    * Only works for a single element - no parent/child scope
-   *
-   * @returns {string|null}
    */
-  generate() {
+  generate(): string | null {
     try {
       // Phase 0: If this isn't an element, return null
-      if (!this._isValidElementNode()) {
+      if (!this.isValidElementNode()) {
         return null;
       }
 
       // Phase 1: Check individual attributes
-      const {optimalPredicate, attrsWithValue} = this._findBestSingleAttributePredicate();
+      const {optimalPredicate, attrsWithValue} = this.findBestSingleAttributePredicate();
       if (optimalPredicate != null) {
         return optimalPredicate;
       }
 
       // Phase 2: Check combinations of attributes (if any are possible)
-      return this._findBestMultiAttributePredicate(attrsWithValue);
+      return this.findBestMultiAttributePredicate(attrsWithValue);
     } catch (error) {
       // If there's an unexpected exception, abort
-      this._logLocatorError('predicate string', error);
+      this.logLocatorError('predicate string', error);
       return null;
     }
   }
@@ -50,8 +48,8 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   /**
    * Select the element attributes to use for building the selector, based on the driver.
    */
-  get _checkedAttributes() {
-    if (this._driver === DRIVERS.UIAUTOMATOR2) {
+  private get checkedAttributes(): string[] {
+    if (this.driver === DRIVERS.UIAUTOMATOR2) {
       return ['resource-id', 'text', 'content-desc', 'class'];
     }
     return ['name', 'label', 'value', 'type'];
@@ -61,24 +59,29 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
    * Calculate the optimal predicate string based on any individual checked attribute,
    * while also recording attributes that have values (for use in phase 2, if needed)
    *
-   * @returns {{optimalPredicate?: string, attrsWithValue?: Record<string, string>}} optimal predicate string and/or
-   * map of attributes to their non-empty values
+   * @returns optimal predicate string (if any), and a map of attributes to their non-empty values
    */
-  _findBestSingleAttributePredicate() {
-    const attrsWithValue = {};
+  private findBestSingleAttributePredicate(): {
+    optimalPredicate?: string;
+    attrsWithValue: Record<string, string>;
+  } {
+    const attrsWithValue: Record<string, string> = {};
 
-    for (const attrName of this._checkedAttributes) {
-      const attrValue = this._domNode.getAttribute(attrName);
-      if (isEmpty(attrValue)) {
+    for (const attrName of this.checkedAttributes) {
+      const attrValue = this.domNode.getAttribute(attrName);
+      if (!attrValue) {
         continue;
       }
       attrsWithValue[attrName] = attrValue;
 
       try {
-        const foundResults = xpathSelect(`//*[@${attrName}="${attrValue}"]`, this._doc);
+        const foundResults = this.selectNodes(`//*[@${attrName}="${attrValue}"]`, this.doc);
         if (foundResults.length === 1) {
-          // Optimal string found - return it without the recorded attributes
-          return {optimalPredicate: `${attrName} == "${this._escapeTrailingBackslashes(attrValue)}"`};
+          // Optimal string found
+          return {
+            optimalPredicate: `${attrName} == "${this.escapeTrailingBackslashes(attrValue)}"`,
+            attrsWithValue,
+          };
         }
       } catch {
         // If the XPath does not parse, move to the next attribute
@@ -92,10 +95,10 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   /**
    * Calculate the optimal predicate string based on a combination of checked attributes
    *
-   * @param {Record<string, string>} attrsWithValue map of checked attributes to their non-null values
-   * @returns {string|null} the best calculated predicate string (or null)
+   * @param attrsWithValue map of checked attributes to their non-null values
+   * @returns the best calculated predicate string (or null)
    */
-  _findBestMultiAttributePredicate(attrsWithValue) {
+  private findBestMultiAttributePredicate(attrsWithValue: Record<string, string>): string | null {
     const attrNames = Object.keys(attrsWithValue);
     if (attrNames.length < 2) {
       // at most one of the checked attributes has a value - no combinations possible
@@ -106,17 +109,17 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
     // Iterate through all sizes (i.e. tuples of 3 are only checked after *all* tuples of 2)
     for (const tupleSize of tupleSizes) {
       // Get all possible combinations of the specified tuple size
-      const attrCombinations = this._choose(attrNames, tupleSize);
+      const attrCombinations = this.choose(attrNames, tupleSize);
       // Iterate through all combinations
       for (const combination of attrCombinations) {
-        const xpathAttrEntries = [];
-        const predicateAttrEntries = [];
+        const xpathAttrEntries: string[] = [];
+        const predicateAttrEntries: string[] = [];
         for (const attr of combination) {
           xpathAttrEntries.push(`@${attr}="${attrsWithValue[attr]}"`);
-          predicateAttrEntries.push(`${attr} == "${this._escapeTrailingBackslashes(attrsWithValue[attr])}"`);
+          predicateAttrEntries.push(`${attr} == "${this.escapeTrailingBackslashes(attrsWithValue[attr])}"`);
         }
         try {
-          const foundResults = xpathSelect(`//*[${xpathAttrEntries.join(' and ')}]`, this._doc);
+          const foundResults = this.selectNodes(`//*[${xpathAttrEntries.join(' and ')}]`, this.doc);
           if (foundResults.length === 1) {
             // Optimal string found
             return predicateAttrEntries.join(' AND ');
@@ -136,11 +139,10 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
  * Get an optimal predicate string for a Node
  * Only works for a single element - no parent/child scope
  *
- * @param {Document} doc
- * @param {Node} domNode
- * @param {string} automationName
- * @returns {string|null}
+ * @param doc
+ * @param domNode
+ * @param automationName
  */
-export function getOptimalPredicateString(doc, domNode, automationName) {
+export function getOptimalPredicateString(doc: Document, domNode: Element, automationName: string): string | null {
   return new PredicateStringGenerator(doc, domNode, automationName).generate();
 }

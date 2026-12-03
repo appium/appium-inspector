@@ -23,7 +23,7 @@ const driverEntries = [
   },
 ];
 
-describe('utils/locator-generation/class-chain.js', function () {
+describe('utils/locator-generation/class-chain.ts', function () {
   describe('#getOptimalClassChain', function () {
     for (const d of driverEntries) {
       describe('using the node and other siblings', function () {

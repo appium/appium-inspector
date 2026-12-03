@@ -23,7 +23,7 @@ const driverEntries = [
   },
 ];
 
-describe('utils/locator-generation/predicate.js', function () {
+describe('utils/locator-generation/predicate.ts', function () {
   describe('#getOptimalPredicateString', function () {
     for (const d of driverEntries) {
       it(`should exist if the node has unique predicate string attributes (${d.name})`, function () {

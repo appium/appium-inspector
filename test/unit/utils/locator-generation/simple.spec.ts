@@ -1,3 +1,4 @@
+import type {Document} from '@xmldom/xmldom';
 import {describe, expect, it} from 'vitest';
 
 import {DRIVERS} from '../../../../app/common/renderer/constants/common.js';
@@ -6,9 +7,22 @@ import {
   getSimpleSuggestedLocators,
   isTagUnique,
 } from '../../../../app/common/renderer/utils/locator-generation/simple.js';
+import type {SimpleLocatorElementProps} from '../../../../app/common/renderer/utils/locator-generation/simple.js';
 import {xmlToDOM} from '../../../../app/common/renderer/utils/source-parsing.js';
 
-describe('utils/locator-generation/simple.js', function () {
+// Not a known driver, so the default strategies are used
+const UNKNOWN_DRIVER = 'fake';
+
+// A source containing only the element, so that all of its attributes and tag are unique
+function sourceWith({tag = 'node', attributes = {}}: SimpleLocatorElementProps): Document {
+  const doc = xmlToDOM(`<${tag}/>`);
+  for (const [name, value] of Object.entries(attributes)) {
+    doc.documentElement?.setAttribute(name, value);
+  }
+  return doc;
+}
+
+describe('utils/locator-generation/simple.ts', function () {
   describe('#isTagUnique', function () {
     it('should return true if there is exactly one node with this tag', function () {
       expect(isTagUnique('root', xmlToDOM(`<root></root>`))).toBe(true);
@@ -90,12 +104,13 @@ describe('utils/locator-generation/simple.js', function () {
 
   describe('#getSimpleSuggestedLocators', function () {
     describe('native context', function () {
+      const getNativeLocators = (elementProps: SimpleLocatorElementProps, automationName = UNKNOWN_DRIVER) =>
+        getSimpleSuggestedLocators(elementProps, sourceWith(elementProps), automationName);
+
       it('should find ID', function () {
-        expect(getSimpleSuggestedLocators({attributes: {'resource-id': 'Resource ID'}}).id).toBe('Resource ID');
-        expect(getSimpleSuggestedLocators({attributes: {id: 'ID'}}).id).toBe('ID');
-        expect(getSimpleSuggestedLocators({attributes: {id: 'ID', 'resource-id': 'Resource ID'}}).id).toBe(
-          'Resource ID',
-        );
+        expect(getNativeLocators({attributes: {'resource-id': 'Resource ID'}}).id).toBe('Resource ID');
+        expect(getNativeLocators({attributes: {id: 'ID'}}).id).toBe('ID');
+        expect(getNativeLocators({attributes: {id: 'ID', 'resource-id': 'Resource ID'}}).id).toBe('Resource ID');
       });
 
       it('should not find ID if ID is not unique', function () {
@@ -106,25 +121,27 @@ describe('utils/locator-generation/simple.js', function () {
               <node id='ID'></node>
               <node id='ID'></node>
             </root>`),
+            UNKNOWN_DRIVER,
           ).id,
         ).toBeUndefined();
       });
 
       it('should find accessibility id', function () {
-        expect(getSimpleSuggestedLocators({attributes: {'content-desc': 'Content Desc'}})['accessibility id']).toBe(
+        expect(getNativeLocators({attributes: {'content-desc': 'Content Desc'}})['accessibility id']).toBe(
           'Content Desc',
         );
-        expect(getSimpleSuggestedLocators({attributes: {name: 'Name'}})['accessibility id']).toBe('Name');
+        expect(getNativeLocators({attributes: {name: 'Name'}})['accessibility id']).toBe('Name');
         expect(
           getSimpleSuggestedLocators(
             {attributes: {'content-desc': 'Name'}},
             xmlToDOM(`<root>
               <node content-desc='Name'></node>
             </root>`),
+            UNKNOWN_DRIVER,
           )['accessibility id'],
         ).toBe('Name');
         expect(
-          getSimpleSuggestedLocators({attributes: {'content-desc': 'Content Desc', name: 'Name'}})['accessibility id'],
+          getNativeLocators({attributes: {'content-desc': 'Content Desc', name: 'Name'}})['accessibility id'],
         ).toBe('Content Desc');
       });
 
@@ -158,24 +175,24 @@ describe('utils/locator-generation/simple.js', function () {
               <node content-desc='Content Desc'></node>
               <node content-desc='Content Desc'></node>
             </root>`),
+            UNKNOWN_DRIVER,
           )['accessibility id'],
         ).toBeUndefined();
       });
 
       it('should find class name', function () {
-        expect(getSimpleSuggestedLocators({attributes: {class: 'The Class'}})['class name']).toBe('The Class');
-        expect(getSimpleSuggestedLocators({attributes: {type: 'The Type'}})['class name']).toBe('The Type');
+        expect(getNativeLocators({attributes: {class: 'The Class'}})['class name']).toBe('The Class');
+        expect(getNativeLocators({attributes: {type: 'The Type'}})['class name']).toBe('The Type');
         expect(
           getSimpleSuggestedLocators(
             {attributes: {type: 'The Class'}},
             xmlToDOM(`<root>
             <node type='The Class'></node>
           </root>`),
+            UNKNOWN_DRIVER,
           )['class name'],
         ).toBe('The Class');
-        expect(getSimpleSuggestedLocators({attributes: {class: 'The Class', type: 'The Type'}})['class name']).toBe(
-          'The Type',
-        );
+        expect(getNativeLocators({attributes: {class: 'The Class', type: 'The Type'}})['class name']).toBe('The Type');
       });
 
       it('should not find class name if class name is not unique', function () {
@@ -186,16 +203,16 @@ describe('utils/locator-generation/simple.js', function () {
               <node class='The Class'></node>
               <node class='The Class'></node>
             </root>`),
+            UNKNOWN_DRIVER,
           )['class name'],
         ).toBeUndefined();
       });
 
       it('should find Windows UI Automation locators', function () {
-        const locators = getSimpleSuggestedLocators(
+        const locators = getNativeLocators(
           {
             attributes: {AutomationId: 'btnSave', Name: 'Save', ClassName: 'Button', RuntimeId: '42.1234.4.5'},
           },
-          '',
           DRIVERS.WINCORE,
         );
         expect(locators['accessibility id']).toBe('btnSave');
@@ -219,17 +236,25 @@ describe('utils/locator-generation/simple.js', function () {
         expect(locators['class name']).toBeUndefined();
       });
 
+      it('should use default strategies for names that are not drivers', function () {
+        expect(getNativeLocators({attributes: {id: 'ID'}}, 'toString').id).toBe('ID');
+      });
+
       it('should not use any non-native context locator strategies', function () {
-        expect(getSimpleSuggestedLocators({tag: 'tag', attributes: {}})['tag name']).toBeUndefined();
+        expect(getNativeLocators({tag: 'tag', attributes: {}})['tag name']).toBeUndefined();
       });
     });
 
     describe('non-native context', function () {
-      const getSimpleWebLocators = (elementProps, sourceDoc) =>
-        getSimpleSuggestedLocators(elementProps, sourceDoc, 'fake', false);
+      const getSimpleWebLocators = (elementProps: SimpleLocatorElementProps, sourceDoc?: Document) =>
+        getSimpleSuggestedLocators(elementProps, sourceDoc ?? sourceWith(elementProps), UNKNOWN_DRIVER, false);
+
+      it('should not find tag name if the tag is absent', function () {
+        expect(getSimpleWebLocators({attributes: {}})).toEqual({});
+      });
 
       it('should find tag name', function () {
-        expect(getSimpleWebLocators({tag: 'tag'}, null)['tag name']).toBe('tag');
+        expect(getSimpleWebLocators({tag: 'tag'})['tag name']).toBe('tag');
       });
 
       it('should not find tag name if it is not unique', function () {
@@ -245,7 +270,7 @@ describe('utils/locator-generation/simple.js', function () {
       });
 
       it('should find ID', function () {
-        expect(getSimpleWebLocators({attributes: {id: 'ID'}}, null)['css selector']).toBe('#ID');
+        expect(getSimpleWebLocators({attributes: {id: 'ID'}})['css selector']).toBe('#ID');
       });
 
       it('should not find ID if ID is not unique', function () {
@@ -261,13 +286,13 @@ describe('utils/locator-generation/simple.js', function () {
       });
 
       it('should find and escape unique ID with special characters', function () {
-        expect(getSimpleWebLocators({attributes: {id: '!@£$#%^&*(-_=/\\.>°§"'}}, null)['css selector']).toBe(
+        expect(getSimpleWebLocators({attributes: {id: '!@£$#%^&*(-_=/\\.>°§"'}})['css selector']).toBe(
           '#\\!\\@£\\$\\#\\%\\^\\&\\*\\(-_\\=\\/\\\\\\.\\>°§\\"',
         );
       });
 
       it('should not use any native context locator strategies', function () {
-        expect(getSimpleWebLocators({attributes: {'resource-id': 'Resource ID'}}, null).id).toBeUndefined();
+        expect(getSimpleWebLocators({attributes: {'resource-id': 'Resource ID'}}).id).toBeUndefined();
       });
     });
   });
