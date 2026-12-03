@@ -16,6 +16,12 @@ const {TAP, SWIPE, GESTURE} = SCREENSHOT_INTERACTION_MODE;
 
 // Selector for the Android webview - includes the correct top and bottom boundaries
 const ANDROID_WEBVIEW_SELECTOR = 'android.webkit.WebView';
+// Since Chrome 158, a Chrome tab exposes no WebView element when no accessibility service is
+// running. The page is then an empty view next to the rendering surface in the compositor.
+const CHROME_CONTENT_VIEW_SELECTOR =
+  '//*[@resource-id="com.android.chrome:id/compositor_view_holder"]' +
+  '/*[not(*) and not(@class="android.view.SurfaceView")]';
+const CHROME_TOOLBAR_ID = 'com.android.chrome:id/control_container';
 const IOS_SAFARI_BUNDLE_ID = 'com.apple.mobilesafari';
 // iOS Safari portrait topbar, includes system statusbar and Safari tabbar (in top tab style)
 const IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR =
@@ -461,6 +467,42 @@ export default class InspectorDriver {
   }
 
   /**
+   * Finds the top-left corner of the page viewport in Chrome when Chrome exposes no WebView element.
+   * The content view also covers the area under Chrome's toolbar, so the viewport starts below the toolbar.
+   *
+   * @returns {Promise<{x: number, y: number} | undefined>} the origin, or undefined if the Chrome layout is not found
+   */
+  async getChromeViewportOrigin() {
+    // A failed lookup means that part of the Chrome layout could not be read, unless it is an unknown error
+    const orFallback = (fallback) => (err) => {
+      if (err.name === UNKNOWN_ERROR) {
+        throw err;
+      }
+      return fallback;
+    };
+
+    const contentViews = await this.driver.findElements('xpath', CHROME_CONTENT_VIEW_SELECTOR).catch(orFallback([]));
+    if (contentViews.length !== 1) {
+      return undefined;
+    }
+    const contentRect = await contentViews[0].getElementRect().catch(orFallback(undefined));
+    if (!contentRect) {
+      return undefined;
+    }
+
+    // The toolbar is missing while it is scrolled away, and it does not push the page down when
+    // the address bar is moved to the bottom of the screen
+    const toolbars = await this.driver.findElements('id', CHROME_TOOLBAR_ID).catch(orFallback([]));
+    const toolbarRect =
+      toolbars.length === 1 ? await toolbars[0].getElementRect().catch(orFallback(undefined)) : undefined;
+    const isToolbarAtTop = toolbarRect !== undefined && toolbarRect.y < contentRect.y + contentRect.height / 2;
+    return {
+      x: contentRect.x,
+      y: isToolbarAtTop ? Math.max(contentRect.y, toolbarRect.y + toolbarRect.height) : contentRect.y,
+    };
+  }
+
+  /**
    * Calculates and applies offsets for the current webview.
    * Not applicable in non-webview contexts.
    */
@@ -479,10 +521,16 @@ export default class InspectorDriver {
         webviewTopOffset = y;
         webviewLeftOffset = x;
       } else {
-        // fallback to default top offset value if element retrieval failed
-        // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
-        const systemBars = await this.driver.executeScript('mobile:getSystemBars', []);
-        webviewTopOffset = systemBars.statusBar.height;
+        const chromeViewportOrigin = await this.getChromeViewportOrigin();
+        if (chromeViewportOrigin) {
+          webviewTopOffset = chromeViewportOrigin.y;
+          webviewLeftOffset = chromeViewportOrigin.x;
+        } else {
+          // fallback to default top offset value if element retrieval failed
+          // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
+          const systemBars = await this.driver.executeScript('mobile:getSystemBars', []);
+          webviewTopOffset = systemBars.statusBar.height;
+        }
       }
     } else if (automationName === DRIVERS.XCUITEST) {
       // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
