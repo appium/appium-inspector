@@ -171,11 +171,11 @@ The Inspector has built-in integrations with various cloud service provider plat
       </a>
     </td>
     <td align="center" valign="center">
-      <a href="https://docs.tvlabs.ai/platform/integrations/appium/inspector">
+      <a href="https://docs.device.io/integrations/testing-frameworks/webdriver/inspector">
         <picture>
-          <source media="(prefers-color-scheme: light)" srcset="app/common/renderer/assets/images/tvlabs_logo.svg">
-          <source media="(prefers-color-scheme: dark)" srcset="app/common/renderer/assets/images/tvlabs_logo_dark.svg">
-          <img width="200" height="50" alt="TV Labs">
+          <source media="(prefers-color-scheme: light)" srcset="app/common/renderer/assets/images/deviceio_logo.svg">
+          <source media="(prefers-color-scheme: dark)" srcset="app/common/renderer/assets/images/deviceio_logo_dark.svg">
+          <img width="200" height="50" alt="Device.io">
         </picture>
       </a>
     </td>
