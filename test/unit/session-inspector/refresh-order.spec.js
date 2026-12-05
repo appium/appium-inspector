@@ -16,6 +16,9 @@ describe('InspectorDriver refresh order', function () {
       getPageSource: vi.fn().mockResolvedValue(source),
       takeScreenshot: vi.fn().mockResolvedValue(screenshot),
       getWindowRect: vi.fn().mockResolvedValue(windowSize),
+      getWindowHandles: vi.fn().mockResolvedValue(['123']),
+      getWindowHandle: vi.fn().mockResolvedValue('123'),
+      switchToWindow: vi.fn().mockResolvedValue(null),
     };
     inspector = new InspectorDriver(driver);
   });
@@ -72,5 +75,66 @@ describe('InspectorDriver refresh order', function () {
 
     expect(await refresh).toEqual({sourceError, screenshot, windowSize, commandRes: {}});
     expect(driver.getPageSource).toHaveBeenCalledOnce();
+  });
+
+  it('requests window handles on open and refresh only while the selector is visible', async function () {
+    const refresh = async () => {
+      const pending = inspector.run({methodName: 'getPageSource'});
+      await vi.advanceTimersByTimeAsync(REFRESH_DELAY_MILLIS);
+      await pending;
+    };
+    await refresh();
+    expect(driver.getWindowHandles).not.toHaveBeenCalled();
+
+    const onUpdate = vi.fn();
+    const close = inspector.observeWindowHandles(onUpdate);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onUpdate).toHaveBeenLastCalledWith({handles: ['123'], currentHandle: '123'});
+
+    driver.getWindowHandles.mockResolvedValue(['123', 'new-window']);
+    driver.getWindowHandle.mockResolvedValue('new-window');
+    await refresh();
+    expect(onUpdate).toHaveBeenLastCalledWith({handles: ['123', 'new-window'], currentHandle: 'new-window'});
+    close();
+    await refresh();
+    expect(driver.getWindowHandles).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a window list that arrives after closing and reopening the selector', async function () {
+    const pending = Promise.withResolvers();
+    driver.getWindowHandles.mockReturnValueOnce(pending.promise);
+    const firstUpdate = vi.fn();
+    const close = inspector.observeWindowHandles(firstUpdate);
+    close();
+    const secondUpdate = vi.fn();
+    inspector.observeWindowHandles(secondUpdate);
+    pending.resolve(['old-window']);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(firstUpdate).not.toHaveBeenCalled();
+    expect(secondUpdate).toHaveBeenCalledExactlyOnceWith({handles: ['123'], currentHandle: '123'});
+  });
+
+  it('updates the selected handle even when screenshot and source refresh are skipped', async function () {
+    const onUpdate = vi.fn();
+    inspector.observeWindowHandles(onUpdate);
+    await vi.advanceTimersByTimeAsync(0);
+    driver.getWindowHandles.mockResolvedValue(['123', '456']);
+    driver.getWindowHandle.mockResolvedValue('456');
+
+    await inspector.run({methodName: 'switchToWindow', args: ['456'], skipRefresh: true});
+    expect(driver.switchToWindow).toHaveBeenCalledExactlyOnceWith('456');
+    expect(onUpdate).toHaveBeenLastCalledWith({handles: ['123', '456'], currentHandle: '456'});
+    expect(driver.getPageSource).not.toHaveBeenCalled();
+  });
+
+  it('does not fail the normal refresh when a driver cannot list windows', async function () {
+    driver.getWindowHandles.mockRejectedValue(new Error('Unknown command'));
+    const onUpdate = vi.fn();
+    inspector.observeWindowHandles(onUpdate);
+    const refresh = inspector.run({methodName: 'getPageSource'});
+    await vi.advanceTimersByTimeAsync(REFRESH_DELAY_MILLIS);
+    expect(await refresh).toEqual({source, screenshot, windowSize, commandRes: {}});
+    expect(onUpdate).toHaveBeenLastCalledWith({unavailable: true});
+    expect(driver.getWindowHandle).not.toHaveBeenCalled();
   });
 });

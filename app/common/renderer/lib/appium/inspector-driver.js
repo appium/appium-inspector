@@ -47,6 +47,7 @@ export default class InspectorDriver {
     this.elVarCount = 0;
     this.elArrayVarCount = 0;
     this.windowSizeCache = {raw: {}, adjusted: {}};
+    this.windowHandleObserver = null;
   }
 
   static instance(driver) {
@@ -168,6 +169,9 @@ export default class InspectorDriver {
     }
 
     const refreshUpdate = skipRefresh ? {} : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst);
+    if (skipRefresh && methodName === 'switchToWindow') {
+      await this.refreshWindowHandles();
+    }
 
     return {
       ...cachedEl,
@@ -191,12 +195,58 @@ export default class InspectorDriver {
     ]);
     // only do context updates if user has selected web/hybrid mode (takes forever)
     const contextUpdate = appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate) : {};
+    await this.refreshWindowHandles();
     return {
       ...contextUpdate,
       ...sourceUpdate,
       ...screenshotUpdate,
       ...windowSizeUpdate,
     };
+  }
+
+  observeWindowHandles(onUpdate) {
+    const observer = {onUpdate, version: 0};
+    this.windowHandleObserver = observer;
+    void this.refreshWindowHandles();
+    return () => {
+      if (this.windowHandleObserver === observer) {
+        this.windowHandleObserver = null;
+      }
+    };
+  }
+
+  async refreshWindowHandles() {
+    const observer = this.windowHandleObserver;
+    if (!observer) {
+      return;
+    }
+    const version = ++observer.version;
+    const windows = await this.getWindowHandlesUpdate();
+    if (observer === this.windowHandleObserver && version === observer.version) {
+      observer.onUpdate(windows);
+    }
+  }
+
+  async getWindowHandlesUpdate() {
+    let handles;
+    try {
+      handles = await this.driver.getWindowHandles();
+      if (!Array.isArray(handles)) {
+        return {unavailable: true};
+      }
+    } catch {
+      return {unavailable: true};
+    }
+
+    let currentHandle;
+    if (handles.length) {
+      try {
+        currentHandle = await this.driver.getWindowHandle();
+      } catch {
+        // A driver may list handles without reporting an active window.
+      }
+    }
+    return {handles, currentHandle};
   }
 
   async fetchElements({strategy, selector}) {
