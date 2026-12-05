@@ -64,7 +64,7 @@
     "@ant-design/icons": "6.3.4",
     "@dnd-kit/react": "0.5.3",
     "@reduxjs/toolkit": "2.16.0",
-    "@tabler/icons-react": "3.54.0",
+    "@tabler/icons-react": "3.55.0",
     "@wdio/protocols": "10.2.0",
     "@xmldom/xmldom": "0.9.12",
     "antd": "6.7.2",
