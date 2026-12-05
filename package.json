@@ -86,7 +86,7 @@
     "react-router": "8.5.3",
     "sanitize-filename": "1.6.5",
     "webdriver": "10.2.0",
-    "xpath": "0.0.36"
+    "xpath": "0.1.0"
   },
   "devDependencies": {
     "@appium/docutils": "4.0.2",
