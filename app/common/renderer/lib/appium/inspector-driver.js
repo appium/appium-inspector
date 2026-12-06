@@ -16,12 +16,28 @@ const {TAP, SWIPE, GESTURE} = SCREENSHOT_INTERACTION_MODE;
 
 // Selector for the Android webview - includes the correct top and bottom boundaries
 const ANDROID_WEBVIEW_SELECTOR = 'android.webkit.WebView';
-// Since Chrome 158, a Chrome tab exposes no WebView element when no accessibility service is
-// running. The page is then an empty view next to the rendering surface in the compositor.
-const CHROME_CONTENT_VIEW_SELECTOR =
-  '//*[@resource-id="com.android.chrome:id/compositor_view_holder"]' +
-  '/*[not(*) and not(@class="android.view.SurfaceView")]';
-const CHROME_TOOLBAR_ID = 'com.android.chrome:id/control_container';
+// Since Chrome 158, a Chrome tab exposes no WebView element when only UiAutomation is connected:
+// Chrome no longer enables renderer accessibility without an accessibility service (chromium
+// 79d81f252e), so the tab's ContentView has no accessibility node provider and is an empty leaf.
+// Chromium layout (chrome/android/java/res/layout/compositor_view_holder.xml and
+// chrome/browser/ui/android/toolbar/java/res/layout/control_container.xml):
+// - `compositor_view_holder` (CompositorViewHolder) has the CompositorView, which holds the
+//   SurfaceView, as its first child and the tab's ContentView as its second child
+// - `control_container` is the top toolbar
+// The holder is marked importantForAccessibility="no", so this relies on `ignoreUnimportantViews`
+// being false (the UiAutomator2 default). Any other layout falls back to the status bar height.
+// Resource-ids use the browser's own package, so they are built from the foreground package.
+// Packages of Chrome Stable/Beta/Dev/Canary and of Chromium builds (catapult devil/android/constants/chrome.py)
+const CHROME_PACKAGES = [
+  'com.android.chrome',
+  'com.chrome.beta',
+  'com.chrome.dev',
+  'com.chrome.canary',
+  'org.chromium.chrome',
+];
+const chromeContentViewSelector = (pkg) =>
+  `//*[@resource-id="${pkg}:id/compositor_view_holder"]/*[not(*) and not(@class="android.view.SurfaceView")]`;
+const chromeToolbarId = (pkg) => `${pkg}:id/control_container`;
 const IOS_SAFARI_BUNDLE_ID = 'com.apple.mobilesafari';
 // iOS Safari portrait topbar, includes system statusbar and Safari tabbar (in top tab style)
 const IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR =
@@ -473,28 +489,32 @@ export default class InspectorDriver {
    * @returns {Promise<{x: number, y: number} | undefined>} the origin, or undefined if the Chrome layout is not found
    */
   async getChromeViewportOrigin() {
-    // A failed lookup means that part of the Chrome layout could not be read, unless it is an unknown error
-    const orFallback = (fallback) => (err) => {
-      if (err.name === UNKNOWN_ERROR) {
-        throw err;
-      }
-      return fallback;
-    };
+    // Best-effort lookup: any failure means the Chrome layout is not used
+    const orNone = (fallback) => () => fallback;
 
-    const contentViews = await this.driver.findElements('xpath', CHROME_CONTENT_VIEW_SELECTOR).catch(orFallback([]));
+    // Only Chrome in the foreground has this layout, so other apps skip the hierarchy dump below
+    // mobile:getCurrentPackage exists since UiA2 2.20 (Appium 2)
+    const pkg = await this.driver.executeScript('mobile:getCurrentPackage', []).catch(orNone(undefined));
+    if (!CHROME_PACKAGES.includes(pkg)) {
+      return undefined;
+    }
+
+    const [contentViews, toolbars] = await Promise.all([
+      this.driver.findElements('xpath', chromeContentViewSelector(pkg)).catch(orNone([])),
+      // The toolbar is missing while it is scrolled away, and it does not push the page down when
+      // the address bar is moved to the bottom of the screen
+      this.driver.findElements('id', chromeToolbarId(pkg)).catch(orNone([])),
+    ]);
     if (contentViews.length !== 1) {
       return undefined;
     }
-    const contentRect = await contentViews[0].getElementRect().catch(orFallback(undefined));
+    const [contentRect, toolbarRect] = await Promise.all([
+      contentViews[0].getElementRect().catch(orNone(undefined)),
+      toolbars.length === 1 ? toolbars[0].getElementRect().catch(orNone(undefined)) : undefined,
+    ]);
     if (!contentRect) {
       return undefined;
     }
-
-    // The toolbar is missing while it is scrolled away, and it does not push the page down when
-    // the address bar is moved to the bottom of the screen
-    const toolbars = await this.driver.findElements('id', CHROME_TOOLBAR_ID).catch(orFallback([]));
-    const toolbarRect =
-      toolbars.length === 1 ? await toolbars[0].getElementRect().catch(orFallback(undefined)) : undefined;
     const isToolbarAtTop = toolbarRect !== undefined && toolbarRect.y < contentRect.y + contentRect.height / 2;
     return {
       x: contentRect.x,
@@ -521,7 +541,9 @@ export default class InspectorDriver {
         webviewTopOffset = y;
         webviewLeftOffset = x;
       } else {
-        const chromeViewportOrigin = await this.getChromeViewportOrigin();
+        // Espresso cannot find elements by xpath, and cannot automate Chrome anyway
+        const chromeViewportOrigin =
+          automationName === DRIVERS.UIAUTOMATOR2 ? await this.getChromeViewportOrigin() : undefined;
         if (chromeViewportOrigin) {
           webviewTopOffset = chromeViewportOrigin.y;
           webviewLeftOffset = chromeViewportOrigin.x;

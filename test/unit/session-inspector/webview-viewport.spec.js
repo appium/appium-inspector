@@ -3,9 +3,12 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {UNKNOWN_ERROR} from '../../../app/common/renderer/constants/session-inspector.js';
 import InspectorDriver from '../../../app/common/renderer/lib/appium/inspector-driver.js';
 
-const CONTENT_VIEW_SELECTOR =
-  '//*[@resource-id="com.android.chrome:id/compositor_view_holder"]/*[not(*) and not(@class="android.view.SurfaceView")]';
-const TOOLBAR_ID = 'com.android.chrome:id/control_container';
+const CHROME_PACKAGE = 'com.android.chrome';
+const contentViewSelector = (pkg) =>
+  `//*[@resource-id="${pkg}:id/compositor_view_holder"]/*[not(*) and not(@class="android.view.SurfaceView")]`;
+const toolbarId = (pkg) => `${pkg}:id/control_container`;
+const CONTENT_VIEW_KEY = `xpath:${contentViewSelector(CHROME_PACKAGE)}`;
+const TOOLBAR_KEY = `id:${toolbarId(CHROME_PACKAGE)}`;
 
 // Bounds reported by a Pixel 8 (1080x2400) with Chrome 158
 const CONTENT_VIEW_RECT = {x: 0, y: 132, width: 1080, height: 2268};
@@ -19,13 +22,14 @@ const failingElement = (error) => ({getElementRect: vi.fn().mockRejectedValue(er
 const webdriverError = (name) => Object.assign(new Error(name), {name});
 
 describe('InspectorDriver webview viewport on Android', function () {
-  let driver, inspector, webview, found;
+  let driver, inspector, webview, found, currentPackage;
 
   beforeEach(function () {
     webview = null;
+    currentPackage = CHROME_PACKAGE;
     found = {
-      [`xpath:${CONTENT_VIEW_SELECTOR}`]: [element(CONTENT_VIEW_RECT)],
-      [`id:${TOOLBAR_ID}`]: [element(TOP_TOOLBAR_RECT)],
+      [CONTENT_VIEW_KEY]: [element(CONTENT_VIEW_RECT)],
+      [TOOLBAR_KEY]: [element(TOP_TOOLBAR_RECT)],
     };
     driver = {
       isAndroid: true,
@@ -45,19 +49,28 @@ describe('InspectorDriver webview viewport on Android', function () {
         }
         return result;
       }),
-      executeScript: vi.fn(async (script) =>
-        script === 'mobile:getSystemBars' ? {statusBar: {height: STATUS_BAR_HEIGHT}} : undefined,
-      ),
+      executeScript: vi.fn(async (script) => {
+        switch (script) {
+          case 'mobile:getSystemBars':
+            return {statusBar: {height: STATUS_BAR_HEIGHT}};
+          case 'mobile:getCurrentPackage':
+            if (currentPackage instanceof Error) {
+              throw currentPackage;
+            }
+            return currentPackage;
+          default:
+            return undefined;
+        }
+      }),
     };
     inspector = new InspectorDriver(driver);
   });
 
   const recalculate = () => inspector.recalculateWebviewViewports({width: 1080, height: 2400}, 'CHROMIUM');
 
-  const appliedTopOffset = () => {
+  const appliedOffsets = () => {
     const [, args] = driver.executeScript.mock.calls.at(-1);
-    expect(args[0].webviewLeftOffset).toBe(0);
-    return args[0].webviewTopOffset;
+    return {top: args[0].webviewTopOffset, left: args[0].webviewLeftOffset};
   };
 
   it('uses the WebView position when Chrome exposes the WebView', async function () {
@@ -65,78 +78,156 @@ describe('InspectorDriver webview viewport on Android', function () {
 
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(289);
+    expect(appliedOffsets()).toEqual({top: 289, left: 0});
     expect(driver.findElements).not.toHaveBeenCalled();
   });
 
   it('starts the viewport below the Chrome toolbar when Chrome exposes no WebView', async function () {
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(282);
+    expect(appliedOffsets()).toEqual({top: 282, left: 0});
     expect(driver.executeScript).not.toHaveBeenCalledWith('mobile:getSystemBars', []);
-    expect(driver.switchAppiumContext).toHaveBeenCalledWith('CHROMIUM');
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+  });
+
+  it('uses the left edge of the content view', async function () {
+    found[CONTENT_VIEW_KEY] = [element({...CONTENT_VIEW_RECT, x: 40, width: 1040})];
+    found[TOOLBAR_KEY] = [element({...TOP_TOOLBAR_RECT, x: 40, width: 1040})];
+
+    await recalculate();
+
+    expect(appliedOffsets()).toEqual({top: 282, left: 40});
+  });
+
+  it('uses the Chrome layout of other Chrome channels', async function () {
+    currentPackage = 'com.chrome.beta';
+    found = {
+      [`xpath:${contentViewSelector('com.chrome.beta')}`]: [element(CONTENT_VIEW_RECT)],
+      [`id:${toolbarId('com.chrome.beta')}`]: [element(TOP_TOOLBAR_RECT)],
+    };
+
+    await recalculate();
+
+    expect(appliedOffsets()).toEqual({top: 282, left: 0});
   });
 
   it('starts the viewport at the content view when the toolbar is scrolled away', async function () {
-    found[`id:${TOOLBAR_ID}`] = [];
+    found[TOOLBAR_KEY] = [];
 
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(132);
+    expect(appliedOffsets().top).toBe(132);
+  });
+
+  it('starts the viewport at the content view when the toolbar is partly scrolled above it', async function () {
+    found[TOOLBAR_KEY] = [element({...TOP_TOOLBAR_RECT, y: -150})];
+
+    await recalculate();
+
+    expect(appliedOffsets().top).toBe(132);
   });
 
   it('starts the viewport at the content view when the address bar is at the bottom', async function () {
-    found[`id:${TOOLBAR_ID}`] = [element(BOTTOM_TOOLBAR_RECT)];
+    found[TOOLBAR_KEY] = [element(BOTTOM_TOOLBAR_RECT)];
 
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(132);
+    expect(appliedOffsets().top).toBe(132);
   });
 
-  it('starts the viewport at the content view when the toolbar cannot be read', async function () {
-    found[`id:${TOOLBAR_ID}`] = webdriverError('invalid selector');
+  it.each([UNKNOWN_ERROR, 'invalid selector'])(
+    'starts the viewport at the content view when the toolbar lookup fails with %s',
+    async function (errorName) {
+      found[TOOLBAR_KEY] = webdriverError(errorName);
 
-    await recalculate();
+      await recalculate();
 
-    expect(appliedTopOffset()).toBe(132);
-  });
+      expect(appliedOffsets().top).toBe(132);
+    },
+  );
 
-  it('starts the viewport at the content view when the toolbar position cannot be read', async function () {
-    found[`id:${TOOLBAR_ID}`] = [failingElement(webdriverError('stale element reference'))];
+  it.each([UNKNOWN_ERROR, 'stale element reference'])(
+    'starts the viewport at the content view when the toolbar position fails with %s',
+    async function (errorName) {
+      found[TOOLBAR_KEY] = [failingElement(webdriverError(errorName))];
 
-    await recalculate();
+      await recalculate();
 
-    expect(appliedTopOffset()).toBe(132);
-    expect(driver.switchAppiumContext).toHaveBeenCalledWith('CHROMIUM');
-  });
+      expect(appliedOffsets().top).toBe(132);
+      expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+    },
+  );
 
   it('falls back to the status bar height when the Chrome layout is not found', async function () {
-    found[`xpath:${CONTENT_VIEW_SELECTOR}`] = [];
+    found[CONTENT_VIEW_KEY] = [];
 
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(STATUS_BAR_HEIGHT);
+    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
   });
 
   it('falls back to the status bar height when the Chrome content view is ambiguous', async function () {
-    found[`xpath:${CONTENT_VIEW_SELECTOR}`] = [element(CONTENT_VIEW_RECT), element(CONTENT_VIEW_RECT)];
+    found[CONTENT_VIEW_KEY] = [element(CONTENT_VIEW_RECT), element(CONTENT_VIEW_RECT)];
 
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(STATUS_BAR_HEIGHT);
+    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
   });
 
-  it('falls back to the status bar height when the content view position cannot be read', async function () {
-    found[`xpath:${CONTENT_VIEW_SELECTOR}`] = [failingElement(webdriverError('stale element reference'))];
+  it.each([UNKNOWN_ERROR, 'invalid selector'])(
+    'falls back to the status bar height when the content view lookup fails with %s',
+    async function (errorName) {
+      found[CONTENT_VIEW_KEY] = webdriverError(errorName);
+
+      await recalculate();
+
+      expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+      expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+    },
+  );
+
+  it.each([UNKNOWN_ERROR, 'stale element reference'])(
+    'falls back to the status bar height when the content view position fails with %s',
+    async function (errorName) {
+      found[CONTENT_VIEW_KEY] = [failingElement(webdriverError(errorName))];
+
+      await recalculate();
+
+      expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+      expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+    },
+  );
+
+  it('falls back to the status bar height when the foreground package cannot be read', async function () {
+    currentPackage = webdriverError(UNKNOWN_ERROR);
 
     await recalculate();
 
-    expect(appliedTopOffset()).toBe(STATUS_BAR_HEIGHT);
+    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+    expect(driver.findElements).not.toHaveBeenCalled();
   });
 
-  it('rethrows unknown errors from the Chrome layout lookup', async function () {
-    found[`xpath:${CONTENT_VIEW_SELECTOR}`] = webdriverError(UNKNOWN_ERROR);
+  it('does not look for the Chrome layout when another app is in the foreground', async function () {
+    currentPackage = 'com.example.hybrid';
 
-    await expect(recalculate()).rejects.toThrow(UNKNOWN_ERROR);
+    await recalculate();
+
+    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+    expect(driver.findElements).not.toHaveBeenCalled();
+  });
+
+  it('does not look for the Chrome layout with Espresso', async function () {
+    driver.capabilities.automationName = 'Espresso';
+
+    await recalculate();
+
+    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+    expect(driver.executeScript).not.toHaveBeenCalledWith('mobile:getCurrentPackage', []);
+    expect(driver.findElements).not.toHaveBeenCalled();
   });
 });
