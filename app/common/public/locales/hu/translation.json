@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Már létezik azonos nevű capability-készlet",
   "unableToImportGestureFiles": "Nem sikerült gesztusokat importálni a következő fájlokból: {{fileNames}}",
   "invalidSessionFile": "Érvénytelen munkamenetfájl",
-  "TV Labs API Key": "TV Labs API-kulcs",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

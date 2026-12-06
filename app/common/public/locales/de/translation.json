@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Es existiert bereits ein Capability-Set mit demselben Namen",
   "unableToImportGestureFiles": "Gesten konnten nicht aus den folgenden Dateien importiert werden: {{fileNames}}",
   "invalidSessionFile": "Ungültige Session-Datei",
-  "TV Labs API Key": "TV Labs API Key",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

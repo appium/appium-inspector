@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "同じ名前のcapabilitiesが既に存在します",
   "unableToImportGestureFiles": "次のファイルからジェスチャーをインポートできませんでした: {{fileNames}}",
   "invalidSessionFile": "無効なセッションファイル",
-  "TV Labs API Key": "TV LabsのAPIキー",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

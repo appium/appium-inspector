@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Já existe um conjunto de recursos com o mesmo nome",
   "unableToImportGestureFiles": "Não foi possível importar os gestos dos seguintes arquivos: {{fileNames}}",
   "invalidSessionFile": "Arquivo de sessão inválido",
-  "TV Labs API Key": "Chave API do TV Labs",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

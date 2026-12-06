@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Набір можливостей з таким ім'ям вже існує",
   "unableToImportGestureFiles": "Неможливо імпортувати жести з наступних файлів: {{fileNames}}",
   "invalidSessionFile": "Некоректний файл сеансу",
-  "TV Labs API Key": "TV Labs API ключ",
+  "Device.io API Key": "API ключ Device.io",
   "Mozark Username": "Ім’я користувача Mozark",
   "Mozark API Key": "Mozark API ключ",
   "Mozark Token": "Mozark токен",

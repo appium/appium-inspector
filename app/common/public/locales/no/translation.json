@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Et capability-sett med samme navn finnes allerede",
   "unableToImportGestureFiles": "Kunne ikke importere bevegelser fra følgende filer: {{fileNames}}",
   "invalidSessionFile": "Ugyldig øktfil",
-  "TV Labs API Key": "TV Labs API-nøkkel",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Samanniminen capability-joukko on jo olemassa",
   "unableToImportGestureFiles": "Eleitä ei voitu tuoda seuraavista tiedostoista: {{fileNames}}",
   "invalidSessionFile": "Virheellinen istuntotiedosto",
-  "TV Labs API Key": "TV Labs API -avain",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

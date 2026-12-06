@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "Zestaw możliwości o tej samej nazwie już istnieje",
   "unableToImportGestureFiles": "Nie udało się zaimportować gestów z następujących plików: {{fileNames}}",
   "invalidSessionFile": "Nieprawidłowy plik sesji",
-  "TV Labs API Key": "Klucz API TV Labs",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",
