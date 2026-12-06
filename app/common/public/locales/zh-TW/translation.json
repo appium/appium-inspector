@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "已存在同名的能力設定",
   "unableToImportGestureFiles": "無法從{{fileNames}}中匯入手勢檔案",
   "invalidSessionFile": "無效的會話檔案",
-  "TV Labs API Key": "TV Labs API 金鑰",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

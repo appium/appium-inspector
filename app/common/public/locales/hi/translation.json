@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "समान नाम वाला एक capability सेट पहले से मौजूद है",
   "unableToImportGestureFiles": "निम्नलिखित फ़ाइलों से जेस्चर आयात नहीं किए जा सके: {{fileNames}}",
   "invalidSessionFile": "अमान्य सत्र फ़ाइल",
-  "TV Labs API Key": "TV Labs API Key",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",

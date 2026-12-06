@@ -268,7 +268,7 @@
   "duplicateCapabilityNameError": "같은 이름의 capability 세트가 이미 존재합니다.",
   "unableToImportGestureFiles": "다음 파일에서 제스처를 가져올 수 없습니다: {{fileNames}}",
   "invalidSessionFile": "잘못된 세션 파일",
-  "TV Labs API Key": "TV Labs API 키",
+  "Device.io API Key": "Device.io API Key",
   "Mozark Username": "Mozark Username",
   "Mozark API Key": "Mozark API Key",
   "Mozark Token": "Mozark Token",
