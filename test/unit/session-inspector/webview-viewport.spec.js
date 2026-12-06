@@ -1,12 +1,12 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {UNKNOWN_ERROR} from '../../../app/common/renderer/constants/session-inspector.js';
-import InspectorDriver from '../../../app/common/renderer/lib/appium/inspector-driver.js';
+import InspectorDriver, {
+  chromeContentViewSelector as contentViewSelector,
+  chromeToolbarId as toolbarId,
+} from '../../../app/common/renderer/lib/appium/inspector-driver.js';
 
 const CHROME_PACKAGE = 'com.android.chrome';
-const contentViewSelector = (pkg) =>
-  `//*[@resource-id="${pkg}:id/compositor_view_holder"]/*[not(*) and not(@class="android.view.SurfaceView")]`;
-const toolbarId = (pkg) => `${pkg}:id/control_container`;
 const CONTENT_VIEW_KEY = `xpath:${contentViewSelector(CHROME_PACKAGE)}`;
 const TOOLBAR_KEY = `id:${toolbarId(CHROME_PACKAGE)}`;
 
@@ -54,9 +54,6 @@ describe('InspectorDriver webview viewport on Android', function () {
           case 'mobile:getSystemBars':
             return {statusBar: {height: STATUS_BAR_HEIGHT}};
           case 'mobile:getCurrentPackage':
-            if (currentPackage instanceof Error) {
-              throw currentPackage;
-            }
             return currentPackage;
           default:
             return undefined;
@@ -199,16 +196,6 @@ describe('InspectorDriver webview viewport on Android', function () {
       expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
     },
   );
-
-  it('falls back to the status bar height when the foreground package cannot be read', async function () {
-    currentPackage = webdriverError(UNKNOWN_ERROR);
-
-    await recalculate();
-
-    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
-    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
-    expect(driver.findElements).not.toHaveBeenCalled();
-  });
 
   it('does not look for the Chrome layout when another app is in the foreground', async function () {
     currentPackage = 'com.example.hybrid';

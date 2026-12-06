@@ -16,18 +16,9 @@ const {TAP, SWIPE, GESTURE} = SCREENSHOT_INTERACTION_MODE;
 
 // Selector for the Android webview - includes the correct top and bottom boundaries
 const ANDROID_WEBVIEW_SELECTOR = 'android.webkit.WebView';
-// Since Chrome 158, a Chrome tab exposes no WebView element when only UiAutomation is connected:
-// Chrome no longer enables renderer accessibility without an accessibility service (chromium
-// 79d81f252e), so the tab's ContentView has no accessibility node provider and is an empty leaf.
-// Chromium layout (chrome/android/java/res/layout/compositor_view_holder.xml and
-// chrome/browser/ui/android/toolbar/java/res/layout/control_container.xml):
-// - `compositor_view_holder` (CompositorViewHolder) has the CompositorView, which holds the
-//   SurfaceView, as its first child and the tab's ContentView as its second child
-// - `control_container` is the top toolbar
-// The holder is marked importantForAccessibility="no", so this relies on `ignoreUnimportantViews`
-// being false (the UiAutomator2 default). Any other layout falls back to the status bar height.
-// Resource-ids use the browser's own package, so they are built from the foreground package.
-// Packages of Chrome Stable/Beta/Dev/Canary and of Chromium builds (catapult devil/android/constants/chrome.py)
+// Since Chrome 158, the `android.webkit.WebView` is no longer exposed when only UiAutomation is connected.
+// In such cases, retrieve the webview boundaries using the `compositor_view_holder` and `control_container` elements
+// Requires ignoreUnimportantViews=false (the default)
 const CHROME_PACKAGES = [
   'com.android.chrome',
   'com.chrome.beta',
@@ -35,9 +26,9 @@ const CHROME_PACKAGES = [
   'com.chrome.canary',
   'org.chromium.chrome',
 ];
-const chromeContentViewSelector = (pkg) =>
+export const chromeContentViewSelector = (pkg) =>
   `//*[@resource-id="${pkg}:id/compositor_view_holder"]/*[not(*) and not(@class="android.view.SurfaceView")]`;
-const chromeToolbarId = (pkg) => `${pkg}:id/control_container`;
+export const chromeToolbarId = (pkg) => `${pkg}:id/control_container`;
 const IOS_SAFARI_BUNDLE_ID = 'com.apple.mobilesafari';
 // iOS Safari portrait topbar, includes system statusbar and Safari tabbar (in top tab style)
 const IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR =
@@ -493,8 +484,7 @@ export default class InspectorDriver {
     const orNone = (fallback) => () => fallback;
 
     // Only Chrome in the foreground has this layout, so other apps skip the hierarchy dump below
-    // mobile:getCurrentPackage exists since UiA2 2.20 (Appium 2)
-    const pkg = await this.driver.executeScript('mobile:getCurrentPackage', []).catch(orNone(undefined));
+    const pkg = await this.driver.executeScript('mobile:getCurrentPackage', []);
     if (!CHROME_PACKAGES.includes(pkg)) {
       return undefined;
     }
