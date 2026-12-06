@@ -20,7 +20,7 @@ labels:
 
   - label: 'chore'
     matcher:
-      title: '^chore.*?:'
+      title: '^(chore|refactor).*?:'
 
   - label: 'dependencies'
     matcher:
