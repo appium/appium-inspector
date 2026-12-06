@@ -2,28 +2,10 @@ import {Button, Input, Row, Space, Table} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {BUTTON} from '../../../../constants/antd-types.js';
-import {
-  DRIVER_STRATEGIES,
-  DEFAULT_STRATEGIES,
-  RENDERED_STRATEGIES,
-  W3C_STRATEGIES,
-} from '../../../../constants/locator-strategies.js';
-import {NATIVE_APP} from '../../../../constants/session-inspector.js';
+import {getSupportedLocatorStrategies} from '../../../../utils/locator-search.js';
 
 import inspectorStyles from '../../SessionInspector.module.css';
 import styles from './LocatorSearch.module.css';
-
-const locatorStrategies = (automationName, currentContext) => {
-  let supportedStrategies;
-  if (currentContext && currentContext !== NATIVE_APP) {
-    supportedStrategies = Object.values(W3C_STRATEGIES);
-  } else if (automationName in DRIVER_STRATEGIES) {
-    supportedStrategies = Object.keys(DRIVER_STRATEGIES[automationName]);
-  } else {
-    supportedStrategies = Object.keys(DEFAULT_STRATEGIES);
-  }
-  return supportedStrategies.map((s) => [s, RENDERED_STRATEGIES[s]]);
-};
 
 /**
  * Locator strategy selector for locator search.
@@ -35,7 +17,7 @@ const LocatorSearchFormStrategySelector = ({
   setLocatorSearchStrategy,
 }) => (
   <Row justify="center">
-    {locatorStrategies(automationName, currentContext).map(([strategyValue, strategyName]) => (
+    {getSupportedLocatorStrategies(automationName, currentContext).map(([strategyValue, strategyName]) => (
       <Button
         type={strategyValue === locatorSearchStrategy ? BUTTON.PRIMARY : BUTTON.DEFAULT}
         className={styles.locatorStrategyBtn}

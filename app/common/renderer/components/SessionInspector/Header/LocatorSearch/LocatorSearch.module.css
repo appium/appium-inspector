@@ -53,3 +53,26 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+.comparisonRowHeader {
+  gap: 8px;
+}
+
+.comparisonStrategySelect {
+  flex: 1;
+}
+
+.comparisonResultsTable {
+  width: 100%;
+}
+
+.comparisonMonospaceCell {
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.comparisonElementIds {
+  font-family: monospace;
+  font-size: 12px;
+  word-break: break-all;
+}

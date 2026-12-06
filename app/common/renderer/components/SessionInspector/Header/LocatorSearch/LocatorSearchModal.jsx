@@ -1,4 +1,4 @@
-import {IconClockX, IconHistory} from '@tabler/icons-react';
+import {IconArrowsDiff, IconClockX, IconHistory} from '@tabler/icons-react';
 import {Button, Col, Modal, Row, Space, Tooltip} from 'antd';
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -6,7 +6,18 @@ import {useTranslation} from 'react-i18next';
 import {LOCATOR_SEARCH_HISTORY} from '../../../../../shared/setting-defs.js';
 import {BUTTON} from '../../../../constants/antd-types.js';
 import {getSetting, setSetting} from '../../../../polyfills.js';
-import {addLocatorSearchHistoryEntry} from '../../../../utils/locator-search.js';
+import {
+  addComparisonEntry,
+  addLocatorSearchHistoryEntry,
+  createInitialComparisonEntries,
+  getRunnableComparisonEntries,
+  getSupportedLocatorStrategies,
+  MIN_LOCATOR_COMPARISON_ENTRIES,
+  removeComparisonEntry,
+  runLocatorComparison,
+  updateComparisonEntry,
+} from '../../../../utils/locator-search.js';
+import {LocatorSearchComparisonForm, LocatorSearchComparisonResults} from './LocatorSearchComparison.jsx';
 import LocatorSearchEmptyResults from './LocatorSearchEmptyResults.jsx';
 import LocatorSearchForm from './LocatorSearchForm.jsx';
 import LocatorSearchFoundResults from './LocatorSearchFoundResults.jsx';
@@ -27,42 +38,81 @@ const LocatorSearchModalFooter = ({
   showSearchHistory,
   setShowSearchHistory,
   clearSearchHistory,
+  isCompareMode,
+  onToggleCompareMode,
+  comparisonResults,
+  clearComparisonResults,
+  isComparingLocators,
+  canRunComparison,
 }) => {
   const {t} = useTranslation();
   const toggleHistoryLabel = t('toggleSearchHistory');
   const clearHistoryLabel = t('clearSearchHistory');
+  const compareLocatorsLabel = t('compareLocators');
+  const showingResults = Boolean(locatedElements || comparisonResults);
 
   return (
     <Row>
       <Col span={12}>
-        {!locatedElements && (
-          <Space.Compact>
-            <Tooltip title={toggleHistoryLabel}>
+        {!showingResults && (
+          <Space size="small">
+            {!isCompareMode && (
+              <Space.Compact>
+                <Tooltip title={toggleHistoryLabel}>
+                  <Button
+                    aria-label={toggleHistoryLabel}
+                    id="btnToggleSearchHistory"
+                    icon={<IconHistory size={18} />}
+                    disabled={!searchHistory.length}
+                    type={showSearchHistory ? BUTTON.PRIMARY : BUTTON.DEFAULT}
+                    onClick={() => setShowSearchHistory(!showSearchHistory)}
+                  />
+                </Tooltip>
+                <Tooltip title={clearHistoryLabel}>
+                  <Button
+                    aria-label={clearHistoryLabel}
+                    id="btnClearSearchHistory"
+                    icon={<IconClockX size={18} />}
+                    disabled={!searchHistory.length}
+                    onClick={clearSearchHistory}
+                  />
+                </Tooltip>
+              </Space.Compact>
+            )}
+            <Tooltip title={compareLocatorsLabel}>
               <Button
-                aria-label={toggleHistoryLabel}
-                id="btnToggleSearchHistory"
-                icon={<IconHistory size={18} />}
-                disabled={!searchHistory.length}
-                type={showSearchHistory ? BUTTON.PRIMARY : BUTTON.DEFAULT}
-                onClick={() => setShowSearchHistory(!showSearchHistory)}
+                aria-label={compareLocatorsLabel}
+                id="btnToggleCompareLocators"
+                icon={<IconArrowsDiff size={18} />}
+                type={isCompareMode ? BUTTON.PRIMARY : BUTTON.DEFAULT}
+                onClick={onToggleCompareMode}
               />
             </Tooltip>
-            <Tooltip title={clearHistoryLabel}>
-              <Button
-                aria-label={clearHistoryLabel}
-                id="btnClearSearchHistory"
-                icon={<IconClockX size={18} />}
-                disabled={!searchHistory.length}
-                onClick={clearSearchHistory}
-              />
-            </Tooltip>
-          </Space.Compact>
+          </Space>
         )}
       </Col>
       <Col span={12} className={styles.searchModalFooterRightCol}>
-        {locatedElements && <Button onClick={(e) => e.preventDefault() || clearSearchResults()}>{t('Back')}</Button>}
-        <Button loading={isSearchingForElements} onClick={onSubmit} type={BUTTON.PRIMARY}>
-          {locatedElements ? t('Done') : t('Search')}
+        {showingResults && (
+          <Button
+            onClick={(e) => {
+              e.preventDefault();
+              if (comparisonResults) {
+                clearComparisonResults();
+              } else {
+                clearSearchResults();
+              }
+            }}
+          >
+            {t('Back')}
+          </Button>
+        )}
+        <Button
+          loading={isCompareMode ? isComparingLocators : isSearchingForElements}
+          disabled={isCompareMode && !comparisonResults && !canRunComparison}
+          onClick={onSubmit}
+          type={BUTTON.PRIMARY}
+        >
+          {showingResults ? t('Done') : isCompareMode ? t('Compare') : t('Search')}
         </Button>
       </Col>
     </Row>
@@ -85,11 +135,21 @@ const LocatorSearchModal = (props) => {
     featureCaps,
     sessionSettings,
     currentContext,
+    executeDriverCommand,
   } = props;
   const {t} = useTranslation();
 
+  const supportedStrategies = getSupportedLocatorStrategies(featureCaps.automationName, currentContext);
+  const defaultStrategy = supportedStrategies[0]?.[0] ?? 'id';
+
   const [searchHistory, setSearchHistory] = useState(retrievedSearchHistory);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
+  const [isCompareMode, setIsCompareMode] = useState(false);
+  const [comparisonEntries, setComparisonEntries] = useState(() =>
+    createInitialComparisonEntries(defaultStrategy, locatorSearchStrategy, locatorSearchValue),
+  );
+  const [comparisonResults, setComparisonResults] = useState(null);
+  const [isComparingLocators, setIsComparingLocators] = useState(false);
 
   const updateSearchHistory = async (updatedHistory) => {
     setSearchHistory(updatedHistory);
@@ -103,15 +163,60 @@ const LocatorSearchModal = (props) => {
     await updateSearchHistory([]);
   };
 
+  const toggleCompareMode = () => {
+    if (!isCompareMode) {
+      setShowSearchHistory(false);
+      setComparisonResults(null);
+      setComparisonEntries((entries) => {
+        const hasAnySelector = entries.some((entry) => entry.selector.trim().length > 0);
+        if (!hasAnySelector && (locatorSearchStrategy || locatorSearchValue)) {
+          return createInitialComparisonEntries(defaultStrategy, locatorSearchStrategy, locatorSearchValue);
+        }
+        return entries;
+      });
+    } else {
+      setComparisonResults(null);
+    }
+    setIsCompareMode(!isCompareMode);
+  };
+
   const onCancel = () => {
     const {hideLocatorSearchModal} = props;
     setShowSearchHistory(false);
+    setComparisonResults(null);
+    setIsCompareMode(false);
     hideLocatorSearchModal();
     clearSearchResults();
   };
 
   const onSubmit = async () => {
-    const {locatorSearchStrategy, locatorSearchValue, searchForElement} = props;
+    const {searchForElement} = props;
+    if (isCompareMode) {
+      if (comparisonResults) {
+        onCancel();
+        return;
+      }
+      setIsComparingLocators(true);
+      try {
+        const runnableEntries = getRunnableComparisonEntries(comparisonEntries);
+        let updatedHistory = searchHistory;
+        for (const entry of runnableEntries) {
+          updatedHistory = addLocatorSearchHistoryEntry(updatedHistory, {
+            strategy: entry.strategy,
+            selector: entry.selector,
+          });
+        }
+        await updateSearchHistory(updatedHistory);
+        const results = await runLocatorComparison(runnableEntries, ({strategy, selector}) =>
+          executeDriverCommand({strategy, selector, fetchArray: true}),
+        );
+        setComparisonResults(results);
+      } finally {
+        setIsComparingLocators(false);
+      }
+      return;
+    }
+
     if (locatedElements) {
       onCancel();
     } else {
@@ -124,10 +229,12 @@ const LocatorSearchModal = (props) => {
     }
   };
 
+  const canRunComparison = getRunnableComparisonEntries(comparisonEntries).length >= MIN_LOCATOR_COMPARISON_ENTRIES;
+
   return (
     <Modal
       open={isLocatorSearchModalVisible}
-      title={t('Search for element')}
+      title={isCompareMode ? t('compareLocators') : t('Search for element')}
       className={styles.searchModal}
       onCancel={onCancel}
       footer={
@@ -140,10 +247,27 @@ const LocatorSearchModal = (props) => {
           showSearchHistory={showSearchHistory}
           setShowSearchHistory={setShowSearchHistory}
           clearSearchHistory={clearSearchHistory}
+          isCompareMode={isCompareMode}
+          onToggleCompareMode={toggleCompareMode}
+          comparisonResults={comparisonResults}
+          clearComparisonResults={() => setComparisonResults(null)}
+          isComparingLocators={isComparingLocators}
+          canRunComparison={canRunComparison}
         />
       }
     >
-      {!locatedElements && (
+      {isCompareMode && !comparisonResults && (
+        <LocatorSearchComparisonForm
+          automationName={featureCaps.automationName}
+          currentContext={currentContext}
+          entries={comparisonEntries}
+          onUpdateEntry={(id, patch) => setComparisonEntries((entries) => updateComparisonEntry(entries, id, patch))}
+          onAddEntry={() => setComparisonEntries((entries) => addComparisonEntry(entries, defaultStrategy))}
+          onRemoveEntry={(id) => setComparisonEntries((entries) => removeComparisonEntry(entries, id))}
+        />
+      )}
+      {isCompareMode && comparisonResults && <LocatorSearchComparisonResults results={comparisonResults} />}
+      {!isCompareMode && !locatedElements && (
         <LocatorSearchForm
           setLocatorSearchValue={setLocatorSearchValue}
           locatorSearchValue={locatorSearchValue}
@@ -155,7 +279,7 @@ const LocatorSearchModal = (props) => {
           showSearchHistory={showSearchHistory}
         />
       )}
-      {locatedElements && (
+      {!isCompareMode && locatedElements && (
         <>
           {locatedElements.length === 0 && (
             <LocatorSearchEmptyResults

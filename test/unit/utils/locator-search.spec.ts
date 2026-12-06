@@ -1,12 +1,47 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
-import type {LocatorSearchHistoryEntry} from '../../../app/common/renderer/types/locator.js';
+import {DRIVERS} from '../../../app/common/renderer/constants/common.js';
+import type {LocatorComparisonEntry, LocatorSearchHistoryEntry} from '../../../app/common/renderer/types/locator.js';
 import {
+  addComparisonEntry,
   addLocatorSearchHistoryEntry,
+  createInitialComparisonEntries,
+  type FindElementsFn,
+  getRunnableComparisonEntries,
+  getSupportedLocatorStrategies,
   MAX_LOCATOR_SEARCH_HISTORY,
+  MIN_LOCATOR_COMPARISON_ENTRIES,
+  removeComparisonEntry,
+  runLocatorComparison,
+  updateComparisonEntry,
 } from '../../../app/common/renderer/utils/locator-search.js';
 
 describe('utils/locator-search.js', () => {
+  describe('#getSupportedLocatorStrategies', () => {
+    it('returns W3C strategies for non-native contexts', () => {
+      const strategies = getSupportedLocatorStrategies(DRIVERS.UIAUTOMATOR2, 'WEBVIEW_1');
+      expect(strategies.map(([strategy]) => strategy)).toContain('css selector');
+      expect(strategies.map(([strategy]) => strategy)).not.toContain('-android uiautomator');
+    });
+
+    it('returns driver-specific strategies for known native drivers', () => {
+      const strategies = getSupportedLocatorStrategies(DRIVERS.XCUITEST, 'NATIVE_APP');
+      expect(strategies.map(([strategy]) => strategy)).toContain('-ios class chain');
+      expect(strategies.map(([strategy]) => strategy)).toContain('-ios predicate string');
+    });
+
+    it('falls back to default strategies for unknown drivers', () => {
+      const strategies = getSupportedLocatorStrategies('UnknownDriver', 'NATIVE_APP');
+      expect(strategies.map(([strategy]) => strategy)).toEqual([
+        'id',
+        'accessibility id',
+        'name',
+        'class name',
+        'xpath',
+      ]);
+    });
+  });
+
   describe('#addLocatorSearchHistoryEntry', () => {
     it('adds a new strategy and selector entry to the front of the history', () => {
       const history: LocatorSearchHistoryEntry[] = [{key: '["id","first"]', strategy: 'id', selector: 'first'}];
@@ -59,6 +94,88 @@ describe('utils/locator-search.js', () => {
         strategy: 'id',
         selector: `item-${MAX_LOCATOR_SEARCH_HISTORY - 2}`,
       });
+    });
+  });
+
+  describe('locator comparison helpers', () => {
+    it('creates two initial rows seeded with the active search locator', () => {
+      const entries = createInitialComparisonEntries('id', 'xpath', '//Button');
+      expect(entries).toHaveLength(MIN_LOCATOR_COMPARISON_ENTRIES);
+      expect(entries[0]).toEqual({id: 'locator-1', strategy: 'xpath', selector: '//Button'});
+      expect(entries[1]).toEqual({id: 'locator-2', strategy: 'id', selector: ''});
+    });
+
+    it('adds, updates, and removes rows without going below the minimum count', () => {
+      let entries = createInitialComparisonEntries('id');
+      expect(removeComparisonEntry(entries, 'locator-1')).toBe(entries);
+
+      entries = addComparisonEntry(entries, 'xpath');
+      expect(entries).toHaveLength(3);
+      expect(entries[2]).toEqual({id: 'locator-3', strategy: 'xpath', selector: ''});
+
+      entries = updateComparisonEntry(entries, 'locator-3', {selector: '//Label'});
+      expect(entries[2].selector).toBe('//Label');
+
+      entries = removeComparisonEntry(entries, 'locator-2');
+      expect(entries.map((e) => e.id)).toEqual(['locator-1', 'locator-3']);
+    });
+
+    it('filters out blank selectors when collecting runnable entries', () => {
+      const entries: LocatorComparisonEntry[] = [
+        {id: 'locator-1', strategy: 'xpath', selector: '//Button'},
+        {id: 'locator-2', strategy: 'id', selector: '   '},
+        {id: 'locator-3', strategy: '-ios class chain', selector: '**/XCUIElementTypeButton'},
+      ];
+      expect(getRunnableComparisonEntries(entries).map((e) => e.id)).toEqual(['locator-1', 'locator-3']);
+    });
+
+    it('runs locators sequentially, sorts fastest-first, and preserves per-locator errors', async () => {
+      const callOrder: string[] = [];
+      const findElements = vi.fn<FindElementsFn>(async ({strategy, selector}) => {
+        callOrder.push(`${strategy}:${selector}`);
+        if (strategy === 'xpath') {
+          return {elements: [{id: 'el-1'}, {id: 'el-2'}], executionTime: 180};
+        }
+        if (strategy === '-ios class chain') {
+          return {elements: [{id: 'el-1'}], executionTime: 45};
+        }
+        throw new Error('Invalid selector');
+      });
+
+      const entries: LocatorComparisonEntry[] = [
+        {id: 'locator-1', strategy: 'xpath', selector: '//Button'},
+        {id: 'locator-2', strategy: 'id', selector: 'bad['},
+        {id: 'locator-3', strategy: '-ios class chain', selector: '**/XCUIElementTypeButton'},
+        {id: 'locator-4', strategy: 'accessibility id', selector: ''},
+      ];
+
+      const results = await runLocatorComparison(entries, findElements);
+
+      expect(callOrder).toEqual(['xpath://Button', 'id:bad[', '-ios class chain:**/XCUIElementTypeButton']);
+      expect(results).toEqual([
+        {
+          id: 'locator-3',
+          strategy: '-ios class chain',
+          selector: '**/XCUIElementTypeButton',
+          elementIds: ['el-1'],
+          executionTime: 45,
+        },
+        {
+          id: 'locator-1',
+          strategy: 'xpath',
+          selector: '//Button',
+          elementIds: ['el-1', 'el-2'],
+          executionTime: 180,
+        },
+        {
+          id: 'locator-2',
+          strategy: 'id',
+          selector: 'bad[',
+          elementIds: [],
+          executionTime: null,
+          error: 'Invalid selector',
+        },
+      ]);
     });
   });
 });
