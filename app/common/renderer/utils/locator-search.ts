@@ -5,11 +5,21 @@ import {
   W3C_STRATEGIES,
   type LocatorStrategy,
 } from '../constants/locator-strategies.js';
-import {NATIVE_APP} from '../constants/session-inspector.js';
+import {NATIVE_APP, SESSION_EXPIRED, UNKNOWN_ERROR} from '../constants/session-inspector.js';
 import type {LocatorComparisonEntry, LocatorComparisonResult, LocatorSearchHistoryEntry} from '../types/locator.js';
 
 export const MAX_LOCATOR_SEARCH_HISTORY = 20;
 export const MIN_LOCATOR_COMPARISON_ENTRIES = 2;
+
+const FATAL_SESSION_ERROR_NAMES = new Set([UNKNOWN_ERROR, 'invalid session id', 'session not created']);
+const FATAL_SESSION_ERROR_MESSAGES = [
+  'econnrefused',
+  'failed to fetch',
+  SESSION_EXPIRED.toLowerCase(),
+  'invalid session id',
+  'session is either terminated or not started',
+  'the requested resource could not be found',
+];
 
 export type FindElementsFn = (params: {
   strategy: LocatorStrategy;
@@ -112,17 +122,55 @@ export function getRunnableComparisonEntries(entries: LocatorComparisonEntry[]):
 }
 
 /**
- * Runs each non-empty locator sequentially (matching Appium's sequential command execution)
- * and sorts successful results from fastest to slowest, with errored lookups last.
+ * Replaces any unsupported strategy in comparison rows with `defaultStrategy`.
+ * Returns the original array reference when every row already uses a supported strategy.
+ */
+export function clampComparisonEntriesStrategies(
+  entries: LocatorComparisonEntry[],
+  supportedStrategies: ReadonlyArray<[LocatorStrategy, string]>,
+  defaultStrategy: LocatorStrategy,
+): LocatorComparisonEntry[] {
+  const supportedSet = new Set(supportedStrategies.map(([strategy]) => strategy));
+  if (entries.every((entry) => supportedSet.has(entry.strategy))) {
+    return entries;
+  }
+  return entries.map((entry) => (supportedSet.has(entry.strategy) ? entry : {...entry, strategy: defaultStrategy}));
+}
+
+/**
+ * Returns true when an error indicates a dead/expired session or lost server connection
+ * rather than a per-locator selector error.
+ */
+export function isFatalSessionError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  const {name, code, message} = err as {name?: unknown; code?: unknown; message?: unknown};
+  if (typeof name === 'string' && FATAL_SESSION_ERROR_NAMES.has(name.toLowerCase())) {
+    return true;
+  }
+  if (code === 'ECONNREFUSED') {
+    return true;
+  }
+  if (typeof message === 'string') {
+    const lowerMessage = message.toLowerCase();
+    return FATAL_SESSION_ERROR_MESSAGES.some((pattern) => lowerMessage.includes(pattern));
+  }
+  return false;
+}
+
+/**
+ * Runs each pre-filtered locator sequentially (matching Appium's sequential command execution)
+ * and sorts successful results from fastest to slowest, with per-locator errors last.
+ * Fatal session/connection errors are rethrown immediately.
  */
 export async function runLocatorComparison(
   entries: LocatorComparisonEntry[],
   findElements: FindElementsFn,
 ): Promise<LocatorComparisonResult[]> {
-  const runnableEntries = getRunnableComparisonEntries(entries);
   const results: LocatorComparisonResult[] = [];
 
-  for (const entry of runnableEntries) {
+  for (const entry of entries) {
     try {
       const response = await findElements({strategy: entry.strategy, selector: entry.selector});
       const elementIds = Array.isArray(response?.elements) ? response.elements.map((el) => el.id) : [];
@@ -135,6 +183,9 @@ export async function runLocatorComparison(
         executionTime,
       });
     } catch (err) {
+      if (isFatalSessionError(err)) {
+        throw err;
+      }
       results.push({
         id: entry.id,
         strategy: entry.strategy,

@@ -351,6 +351,7 @@
   "Compare": "Compare",
   "addLocator": "Add Locator",
   "removeLocator": "Remove Locator",
+  "locatorComparisonTimingNote": "Locators run sequentially in input order. The first lookup may include one-off driver or hierarchy snapshot warmup time.",
   "Capability Templates": "Capability Templates",
   "Use Template": "Use Template",
   "Select a Template": "Select a Template",

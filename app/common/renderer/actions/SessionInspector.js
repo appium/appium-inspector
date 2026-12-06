@@ -13,6 +13,7 @@ import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js
 import {parseGestureFileContents} from '../utils/gesturefile-parsing.js';
 import {getSuggestedLocators} from '../utils/locator-generation/common.js';
 import {getOptimalXPath} from '../utils/locator-generation/xpath.js';
+import {runLocatorComparison} from '../utils/locator-search.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
 import {getRandomId} from '../utils/other.js';
@@ -869,6 +870,16 @@ export function keepSessionAlive() {
   };
 }
 
+async function handleClientMethodError(error, params, dispatch, getState) {
+  log.error(error);
+  if (getState().inspector.autoSessionRestart) {
+    const restartSes = restartSession(error, params);
+    return await restartSes(dispatch, getState);
+  }
+  showError(error, {methodName: params.methodName, secs: 10});
+  dispatch({type: METHOD_CALL_DONE});
+}
+
 export function callClientMethod(params) {
   return async (dispatch, getState) => {
     const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart} = getState().inspector;
@@ -895,13 +906,7 @@ export function callClientMethod(params) {
       res.elementId = res.id;
       return res;
     } catch (error) {
-      log.error(error);
-      if (getState().inspector.autoSessionRestart) {
-        const restartSes = restartSession(error, params);
-        return await restartSes(dispatch, getState);
-      }
-      showError(error, {methodName: params.methodName, secs: 10});
-      dispatch({type: METHOD_CALL_DONE});
+      return await handleClientMethodError(error, params, dispatch, getState);
     }
   };
 }
@@ -916,6 +921,26 @@ export function executeDriverCommand(params) {
     log.info(params);
     const inspectorDriver = InspectorDriver.instance(driver);
     return await inspectorDriver.run(params);
+  };
+}
+
+/**
+ * Runs a locator comparison sequentially while keeping the session alive and
+ * delegating fatal session/connection errors to the shared session-error handler.
+ */
+export function compareLocators(entries) {
+  return async (dispatch, getState) => {
+    try {
+      return await runLocatorComparison(entries, async ({strategy, selector}) => {
+        const keepAliveAction = keepSessionAlive();
+        keepAliveAction(dispatch, getState);
+        const execAction = executeDriverCommand({strategy, selector, fetchArray: true});
+        return await execAction(dispatch, getState);
+      });
+    } catch (error) {
+      await handleClientMethodError(error, {methodName: 'findElements'}, dispatch, getState);
+      return null;
+    }
   };
 }
 

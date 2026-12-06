@@ -1,14 +1,17 @@
 import {describe, expect, it, vi} from 'vitest';
 
 import {DRIVERS} from '../../../app/common/renderer/constants/common.js';
+import {SESSION_EXPIRED, UNKNOWN_ERROR} from '../../../app/common/renderer/constants/session-inspector.js';
 import type {LocatorComparisonEntry, LocatorSearchHistoryEntry} from '../../../app/common/renderer/types/locator.js';
 import {
   addComparisonEntry,
   addLocatorSearchHistoryEntry,
+  clampComparisonEntriesStrategies,
   createInitialComparisonEntries,
   type FindElementsFn,
   getRunnableComparisonEntries,
   getSupportedLocatorStrategies,
+  isFatalSessionError,
   MAX_LOCATOR_SEARCH_HISTORY,
   MIN_LOCATOR_COMPARISON_ENTRIES,
   removeComparisonEntry,
@@ -129,7 +132,41 @@ describe('utils/locator-search.js', () => {
       expect(getRunnableComparisonEntries(entries).map((e) => e.id)).toEqual(['locator-1', 'locator-3']);
     });
 
-    it('runs locators sequentially, sorts fastest-first, and preserves per-locator errors', async () => {
+    it('clamps unsupported strategies when supported strategies change across contexts', () => {
+      const nativeEntries: LocatorComparisonEntry[] = [
+        {id: 'locator-1', strategy: '-ios class chain', selector: '**/XCUIElementTypeButton'},
+        {id: 'locator-2', strategy: 'xpath', selector: '//button'},
+      ];
+      const webviewStrategies = getSupportedLocatorStrategies(DRIVERS.XCUITEST, 'WEBVIEW_1');
+      const clamped = clampComparisonEntriesStrategies(nativeEntries, webviewStrategies, webviewStrategies[0][0]);
+
+      expect(clamped).toEqual([
+        {id: 'locator-1', strategy: webviewStrategies[0][0], selector: '**/XCUIElementTypeButton'},
+        {id: 'locator-2', strategy: 'xpath', selector: '//button'},
+      ]);
+      // Returns original array reference when all entries are already supported
+      expect(clampComparisonEntriesStrategies(clamped, webviewStrategies, webviewStrategies[0][0])).toBe(clamped);
+    });
+
+    it('identifies fatal session errors separately from per-locator selector errors', () => {
+      const unknownErr = new Error('Something went wrong');
+      unknownErr.name = UNKNOWN_ERROR;
+      expect(isFatalSessionError(unknownErr)).toBe(true);
+
+      const invalidSessionErr = new Error('A session is either terminated or not started');
+      invalidSessionErr.name = 'invalid session id';
+      expect(isFatalSessionError(invalidSessionErr)).toBe(true);
+
+      expect(isFatalSessionError(new Error(SESSION_EXPIRED))).toBe(true);
+      expect(isFatalSessionError(new Error('Failed to fetch http://localhost:4723'))).toBe(true);
+      expect(isFatalSessionError(Object.assign(new Error('connect failed'), {code: 'ECONNREFUSED'}))).toBe(true);
+
+      const invalidSelectorErr = new Error('Invalid selector');
+      invalidSelectorErr.name = 'invalid selector';
+      expect(isFatalSessionError(invalidSelectorErr)).toBe(false);
+    });
+
+    it('runs pre-filtered locators sequentially, sorts fastest-first, and preserves per-locator errors', async () => {
       const callOrder: string[] = [];
       const findElements = vi.fn<FindElementsFn>(async ({strategy, selector}) => {
         callOrder.push(`${strategy}:${selector}`);
@@ -146,7 +183,6 @@ describe('utils/locator-search.js', () => {
         {id: 'locator-1', strategy: 'xpath', selector: '//Button'},
         {id: 'locator-2', strategy: 'id', selector: 'bad['},
         {id: 'locator-3', strategy: '-ios class chain', selector: '**/XCUIElementTypeButton'},
-        {id: 'locator-4', strategy: 'accessibility id', selector: ''},
       ];
 
       const results = await runLocatorComparison(entries, findElements);
@@ -176,6 +212,21 @@ describe('utils/locator-search.js', () => {
           error: 'Invalid selector',
         },
       ]);
+    });
+
+    it('aborts immediately and rethrows fatal session errors instead of repeating per row', async () => {
+      const sessionErr = new Error('A session is either terminated or not started');
+      sessionErr.name = 'invalid session id';
+      const findElements = vi.fn<FindElementsFn>().mockRejectedValue(sessionErr);
+      const entries: LocatorComparisonEntry[] = [
+        {id: 'locator-1', strategy: 'xpath', selector: '//Button'},
+        {id: 'locator-2', strategy: 'id', selector: 'submit'},
+      ];
+
+      await expect(runLocatorComparison(entries, findElements)).rejects.toThrow(
+        'A session is either terminated or not started',
+      );
+      expect(findElements).toHaveBeenCalledTimes(1);
     });
   });
 });

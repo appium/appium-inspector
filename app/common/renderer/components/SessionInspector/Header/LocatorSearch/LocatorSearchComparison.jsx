@@ -1,9 +1,10 @@
 import {IconPlus, IconTrash} from '@tabler/icons-react';
-import {Badge, Button, Input, Row, Select, Space, Table, Tag, Tooltip} from 'antd';
+import {Alert, Badge, Button, Input, Row, Select, Space, Table, Tag, Tooltip} from 'antd';
 import {useTranslation} from 'react-i18next';
 
+import {ALERT} from '../../../../constants/antd-types.js';
 import {RENDERED_STRATEGIES} from '../../../../constants/locator-strategies.js';
-import {getSupportedLocatorStrategies, MIN_LOCATOR_COMPARISON_ENTRIES} from '../../../../utils/locator-search.js';
+import {MIN_LOCATOR_COMPARISON_ENTRIES} from '../../../../utils/locator-search.js';
 
 import inspectorStyles from '../../SessionInspector.module.css';
 import styles from './LocatorSearch.module.css';
@@ -12,15 +13,14 @@ import styles from './LocatorSearch.module.css';
  * Input rows for comparing multiple locator strategies and selectors in one search.
  */
 export const LocatorSearchComparisonForm = ({
-  automationName,
-  currentContext,
+  supportedStrategies,
   entries,
   onUpdateEntry,
   onAddEntry,
   onRemoveEntry,
 }) => {
   const {t} = useTranslation();
-  const strategyOptions = getSupportedLocatorStrategies(automationName, currentContext).map(([value, label]) => ({
+  const strategyOptions = supportedStrategies.map(([value, label]) => ({
     value,
     label,
   }));
@@ -105,17 +105,20 @@ export const LocatorSearchComparisonResults = ({results}) => {
       title: t('Time'),
       dataIndex: 'executionTime',
       key: 'executionTime',
-      render: (time) => (time === null ? '-' : `${time} ms`),
+      render: (time) => (time === null ? '-' : time),
     },
   ];
 
   return (
-    <Table
-      pagination={false}
-      size="small"
-      className={styles.comparisonResultsTable}
-      dataSource={results.map((result) => ({...result, key: result.id}))}
-      columns={columns}
-    />
+    <Space className={inspectorStyles.spaceContainer} orientation="vertical" size="small">
+      <Table
+        pagination={false}
+        size="small"
+        className={styles.comparisonResultsTable}
+        dataSource={results.map((result) => ({...result, key: result.id}))}
+        columns={columns}
+      />
+      <Alert title={t('locatorComparisonTimingNote')} type={ALERT.INFO} showIcon />
+    </Space>
   );
 };
