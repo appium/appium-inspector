@@ -51,6 +51,8 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
   private get checkedAttributes(): string[] {
     if (this.driver === DRIVERS.UIAUTOMATOR2) {
       return ['resource-id', 'text', 'content-desc', 'class'];
+    } else if (this.driver === DRIVERS.MAC2) {
+      return ['identifier', 'label', 'value', 'elementType'];
     }
     return ['name', 'label', 'value', 'type'];
   }

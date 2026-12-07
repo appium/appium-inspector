@@ -1,3 +1,4 @@
+import type {Document} from '@xmldom/xmldom';
 import {describe, expect, it} from 'vitest';
 
 import {DRIVERS} from '../../../../app/common/renderer/constants/common.js';
@@ -7,7 +8,7 @@ import {xmlToDOM} from '../../../../app/common/renderer/utils/source-parsing.js'
 const driverEntries = [
   {
     name: 'XCUITest',
-    getPredicate: (doc, nodeName) =>
+    getPredicate: (doc: Document, nodeName: string) =>
       getOptimalPredicateString(doc, doc.getElementsByTagName(nodeName)[0], DRIVERS.XCUITEST),
     labelOrText: 'label',
     nameOrId: 'name',
@@ -15,11 +16,19 @@ const driverEntries = [
   },
   {
     name: 'UIAutomator2',
-    getPredicate: (doc, nodeName) =>
+    getPredicate: (doc: Document, nodeName: string) =>
       getOptimalPredicateString(doc, doc.getElementsByTagName(nodeName)[0], DRIVERS.UIAUTOMATOR2),
     labelOrText: 'text',
     nameOrId: 'resource-id',
     valueOrDesc: 'content-desc',
+  },
+  {
+    name: 'Mac2',
+    getPredicate: (doc: Document, nodeName: string) =>
+      getOptimalPredicateString(doc, doc.getElementsByTagName(nodeName)[0], DRIVERS.MAC2),
+    labelOrText: 'label',
+    nameOrId: 'identifier',
+    valueOrDesc: 'value',
   },
 ];
 
