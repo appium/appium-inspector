@@ -12,11 +12,12 @@ const NON_NULL_DISPLAY_ID = -1;
 
 /**
  * Button + dropdown to switch the available display.
- * Requires either UiAutomator2 driver 6.6.0+ with Android 11+, or XCUITest driver with iOS.
+ * Requires either UiAutomator2 driver 6.6.0+ with Android 11+, or XCUITest driver 12.17.0+ with iOS.
  */
 const DisplayControls = ({sessionSettings, applyClientMethod, automationName}) => {
   // UiAutomator2 and XCUITest have different default values for currentDisplayId
-  const defaultDisplayId = automationName === DRIVERS.XCUITEST ? null : 0;
+  // XCUITest's default value is '1' since 12.22.4 (earlier versions have 'null')
+  const defaultDisplayId = automationName === DRIVERS.XCUITEST ? 1 : 0;
   const currentDisplayId = sessionSettings.currentDisplayId;
 
   const {t} = useTranslation();
@@ -33,8 +34,8 @@ const DisplayControls = ({sessionSettings, applyClientMethod, automationName}) =
         label: `${baseLabel} (ID ${id})`,
       };
     });
-    // The default 'null' option for XCUITest is not included in listDisplays, so explicitly add it
-    if (defaultDisplayId === null) {
+    // The 'null' option for XCUITest is not included in listDisplays, so explicitly add it
+    if (automationName === DRIVERS.XCUITEST) {
       optionsArray.unshift({value: NON_NULL_DISPLAY_ID, label: `${t('defaultDisplay')} (ID null)`});
     }
     return optionsArray;
@@ -78,15 +79,16 @@ const DisplayControls = ({sessionSettings, applyClientMethod, automationName}) =
     };
 
     // display search should run only if it has not run yet, and:
-    // - currentDisplayId is truthy (i.e. set via capabilities/commands), or
+    // - currentDisplayId is not equal to default (i.e. set via capabilities/commands), or
     // - displaySelectionVisible is true (i.e. toggled via UI)
-    if ((currentDisplayId || displaySelectionVisible) && foundDisplays == null) {
+    const displayIsNonDefault = currentDisplayId && currentDisplayId !== defaultDisplayId;
+    if ((displayIsNonDefault || displaySelectionVisible) && foundDisplays == null) {
       retrieveDisplays();
       if (!displaySelectionVisible) {
         setDisplaySelectionVisible(true);
       }
     }
-  }, [applyClientMethod, currentDisplayId, displaySelectionVisible, foundDisplays]);
+  }, [applyClientMethod, currentDisplayId, defaultDisplayId, displaySelectionVisible, foundDisplays]);
 
   return (
     <Space.Compact>
