@@ -87,7 +87,12 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    * Select the element attributes to use for building the selector, based on the driver.
    */
   private get checkedAttributes(): string[] {
-    return this.isUiA2 ? ['resource-id', 'text', 'content-desc'] : ['name', 'label', 'value'];
+    if (this.isUiA2) {
+      return ['resource-id', 'text', 'content-desc'];
+    } else if (this.driver === DRIVERS.MAC2) {
+      return ['identifier', 'label', 'value'];
+    }
+    return ['name', 'label', 'value'];
   }
 
   /**
