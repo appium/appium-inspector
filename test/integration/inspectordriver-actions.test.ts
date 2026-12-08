@@ -3,6 +3,7 @@ import path from 'node:path';
 import {startServer as startAppiumFakeDriverServer} from '@appium/fake-driver';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
+import {SESSION_EXPIRED, UNKNOWN_ERROR} from '../../app/common/renderer/constants/session-inspector.js';
 import InspectorDriver from '../../app/common/renderer/lib/appium/inspector-driver.js';
 import type WDSessionDriver from '../../app/common/renderer/lib/appium/session-driver.js';
 import WDSessionStarter from '../../app/common/renderer/lib/appium/session-starter.js';
@@ -42,7 +43,7 @@ describe('InspectorDriver actions', function () {
 
   describe('.fetchElement, .fetchElements', function () {
     it('should return empty object if selector is null', async function () {
-      const res = await inspectorDriver.fetchElement({strategy: 'xpath', selctor: '//BadXPath'} as never);
+      const res = await inspectorDriver.fetchElement({strategy: 'xpath', selector: null as never});
       expect(res).toEqual({});
     });
     it('should fetchElement and cache it', async function () {
@@ -135,7 +136,23 @@ describe('InspectorDriver actions', function () {
       expect(settings.second).toBe(200);
     });
   });
+  describe('.executeMethod with an unknown element', function () {
+    it('should throw a session expired error', async function () {
+      await expect(
+        inspectorDriver.executeMethod({elementId: 'unknown-id', methodName: 'elementClick'}),
+      ).rejects.toMatchObject({
+        name: UNKNOWN_ERROR,
+        message: SESSION_EXPIRED,
+      });
+    });
+  });
   describe('parseAndroidContexts methods', function () {
+    it('should skip pages with a non-object JSON description', function () {
+      const res = inspectorDriver.parseAndroidContexts([
+        {webviewName: 'WEBVIEW_a', info: {}, pages: [{type: 'page', description: 'null', id: '1'}]},
+      ]);
+      expect(res).toEqual([{id: 'NATIVE_APP'}]);
+    });
     it('should parse the android contexts into a proper format', async function () {
       const res = await inspectorDriver.parseAndroidContexts([
         {

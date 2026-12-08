@@ -184,7 +184,10 @@ export default class InspectorDriver {
 
     if (elementId) {
       // Give the cached element a variable name (el1, el2, el3,...) the first time it's used
-      cachedEl = this.elementCache[elementId];
+      cachedEl = this.elementCache[elementId] as CachedElement | undefined;
+      if (!cachedEl) {
+        throw new WebdriverUnknownError(SESSION_EXPIRED);
+      }
 
       if (!cachedEl.variableName) {
         // now that we are actually going to use this element, let's assign it a variable name
@@ -402,8 +405,7 @@ export default class InspectorDriver {
 
     // Webview contexts need viewport recalculation to account for any top and left offsets
     if (currentContext !== NATIVE_APP) {
-      // TODO(ts): windowSize is undefined if the window size retrieval failed
-      await this.recalculateWebviewViewports(windowSize as WindowSize, currentContext, automationName);
+      await this.recalculateWebviewViewports(windowSize, currentContext, automationName);
     }
 
     return {contexts, contextsError, currentContext};
@@ -510,7 +512,7 @@ export default class InspectorDriver {
 
             // You can have multiple `type` of pages, like service workers
             // We need to have pages with or 1. an attached view or 2. with an empty description
-            return page.type === 'page' && (description === '' || descriptionJSON.attached);
+            return page.type === 'page' && (description === '' || descriptionJSON?.attached);
           })
           .map((page) => {
             parsedWebviews.push({
@@ -580,7 +582,7 @@ export default class InspectorDriver {
    * Not applicable in non-webview contexts.
    */
   async recalculateWebviewViewports(
-    windowSize: WindowSize,
+    windowSize: WindowSize | undefined,
     currentContext: string,
     automationName?: string,
   ): Promise<void> {
@@ -615,7 +617,8 @@ export default class InspectorDriver {
       // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
       const curBundleId = (await this.driver.executeScript<{bundleId: string}>('mobile:activeAppInfo', [])).bundleId;
       if (curBundleId === IOS_SAFARI_BUNDLE_ID) {
-        const isLandscape = windowSize.height < windowSize.width;
+        // The window size is unknown if its retrieval failed - assume portrait mode
+        const isLandscape = windowSize !== undefined && windowSize.height < windowSize.width;
         // Top bar exists for both portrait and landscape modes
         const topBar = await this.fetchElement({
           strategy: ALL_STRATEGIES.IOS_CLASS_CHAIN,
