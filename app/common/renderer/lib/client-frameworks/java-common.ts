@@ -54,11 +54,11 @@ const STRATEGY_MAP = {
   [ALL_STRATEGIES.ANDROID_UIAUTOMATOR]: 'AppiumBy.androidUIAutomator',
   [ALL_STRATEGIES.ANDROID_PREDICATE]: 'AppiumBy.androidPredicateString',
   [ALL_STRATEGIES.ANDROID_CLASS_CHAIN]: 'AppiumBy.androidClassChain',
-  // [ALL_STRATEGIES.TEXT]: 'not supported',
+  [ALL_STRATEGIES.TEXT]: 'AppiumBy.androidText',
   [ALL_STRATEGIES.ANDROID_VIEWTAG]: 'AppiumBy.androidViewTag',
   [ALL_STRATEGIES.ANDROID_DATAMATCHER]: 'AppiumBy.androidDataMatcher',
   [ALL_STRATEGIES.ANDROID_VIEWMATCHER]: 'AppiumBy.androidViewMatcher',
-  // [ALL_STRATEGIES.WIN_UIAUTOMATION]: 'not supported',
+  [ALL_STRATEGIES.WIN_UIAUTOMATION]: 'AppiumBy.windowsUIAutomation',
 };
 
 export default abstract class JavaFramework extends CommonClientFramework {
