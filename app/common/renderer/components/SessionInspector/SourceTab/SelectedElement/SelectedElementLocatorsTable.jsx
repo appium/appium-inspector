@@ -1,7 +1,7 @@
 import {Spin} from 'antd';
 import {useTranslation} from 'react-i18next';
 
-import {STRATEGY_DOCS} from '../../../../constants/locator-strategies.js';
+import {DRIVER_STRATEGIES} from '../../../../constants/locator-strategies.js';
 import {openLink} from '../../../../polyfills.js';
 import SelectedElementTable from './SelectedElementTable.jsx';
 import SelectedElementTableCell from './SelectedElementTableCell.jsx';
@@ -18,11 +18,17 @@ const locatorStrategyDocsLink = (name, docsLink) => (
   </span>
 );
 
-const modifySuggestedLocatorsData = (suggestedLocatorsData) => {
+const modifySuggestedLocatorsData = (automationName, suggestedLocatorsData) => {
   const suggestedLocsDataCopy = structuredClone(suggestedLocatorsData);
   for (const locator of suggestedLocsDataCopy) {
-    if (locator.key in STRATEGY_DOCS) {
-      locator.find = locatorStrategyDocsLink(locator.key, STRATEGY_DOCS[locator.key]);
+    if (automationName in DRIVER_STRATEGIES) {
+      // Only drivers defined in the strategy map can have a docs link
+      // Since map is only used for native strategies, if the driver supports hybrid mode,
+      // webview strategies won't have any entries
+      const driverStrategyDocs = DRIVER_STRATEGIES[automationName]?.[locator.key]?.docs;
+      if (driverStrategyDocs) {
+        locator.find = locatorStrategyDocsLink(locator.key, driverStrategyDocs);
+      }
     }
   }
   return suggestedLocsDataCopy;
@@ -31,8 +37,12 @@ const modifySuggestedLocatorsData = (suggestedLocatorsData) => {
 /**
  * Table listing the selected element's suggested locators.
  */
-const SelectedElementLocatorsTable = (props) => {
-  const {findElementsExecutionTimes, isFindingElementsTimes, elementLocatorsData} = props;
+const SelectedElementLocatorsTable = ({
+  findElementsExecutionTimes,
+  isFindingElementsTimes,
+  elementLocatorsData,
+  automationName,
+}) => {
   const {t} = useTranslation();
 
   const executionTimesExist = findElementsExecutionTimes.length > 0;
@@ -64,6 +74,7 @@ const SelectedElementLocatorsTable = (props) => {
   }
 
   const suggestedLocsData = modifySuggestedLocatorsData(
+    automationName,
     executionTimesExist ? findElementsExecutionTimes : elementLocatorsData,
   );
 

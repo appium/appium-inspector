@@ -2,6 +2,8 @@ import AstrofarmLogo from '../../../assets/images/astrofarm_logo.svg';
 import BitBarLogo from '../../../assets/images/bitbar_logo.svg';
 import BrowserStackLogo from '../../../assets/images/browserstack_logo.svg';
 import BrowserStackLogoDark from '../../../assets/images/browserstack_logo_dark.svg';
+import DeviceioLogo from '../../../assets/images/deviceio_logo.svg';
+import DeviceioLogoDark from '../../../assets/images/deviceio_logo_dark.svg';
 import ExperitestLogo from '../../../assets/images/experitest_logo.svg';
 import FireflinkDeviceFarmLogo from '../../../assets/images/fireflink_devicefarm_logo.svg';
 import FireflinkDeviceFarmLogoDark from '../../../assets/images/fireflink_devicefarm_logo_dark.svg';
@@ -29,8 +31,6 @@ import TestingBotLogo from '../../../assets/images/testingbot_logo.svg';
 import TestingBotLogoDark from '../../../assets/images/testingbot_logo_dark.svg';
 import TestMuAILogo from '../../../assets/images/testmuai_logo.svg';
 import TestMuAILogoDark from '../../../assets/images/testmuai_logo_dark.svg';
-import TVLabsLogo from '../../../assets/images/tvlabs_logo.svg';
-import TVLabsLogoDark from '../../../assets/images/tvlabs_logo_dark.svg';
 import WebmateLogo from '../../../assets/images/webmate_logo.svg';
 import WebmateLogoDark from '../../../assets/images/webmate_logo_dark.svg';
 import {SERVER_TYPES} from '../../../constants/session-builder.js';
@@ -38,6 +38,7 @@ import {useTheme} from '../../../hooks/use-theme.jsx';
 import ServerTabAstrofarm from './ServerTabAstroFarm.jsx';
 import ServerTabBitbar from './ServerTabBitbar.jsx';
 import ServerTabBrowserstack from './ServerTabBrowserstack.jsx';
+import ServerTabDeviceio from './ServerTabDeviceio.jsx';
 import ServerTabExperitest from './ServerTabExperitest.jsx';
 import ServerTabFireflinkDeviceFarm from './ServerTabFireflinkDeviceFarm.jsx';
 import ServerTabHeadspin from './ServerTabHeadspin.jsx';
@@ -54,7 +55,6 @@ import ServerTabSauce from './ServerTabSauce.jsx';
 import ServerTabTestcribe from './ServerTabTestcribe.jsx';
 import ServerTabTestingbot from './ServerTabTestingbot.jsx';
 import ServerTabTestMuAI from './ServerTabTestMuAI.jsx';
-import ServerTabTVLabs from './ServerTabTVLabs.jsx';
 import ServerTabWebmate from './ServerTabWebmate.jsx';
 
 import styles from './ServerDetails.module.css';
@@ -151,11 +151,11 @@ const providers = {
       dark: null,
     },
   },
-  [SERVER_TYPES.TVLABS]: {
-    tab: ServerTabTVLabs,
+  [SERVER_TYPES.DEVICEIO]: {
+    tab: ServerTabDeviceio,
     logos: {
-      light: TVLabsLogo,
-      dark: TVLabsLogoDark,
+      light: DeviceioLogo,
+      dark: DeviceioLogoDark,
     },
   },
   [SERVER_TYPES.TESTCRIBE]: {

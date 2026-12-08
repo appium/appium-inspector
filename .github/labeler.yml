@@ -3,24 +3,24 @@ version: v1
 labels:
   - label: 'enhancement'
     matcher:
-      title: '^feat.*?:'
+      title: '^feat(\(.*\))?:'
 
   - label: 'style'
     matcher:
-      title: '^style.*?:'
+      title: '^style(\(.*\))?:'
 
   - label: 'fix'
     matcher:
-      title: '^fix.*?:'
+      title: '^fix(\(.*\))?:'
 
   - label: 'documentation'
     matcher:
-      title: '^docs.*?:'
+      title: '^docs(\(.*\))?:'
       files: ['README.md', 'docs/**']
 
   - label: 'chore'
     matcher:
-      title: '^chore.*?:'
+      title: '^(chore|refactor|ci)(\(.*\))?:'
 
   - label: 'dependencies'
     matcher:

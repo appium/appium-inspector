@@ -1,0 +1,201 @@
+import type {
+  ListCommandsResponse,
+  ListExtensionsResponse,
+  RestCommandItem,
+  RestMethodsToCommandsMap,
+} from '@appium/types';
+
+import {APPIUM_TO_WD_COMMANDS, COMMANDS_WITH_MISMATCHED_PARAMS} from '../constants/commands.js';
+import {isEmpty, isPlainObject} from './common.js';
+
+export type MethodPair = [string, RestCommandItem];
+
+/**
+ * Try to detect if the input value should be a boolean/number/array/object,
+ * and if so, convert it to that
+ *
+ * @param value the value of a command parameter
+ * @returns the value converted to the type it matches best
+ */
+export function adjustParamValueType(value: string): unknown {
+  if (value === '') {
+    return null;
+  } else if (Number(value).toString() === value) {
+    return Number(value);
+  } else if (['true', 'false'].includes(value)) {
+    return value === 'true';
+  } else {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+}
+
+/**
+ * Filter the array of method key-value pairs to only include methods matching the search query.
+ *
+ * @param methodPairs array of [methodName, methodDetails] pairs
+ * @param searchQuery user-provided search query
+ * @returns filtered array of [methodName, methodDetails] pairs
+ */
+export function filterMethodPairs(methodPairs: MethodPair[], searchQuery: string): MethodPair[] {
+  if (!searchQuery) {
+    return methodPairs;
+  }
+  return methodPairs.filter(([methodName]) => methodName.toLowerCase().includes(searchQuery.toLowerCase()));
+}
+
+/**
+ * Check if a value is an empty object or array ({} or [])
+ *
+ * @param value any value (object, array, primitive)
+ * @returns whether the item is an empty object/array or not
+ */
+const isEmptyObject = (value: unknown): boolean => typeof value === 'object' && value !== null && isEmpty(value);
+
+/**
+ * Recursively remove key/value pairs (or array entries) whose values are empty objects or arrays.
+ * If this causes the parent object/array to become empty,
+ * this parent will be removed from its own parent as well.
+ *
+ * @param value any value (object, array, primitive)
+ * @returns the value with empty entries removed
+ */
+export function deepFilterEmpty(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    // Recurse into each array element, then remove empty entries
+    return value.map(deepFilterEmpty).filter((item) => !isEmptyObject(item));
+  }
+
+  if (isPlainObject(value)) {
+    // Recurse into object properties, then pick only non-empty values
+    const recursed = Object.entries(value).map(([key, val]) => [key, deepFilterEmpty(val)]);
+    return Object.fromEntries(recursed.filter(([, val]) => !isEmptyObject(val)));
+  }
+
+  // Return primitives as-is
+  return value;
+}
+
+/**
+ * Extract any parameter names (except sessionId) from a command path.
+ *
+ * @param path command endpoint URL
+ * @returns array of parameter names
+ */
+export function extractParamsFromCommandPath(path: string): string[] {
+  return path
+    .split('/')
+    .flatMap((segment) => (segment.startsWith(':') && segment !== ':sessionId' ? [segment.slice(1)] : []));
+}
+
+/**
+ * Filter and transform the map of commands supported by the current driver using certain criteria:
+ *   * Remove entries with empty values (similarly to {@link deepFilterEmpty})
+ *   * Remove commands not supported by WDIO
+ *
+ * In addition to filtering, the map is modified to remove the base/driver/plugin scopes,
+ * the path and the HTTP method.
+ *
+ * @param cmdsResponse REST/BiDi to base/driver/plugins source map
+ * @returns array of key-value pairs with command names and their details
+ */
+export function transformCommandsMap(cmdsResponse: ListCommandsResponse): MethodPair[] {
+  // cmdsResponse: REST/BiDi to base/driver/plugins source map
+  // only use the REST commands for now
+  if (isEmpty(cmdsResponse) || !('rest' in cmdsResponse) || isEmpty(cmdsResponse.rest)) {
+    return [];
+  }
+  // base/driver: command paths to HTTP methods map; plugins: plugin names to such maps
+  const {base, driver, plugins} = cmdsResponse.rest as NonNullable<ListCommandsResponse['rest']>;
+  const adjBaseCmdsMap = transformInnerCommandsMap(base ?? {});
+  const adjDriverCmdsMap = transformInnerCommandsMap(driver ?? {});
+  let adjPluginCmdsMap: Record<string, RestCommandItem> = {};
+  for (const pluginCmdsMap of Object.values(plugins ?? {})) {
+    // Use spread operator to handle multiple plugins
+    adjPluginCmdsMap = {...adjPluginCmdsMap, ...transformInnerCommandsMap(pluginCmdsMap)};
+  }
+  // Merge all maps in a logical priority order
+  return Object.entries({...adjBaseCmdsMap, ...adjDriverCmdsMap, ...adjPluginCmdsMap});
+}
+
+/**
+ * Filter and transform the map of execute methods supported by the current driver,
+ * by removing entries with empty values (similarly to {@link deepFilterEmpty})
+ *
+ * In addition to filtering, the map is modified to remove the driver/plugin scopes.
+ *
+ * @param execMethodsResponse REST to driver/plugins source map
+ * @returns array of key-value pairs with execute method names and their details
+ */
+export function transformExecMethodsMap(execMethodsResponse: ListExtensionsResponse): MethodPair[] {
+  // execMethodsResponse: REST to driver/plugins source map
+  if (isEmpty(execMethodsResponse) || !('rest' in execMethodsResponse) || isEmpty(execMethodsResponse.rest)) {
+    return [];
+  }
+  // driver: execute method names to method details map; plugins: plugin names to such maps
+  const {driver, plugins} = execMethodsResponse.rest as NonNullable<ListExtensionsResponse['rest']>;
+  let adjExecMethodsMap = deepFilterEmpty(driver ?? {}) as Record<string, RestCommandItem>;
+  for (const pluginExecMethodsMap of Object.values(plugins ?? {})) {
+    // Any plugin execute methods should override driver ones if there are name conflicts
+    adjExecMethodsMap = {
+      ...adjExecMethodsMap,
+      ...(deepFilterEmpty(pluginExecMethodsMap) as Record<string, RestCommandItem>),
+    };
+  }
+  return Object.entries(adjExecMethodsMap);
+}
+
+/**
+ * Filter and transform a given map of command paths/methods/details.
+ *
+ * @param pathsToCmdsMap map of command paths to their HTTP methods and details
+ * @returns flat map of command names to their details
+ */
+function transformInnerCommandsMap(
+  pathsToCmdsMap: Record<string, RestMethodsToCommandsMap>,
+): Record<string, RestCommandItem> {
+  const transformedMap: Record<string, RestCommandItem> = {};
+  for (const path in pathsToCmdsMap) {
+    const pathsCmdsMap = pathsToCmdsMap[path];
+    // pathsCmdsMap: HTTP methods to commands map
+    for (const method in pathsCmdsMap) {
+      // Skip commands that don't have the command name
+      if (isEmpty(pathsCmdsMap[method]) || !('command' in pathsCmdsMap[method])) {
+        continue;
+      }
+      const cmdName = pathsCmdsMap[method].command as string; // checked above
+      // Skip commands not supported by WDIO
+      if (!(cmdName in APPIUM_TO_WD_COMMANDS)) {
+        continue;
+      }
+      // Filter out any entries with empty values
+      const commandDetails = deepFilterEmpty(pathsCmdsMap[method]) as RestCommandItem;
+      // If we have multiple entries for the same method name in the same source (e.g. /execute
+      // and /execute/sync in Appium 2 are both named 'execute'), skip any deprecated entries
+      if (APPIUM_TO_WD_COMMANDS[cmdName] in transformedMap && 'deprecated' in commandDetails) {
+        continue;
+      }
+      // Some commands require parameter adjustments due to WDIO method signature differences
+      if (cmdName in COMMANDS_WITH_MISMATCHED_PARAMS) {
+        commandDetails.params = COMMANDS_WITH_MISMATCHED_PARAMS[cmdName];
+      }
+      // For commands that include additional parameters in the path (e.g. /session/:sessionId/element/:elementId),
+      // WDIO includes them in the method itself, so we need to extract their names from the path
+      // and add them to the start of the parameters array
+      const commandPathParamNames = extractParamsFromCommandPath(path);
+      if (commandPathParamNames.length > 0) {
+        const commandPathParamEntries = commandPathParamNames.map((paramName) => ({
+          name: paramName,
+          required: true,
+        }));
+        commandDetails.params = [...commandPathParamEntries, ...(commandDetails.params || [])];
+      }
+      // Add the adjusted command details to the result map, using the WDIO command name.
+      transformedMap[APPIUM_TO_WD_COMMANDS[cmdName]] = commandDetails;
+    }
+  }
+  return transformedMap;
+}

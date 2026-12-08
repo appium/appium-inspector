@@ -3,6 +3,7 @@ import {AstrofarmVendor} from './astrofarm.js';
 import type {BaseVendor, SessionBuilderServer} from './base.js';
 import {BitbarVendor} from './bitbar.js';
 import {BrowserstackVendor} from './browserstack.js';
+import {DeviceioVendor} from './deviceio.js';
 import {ExperitestVendor} from './experitest.js';
 import {FireflinkDeviceFarmVendor} from './fireflinkdevicefarm.js';
 import {HeadspinVendor} from './headspin.js';
@@ -21,7 +22,6 @@ import {SaucelabsVendor} from './saucelabs.js';
 import {TestcribeVendor} from './testcribe.js';
 import {TestingbotVendor} from './testingbot.js';
 import {TestMuAIVendor} from './testmuai.js';
-import {TvlabsVendor} from './tvlabs.js';
 import {WebmateVendor} from './webmate.js';
 
 type VendorConstructor = new (server: SessionBuilderServer, sessionCaps: Record<string, unknown>) => BaseVendor;
@@ -42,7 +42,7 @@ export const VENDOR_MAP: Partial<Record<string, VendorConstructor>> = {
   [SERVER_TYPES.ROBOTQA]: RobotqaVendor,
   [SERVER_TYPES.REMOTETESTKIT]: RemotetestkitVendor,
   [SERVER_TYPES.MOBITRU]: MobitruVendor,
-  [SERVER_TYPES.TVLABS]: TvlabsVendor,
+  [SERVER_TYPES.DEVICEIO]: DeviceioVendor,
   [SERVER_TYPES.TESTCRIBE]: TestcribeVendor,
   [SERVER_TYPES.WEBMATE]: WebmateVendor,
   [SERVER_TYPES.FIREFLINKDEVICEFARM]: FireflinkDeviceFarmVendor,

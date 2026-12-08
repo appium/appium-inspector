@@ -28,7 +28,8 @@
     "lint:fix": "oxlint -c oxlint.config.mjs --fix .",
     "format": "oxfmt -c oxfmt.config.mjs .",
     "format:check": "oxfmt -c oxfmt.config.mjs --check .",
-    "test": "npm run lint && npm run test:unit && npm run test:integration",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "test": "npm run lint && npm run typecheck && npm run test:unit && npm run test:integration",
     "test:unit": "vitest run unit",
     "test:integration": "vitest run integration",
     "test:e2e": "echo 'Currently not functional - TODO: fixme'",
@@ -62,8 +63,8 @@
   "dependencies": {
     "@ant-design/icons": "6.3.4",
     "@dnd-kit/react": "0.5.3",
-    "@reduxjs/toolkit": "2.14.0",
-    "@tabler/icons-react": "3.51.0",
+    "@reduxjs/toolkit": "2.16.0",
+    "@tabler/icons-react": "3.55.0",
     "@wdio/protocols": "10.2.0",
     "@xmldom/xmldom": "0.9.12",
     "antd": "6.7.2",
@@ -73,19 +74,19 @@
     "electron-debug": "5.0.0",
     "electron-settings": "4.0.4",
     "electron-updater": "6.8.11",
-    "i18next": "27.2.7",
+    "i18next": "27.2.10",
     "i18next-fs-backend": "2.7.3",
-    "i18next-http-backend": "4.0.10",
+    "i18next-http-backend": "4.1.2",
     "ky": "2.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
     "react-redux": "9.3.1",
     "react-refractor": "4.0.0",
-    "react-router": "8.5.2",
+    "react-router": "8.5.3",
     "sanitize-filename": "1.6.5",
     "webdriver": "10.2.0",
-    "xpath": "0.0.36"
+    "xpath": "0.1.0"
   },
   "devDependencies": {
     "@appium/docutils": "4.0.2",
@@ -93,26 +94,26 @@
     "@appium/oxc-config": "2.0.1",
     "@appium/support": "8.0.2",
     "@appium/tsconfig": "2.0.0",
+    "@appium/types": "3.0.0",
     "@tomjs/electron-devtools-installer": "4.0.1",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "asyncbox": "7.1.0",
-    "electron": "45.3.2",
+    "electron": "45.5.0",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "oxc-transform-react": "0.156.0",
     "rimraf": "6.1.4",
-    "vite": "8.3.8",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
     "vite-plugin-electron-renderer": "1.0.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1",
     "npm": ">=10.x"
-  },
-  "allowScripts": {
-    "electron": true
   },
   "desktopName": "io.appium.inspector"
 }
