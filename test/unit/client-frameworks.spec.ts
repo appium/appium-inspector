@@ -5,12 +5,13 @@ import JavaJUnit4Framework from '../../app/common/renderer/lib/client-frameworks
 import JavaJUnit5Framework from '../../app/common/renderer/lib/client-frameworks/java-junit5.js';
 import JsOxygenFramework from '../../app/common/renderer/lib/client-frameworks/js-oxygen.js';
 import JsWdIoFramework from '../../app/common/renderer/lib/client-frameworks/js-wdio.js';
+import type {ClientFrameworkConstructor} from '../../app/common/renderer/lib/client-frameworks/map.js';
 import PythonFramework from '../../app/common/renderer/lib/client-frameworks/python.js';
 import RobotFramework from '../../app/common/renderer/lib/client-frameworks/robot.js';
 import RubyFramework from '../../app/common/renderer/lib/client-frameworks/ruby.js';
 
 const SERVER_URL = 'http://127.0.0.1:4723';
-const SERVER_URL_PARTS = {protocol: 'http', hostname: '127.0.0.1', port: '4723', path: '/'};
+const SERVER_URL_PARTS = {protocol: 'http', host: '127.0.0.1', port: '4723', path: '/'};
 const CAPS = {
   platformName: 'Android',
   'appium:app': null,
@@ -18,7 +19,7 @@ const CAPS = {
 };
 const SCRIPT_ARG = {elementId: null, 'some-key': 'value'};
 
-function buildFramework(Framework) {
+function buildFramework(Framework: ClientFrameworkConstructor) {
   const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, CAPS);
   framework.actions = [{action: 'executeScript', params: [null, null, 'mobile: test', [SCRIPT_ARG]]}];
   return framework;
@@ -27,11 +28,12 @@ function buildFramework(Framework) {
 describe('client-frameworks', function () {
   describe('with null values and non-identifier keys', function () {
     it('should preserve a top-level null script argument in Java and C#', function () {
-      for (const [Framework, expected] of [
+      const cases: [ClientFrameworkConstructor, string][] = [
         [JavaJUnit4Framework, 'driver.executeScript("mobile: test", (Object) null);'],
         [JavaJUnit5Framework, 'driver.executeScript("mobile: test", (Object) null);'],
         [DotNetNUnitFramework, '_driver.ExecuteScript("mobile: test", (object) null);'],
-      ]) {
+      ];
+      for (const [Framework, expected] of cases) {
         const framework = buildFramework(Framework);
         framework.actions[0].params[3] = [null];
         expect(framework.getCodeString(true)).toContain(expected);

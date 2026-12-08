@@ -2,9 +2,11 @@ import refractorJava from 'refractor/java';
 
 import {DRIVERS, PLATFORMS} from '../../constants/common.js';
 import {ALL_STRATEGIES} from '../../constants/locator-strategies.js';
+import type {LocatorStrategy} from '../../constants/locator-strategies.js';
+import type {AutomationNameMap, PkgAndClassMap, PlatformNameMap, PointerActions} from '../../types/client-framework.js';
 import CommonClientFramework from './common.js';
 
-const PKG_AND_CLASS_MAP = {
+const PKG_AND_CLASS_MAP: PkgAndClassMap = {
   ANDROID: ['android', 'AndroidDriver'],
   IOS: ['ios', 'IOSDriver'],
   MACOS: ['mac', 'Mac2Driver'],
@@ -16,7 +18,7 @@ const PKG_AND_CLASS_MAP = {
   UNKNOWN: ['unknownPlatform', 'UnknownDriver'],
 };
 
-const AUTOMATION_NAME_MAP = new Map([
+const AUTOMATION_NAME_MAP: AutomationNameMap = new Map([
   [DRIVERS.UIAUTOMATOR2, PKG_AND_CLASS_MAP.ANDROID],
   [DRIVERS.ESPRESSO, PKG_AND_CLASS_MAP.ANDROID],
   [DRIVERS.XCUITEST, PKG_AND_CLASS_MAP.IOS],
@@ -28,7 +30,7 @@ const AUTOMATION_NAME_MAP = new Map([
   [DRIVERS.GECKO, PKG_AND_CLASS_MAP.GECKO],
 ]);
 
-const PLATFORM_NAME_MAP = new Map([
+const PLATFORM_NAME_MAP: PlatformNameMap = new Map([
   [PLATFORMS.ANDROID, PKG_AND_CLASS_MAP.ANDROID],
   [PLATFORMS.IOS, PKG_AND_CLASS_MAP.IOS],
   [PLATFORMS.MACOS, PKG_AND_CLASS_MAP.MACOS],
@@ -59,11 +61,11 @@ const STRATEGY_MAP = {
   // [ALL_STRATEGIES.WIN_UIAUTOMATION]: 'not supported',
 };
 
-export default class JavaFramework extends CommonClientFramework {
+export default abstract class JavaFramework extends CommonClientFramework {
   static refractorLang = 'java';
   static refractorLib = refractorJava;
 
-  getJavaVal(jsonVal) {
+  getJavaVal(jsonVal: unknown): string {
     if (Array.isArray(jsonVal)) {
       const convertedItems = jsonVal.map((item) => this.getJavaVal(item));
       // The explicit array keeps empty and single-null lists safe from varargs ambiguity.
@@ -81,22 +83,11 @@ export default class JavaFramework extends CommonClientFramework {
     return JSON.stringify(jsonVal);
   }
 
-  getBoilerplateParams() {
-    const [pkg, cls] = this.getPackageAndClass(AUTOMATION_NAME_MAP, PLATFORM_NAME_MAP, PKG_AND_CLASS_MAP.UNKNOWN);
-    const capStr = this.indent(
-      Object.entries(this.caps)
-        .map(([k, v]) => `.amend(${JSON.stringify(k)}, ${this.getJavaVal(v)})`)
-        .join('\n'),
-      6,
-    );
-    return [pkg, cls, capStr];
-  }
-
-  addComment(comment) {
+  addComment(comment: string): string {
     return `// ${comment}`;
   }
 
-  codeFor_findAndAssign(strategy, locator, localVar, isArray) {
+  codeFor_findAndAssign(strategy: LocatorStrategy, locator: string, localVar: string, isArray?: boolean): string {
     if (!STRATEGY_MAP[strategy]) {
       return this.handleUnsupportedLocatorStrategy(strategy, locator);
     }
@@ -107,26 +98,19 @@ export default class JavaFramework extends CommonClientFramework {
     }
   }
 
-  getVarName(varName, varIndex) {
-    if (varIndex || varIndex === 0) {
-      return `${varName}.get(${varIndex})`;
-    }
-    return varName;
-  }
-
-  codeFor_elementClick(varName, varIndex) {
+  codeFor_elementClick(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.click();`;
   }
 
-  codeFor_elementClear(varName, varIndex) {
+  codeFor_elementClear(varName: string, varIndex: number | undefined): string {
     return `${this.getVarName(varName, varIndex)}.clear();`;
   }
 
-  codeFor_elementSendKeys(varName, varIndex, text) {
+  codeFor_elementSendKeys(varName: string, varIndex: number | undefined, text: string): string {
     return `${this.getVarName(varName, varIndex)}.sendKeys(${JSON.stringify(text)});`;
   }
 
-  codeFor_tap(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
     return `
 final var finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
@@ -141,7 +125,7 @@ driver.perform(Arrays.asList(tap));
     `;
   }
 
-  codeFor_swipe(varNameIgnore, varIndexIgnore, pointerActions) {
+  codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
     return `
 final var finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
@@ -160,17 +144,21 @@ driver.perform(Arrays.asList(swipe));
 
   // Top-Level Commands
 
-  codeFor_executeScriptNoArgs(scriptCmd) {
+  codeFor_executeScriptNoArgs(scriptCmd: string): string {
     return `driver.executeScript(${this.quote(scriptCmd)});`;
   }
 
-  codeFor_executeScriptWithArgs(scriptCmd, jsonArg) {
+  codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[]): string {
     // Java dictionary needs to use the Map.ofEntries(Map.entry() ...) syntax
     const scriptArgVal = jsonArg[0] === null ? '(Object) null' : this.getJavaVal(jsonArg[0]);
     return `driver.executeScript(${this.quote(scriptCmd)}, ${scriptArgVal});`;
   }
 
-  codeFor_updateSettings(varNameIgnore, varIndexIgnore, settingsJson) {
+  codeFor_updateSettings(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    settingsJson: Record<string, unknown>,
+  ): string {
     try {
       const settings = Object.entries(settingsJson).map(
         ([settingName, settingValue]) =>
@@ -182,33 +170,33 @@ driver.perform(Arrays.asList(swipe));
     }
   }
 
-  codeFor_getSettings() {
+  codeFor_getSettings(): string {
     return `var settings = driver.getSettings();`;
   }
 
   // Session
 
-  codeFor_status() {
+  codeFor_status(): string {
     return `var status = driver.getStatus();`;
   }
 
-  codeFor_getSession() {
+  codeFor_getSession(): string {
     return `var caps = driver.getSessionDetails();`;
   }
 
-  codeFor_getAppiumCommands() {
+  codeFor_getAppiumCommands(): string {
     return `// Not supported: getAppiumCommands`;
   }
 
-  codeFor_getAppiumExtensions() {
+  codeFor_getAppiumExtensions(): string {
     return `// Not supported: getAppiumExtensions`;
   }
 
-  codeFor_getAppiumSessionCapabilities() {
+  codeFor_getAppiumSessionCapabilities(): string {
     return `// Not supported: getAppiumSessionCapabilities`;
   }
 
-  codeFor_getTimeouts() {
+  codeFor_getTimeouts(): string {
     return `
 var implicitTimeout = driver.manage().timeouts().getImplicitWaitTimeout();
 var pageLoadTimeout = driver.manage().timeouts().getPageLoadTimeout();
@@ -221,149 +209,187 @@ var timeouts = Map.ofEntries(
 `;
   }
 
-  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/) {
+  codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
     return '/* TODO implement setTimeouts */';
   }
 
-  codeFor_getLogTypes() {
+  codeFor_getLogTypes(): string {
     return `var getLogTypes = driver.manage().logs().getAvailableLogTypes();`;
   }
 
-  codeFor_getLogs(varNameIgnore, varIndexIgnore, logType) {
+  codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
     return `var logEntries = driver.manage().logs().get(${this.quote(logType)});`;
   }
 
   // Context
 
-  codeFor_getAppiumContext() {
+  codeFor_getAppiumContext(): string {
     return `var context = driver.getContext();`;
   }
 
-  codeFor_getAppiumContexts() {
+  codeFor_getAppiumContexts(): string {
     return `var contexts = driver.getContextHandles();`;
   }
 
-  codeFor_switchAppiumContext(varNameIgnore, varIndexIgnore, name) {
+  codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
     return `driver.context(${this.quote(name)});`;
   }
 
   // Device Interaction
 
-  codeFor_getWindowRect() {
+  codeFor_getWindowRect(): string {
     return `// Not supported: getWindowRect`;
   }
 
-  codeFor_takeScreenshot() {
+  codeFor_takeScreenshot(): string {
     return `byte[] screenshot = Base64.getEncoder().encode(driver.getScreenshotAs(OutputType.BYTES));`;
   }
 
-  codeFor_isKeyboardShown() {
+  codeFor_isKeyboardShown(): string {
     return `var isKeyboardShown = driver.isKeyboardShown();`;
   }
 
-  codeFor_getOrientation() {
+  codeFor_getOrientation(): string {
     return `var orientation = driver.getOrientation();`;
   }
 
-  codeFor_setOrientation(varNameIgnore, varIndexIgnore, orientation) {
+  codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
     return `driver.rotate(${this.quote(orientation)});`;
   }
 
-  codeFor_getGeoLocation() {
+  codeFor_getGeoLocation(): string {
     return `var location = driver.location();`;
   }
 
-  codeFor_setGeoLocation(varNameIgnore, varIndexIgnore, latitude, longitude, altitude) {
+  codeFor_setGeoLocation(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    latitude: number,
+    longitude: number,
+    altitude: number,
+  ): string {
     return `driver.setLocation(new Location(${latitude}, ${longitude}, ${altitude}));`;
   }
 
-  codeFor_rotateDevice(varNameIgnore, varIndexIgnore, x, y, radius, rotation, touchCount, duration) {
+  codeFor_rotateDevice(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    x: number,
+    y: number,
+    radius: number,
+    rotation: number,
+    touchCount: number,
+    duration: number,
+  ): string {
     return `driver.rotate(new DeviceRotation(${x}, ${y}, ${radius}, ${rotation}, ${touchCount}, ${duration}));`;
   }
 
   // App Management
 
-  codeFor_installApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.installApp(${this.quote(app)});`;
   }
 
-  codeFor_isAppInstalled(varNameIgnore, varIndexIgnore, app) {
+  codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `var isAppInstalled = driver.isAppInstalled(${this.quote(app)});`;
   }
 
-  codeFor_activateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.activateApp(${this.quote(app)});`;
   }
 
-  codeFor_terminateApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_terminateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.terminateApp(${this.quote(app)});`;
   }
 
-  codeFor_removeApp(varNameIgnore, varIndexIgnore, app) {
+  codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `driver.removeApp(${this.quote(app)});`;
   }
 
-  codeFor_queryAppState(varNameIgnore, varIndexIgnore, app) {
+  codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
     return `var appState = driver.queryAppState(${this.quote(app)});`;
   }
 
   // File Transfer
 
-  codeFor_pushFile(varNameIgnore, varIndexIgnore, pathToInstallTo, fileContentString) {
+  codeFor_pushFile(
+    varNameIgnore: unknown,
+    varIndexIgnore: unknown,
+    pathToInstallTo: string,
+    fileContentString: string,
+  ): string {
     return `driver.pushFile(${this.quote(pathToInstallTo)}, ${this.quote(fileContentString)}.getBytes());`;
   }
 
-  codeFor_pullFile(varNameIgnore, varIndexIgnore, pathToPullFrom) {
+  codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
     return `var fileBase64 = driver.pullFile(${this.quote(pathToPullFrom)});`;
   }
 
-  codeFor_pullFolder(varNameIgnore, varIndexIgnore, folderToPullFrom) {
+  codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
     return `var folderBase64 = driver.pullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
 
-  codeFor_navigateTo(varNameIgnore, varIndexIgnore, url) {
+  codeFor_navigateTo(varNameIgnore: unknown, varIndexIgnore: unknown, url: string): string {
     return `driver.get(${this.quote(url)});`;
   }
 
-  codeFor_getUrl() {
+  codeFor_getUrl(): string {
     return `var currentUrl = driver.getCurrentUrl();`;
   }
 
-  codeFor_back() {
+  codeFor_back(): string {
     return `driver.navigate().back();`;
   }
 
-  codeFor_forward() {
+  codeFor_forward(): string {
     return `driver.navigate().forward();`;
   }
 
-  codeFor_refresh() {
+  codeFor_refresh(): string {
     return `driver.navigate().refresh();`;
   }
 
-  codeFor_getTitle() {
+  codeFor_getTitle(): string {
     return `var title = driver.getTitle();`;
   }
 
-  codeFor_getWindowHandle() {
+  codeFor_getWindowHandle(): string {
     return `var windowHandle = driver.getWindowHandle();`;
   }
 
-  codeFor_closeWindow() {
+  codeFor_closeWindow(): string {
     return `driver.close();`;
   }
 
-  codeFor_switchToWindow(varNameIgnore, varIndexIgnore, handle) {
+  codeFor_switchToWindow(varNameIgnore: unknown, varIndexIgnore: unknown, handle: string): string {
     return `driver.switchTo().window(${this.quote(handle)});`;
   }
 
-  codeFor_getWindowHandles() {
+  codeFor_getWindowHandles(): string {
     return `var windowHandles = driver.getWindowHandles();`;
   }
 
-  codeFor_createWindow() {
+  codeFor_createWindow(): string {
     return `// Not supported: createWindow`;
+  }
+
+  protected override getVarName(varName: string, varIndex?: number): string {
+    if (varIndex || varIndex === 0) {
+      return `${varName}.get(${varIndex})`;
+    }
+    return varName;
+  }
+
+  protected getBoilerplateParams(): [pkg: string, cls: string, capStr: string] {
+    const [pkg, cls] = this.getPackageAndClass(AUTOMATION_NAME_MAP, PLATFORM_NAME_MAP, PKG_AND_CLASS_MAP.UNKNOWN);
+    const capStr = this.indent(
+      Object.entries(this.caps)
+        .map(([k, v]) => `.amend(${JSON.stringify(k)}, ${this.getJavaVal(v)})`)
+        .join('\n'),
+      6,
+    );
+    return [pkg, cls, capStr];
   }
 }
