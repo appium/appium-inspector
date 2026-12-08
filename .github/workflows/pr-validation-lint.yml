@@ -1,5 +1,5 @@
 # Code validation job, executed on pull request
-# Runs linting and formatting tests
+# Runs linting, formatting and type checks
 
 name: PR Formatting
 
@@ -24,3 +24,5 @@ jobs:
         run: npm run lint
       - name: Format
         run: npm run format:check
+      - name: Type check
+        run: npm run typecheck

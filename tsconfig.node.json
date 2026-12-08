@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023"],
+    "types": ["node"],
+    "paths": {
+      "#local-polyfills": ["./app/electron/renderer/polyfills"]
+    }
+  },
+  "include": ["app/electron/main", "app/electron/preload"]
+}
