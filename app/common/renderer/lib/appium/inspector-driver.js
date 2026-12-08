@@ -60,7 +60,6 @@ export default class InspectorDriver {
     this.elVarCount = 0;
     this.elArrayVarCount = 0;
     this.windowSizeCache = {raw: {}, adjusted: {}};
-    this.windowHandleObserver = null;
   }
 
   static instance(driver) {
@@ -83,6 +82,7 @@ export default class InspectorDriver {
       skipRefresh = false, // Optional. Do we want the updated source and screenshot?
       skipScreenshot = false, // Optional. Do we want to skip getting screenshot alone?
       preferSourceFirst = false, // Optional. Do we request the source before the other refresh requests?
+      includeWindowHandles = false,
       appMode = APP_MODE.NATIVE, // Optional. Whether we're in a native or hybrid mode
     } = params;
 
@@ -114,6 +114,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          includeWindowHandles,
           appMode,
         });
       } else {
@@ -124,6 +125,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          includeWindowHandles,
           appMode,
         });
       }
@@ -140,7 +142,16 @@ export default class InspectorDriver {
     return res;
   }
 
-  async executeMethod({elementId, methodName, args, skipRefresh, skipScreenshot, preferSourceFirst, appMode}) {
+  async executeMethod({
+    elementId,
+    methodName,
+    args,
+    skipRefresh,
+    skipScreenshot,
+    preferSourceFirst,
+    includeWindowHandles,
+    appMode,
+  }) {
     let cachedEl;
     let res = {};
     if (!Array.isArray(args) && args !== undefined) {
@@ -181,10 +192,9 @@ export default class InspectorDriver {
       }
     }
 
-    const refreshUpdate = skipRefresh ? {} : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst);
-    if (skipRefresh && methodName === 'switchToWindow') {
-      await this.refreshWindowHandles();
-    }
+    const refreshUpdate = skipRefresh
+      ? {}
+      : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst, includeWindowHandles);
 
     return {
       ...cachedEl,
@@ -193,7 +203,7 @@ export default class InspectorDriver {
     };
   }
 
-  async handleRefresh(skipScreenshot, appMode, preferSourceFirst) {
+  async handleRefresh(skipScreenshot, appMode, preferSourceFirst, includeWindowHandles) {
     // Give the source/screenshot time to change
     await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MILLIS));
 
@@ -201,65 +211,48 @@ export default class InspectorDriver {
     const screenshotPromise = skipScreenshot ? {} : this.getScreenshotUpdate();
     const windowSizePromise = this.getWindowUpdate();
     const sourcePromise = earlySourcePromise ?? this.getSourceUpdate();
+    const isHybrid = appMode === APP_MODE.WEB_HYBRID;
+    const earlyWindowHandleUpdate = includeWindowHandles && !isHybrid ? this.getWindowHandlesUpdate() : undefined;
     const [screenshotUpdate, windowSizeUpdate, sourceUpdate] = await Promise.all([
       screenshotPromise,
       windowSizePromise,
       sourcePromise,
     ]);
     // only do context updates if user has selected web/hybrid mode (takes forever)
-    const contextUpdate = appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate) : {};
-    await this.refreshWindowHandles();
+    const contextUpdate = isHybrid ? await this.getContextUpdate(windowSizeUpdate) : {};
+    // Hybrid context discovery can temporarily change contexts. Start the window
+    // lookup after it restores the active context, without holding up the refresh.
+    const windowHandleUpdate =
+      earlyWindowHandleUpdate ?? (includeWindowHandles ? this.getWindowHandlesUpdate() : undefined);
     return {
       ...contextUpdate,
       ...sourceUpdate,
       ...screenshotUpdate,
       ...windowSizeUpdate,
+      ...(windowHandleUpdate && {windowHandleUpdate}),
     };
-  }
-
-  observeWindowHandles(onUpdate) {
-    const observer = {onUpdate, version: 0};
-    this.windowHandleObserver = observer;
-    void this.refreshWindowHandles();
-    return () => {
-      if (this.windowHandleObserver === observer) {
-        this.windowHandleObserver = null;
-      }
-    };
-  }
-
-  async refreshWindowHandles() {
-    const observer = this.windowHandleObserver;
-    if (!observer) {
-      return;
-    }
-    const version = ++observer.version;
-    const windows = await this.getWindowHandlesUpdate();
-    if (observer === this.windowHandleObserver && version === observer.version) {
-      observer.onUpdate(windows);
-    }
   }
 
   async getWindowHandlesUpdate() {
-    let handles;
+    if (typeof this.driver.getWindowHandles !== 'function') {
+      return {unavailable: true, unsupported: true};
+    }
+
+    // The current handle is optional. Start both requests together, but only
+    // wait for the current handle if the driver returned a non-empty list.
+    const current = Promise.resolve()
+      .then(() => this.driver.getWindowHandle())
+      .catch(() => undefined);
     try {
-      handles = await this.driver.getWindowHandles();
+      const handles = await this.driver.getWindowHandles();
       if (!Array.isArray(handles)) {
         return {unavailable: true};
       }
-    } catch {
-      return {unavailable: true};
+      return {handles, currentHandle: handles.length ? await current : undefined};
+    } catch (error) {
+      const unsupported = ['unknown command', 'unsupported operation', 'unknown method'].includes(error?.name);
+      return {unavailable: true, unsupported};
     }
-
-    let currentHandle;
-    if (handles.length) {
-      try {
-        currentHandle = await this.driver.getWindowHandle();
-      } catch {
-        // A driver may list handles without reporting an active window.
-      }
-    }
-    return {handles, currentHandle};
   }
 
   async fetchElements({strategy, selector}) {

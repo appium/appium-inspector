@@ -1,6 +1,5 @@
 import {IconAppWindow} from '@tabler/icons-react';
 import {Button, Select, Space, Tooltip} from 'antd';
-import {useEffect, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {BUTTON} from '../../../constants/antd-types.js';
@@ -8,18 +7,11 @@ import {BUTTON} from '../../../constants/antd-types.js';
 /**
  * Toggle and selector for the active WebDriver window.
  */
-const WindowHandleControlsGroup = ({applyClientMethod, observeWindowHandles, disabled}) => {
+const WindowHandleControlsGroup = ({windowHandlePicker, toggleWindowHandlePicker, switchWebDriverWindow, disabled}) => {
   const {t} = useTranslation();
-  const [visible, setVisible] = useState(false);
-  const [windows, setWindows] = useState(null);
-  const label = t('switchWebDriverWindow');
-
-  useEffect(() => {
-    if (visible) {
-      return observeWindowHandles(setWindows);
-    }
-  }, [observeWindowHandles, visible]);
-
+  const visible = !!windowHandlePicker;
+  const windows = windowHandlePicker?.windows;
+  const switchWindowLabel = t('switchWebDriverWindow');
   const handles = windows?.handles ?? [];
   const value = handles.includes(windows?.currentHandle) ? windows.currentHandle : undefined;
   let placeholder = t('selectWebDriverWindow');
@@ -33,26 +25,23 @@ const WindowHandleControlsGroup = ({applyClientMethod, observeWindowHandles, dis
 
   return (
     <Space.Compact>
-      <Tooltip title={label}>
+      <Tooltip title={switchWindowLabel}>
         <Button
-          aria-label={label}
+          aria-label={switchWindowLabel}
           aria-expanded={visible}
           disabled={disabled && !visible}
           icon={<IconAppWindow size={18} />}
-          onClick={() => {
-            setWindows(null);
-            setVisible(!visible);
-          }}
+          onClick={toggleWindowHandlePicker}
           type={visible ? BUTTON.PRIMARY : BUTTON.DEFAULT}
         />
       </Tooltip>
       {visible && (
         <Select
-          aria-label={label}
+          aria-label={switchWindowLabel}
           disabled={disabled || !handles.length}
           loading={!windows}
-          onChange={(handle) => applyClientMethod({methodName: 'switchToWindow', args: [handle]})}
-          options={handles.map((handle) => ({value: handle, label: handle}))}
+          onChange={switchWebDriverWindow}
+          options={handles.map((handle) => ({value: handle, label: handle, disabled: handle === value}))}
           placeholder={placeholder}
           popupMatchSelectWidth={false}
           styles={{root: {width: 240}}}

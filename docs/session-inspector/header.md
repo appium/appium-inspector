@@ -126,8 +126,11 @@ The current context can now be switched by selecting the new context in the drop
 
 Use the window button to list and switch between top-level windows or tabs exposed by the driver.
 The selector retrieves handles when you turn it on and updates them on each Inspector refresh
-while visible. It shows the current window when the driver reports it. Selecting a different
-handle targets that window and refreshes the Inspector view if automatic refresh is enabled.
+while visible. It also updates after a switch attempt, including when source refresh is paused.
+With refresh paused, you can toggle the selector off and on to discover windows opened externally.
+
+Some mobile drivers return a single placeholder handle in native context. To change which native
+windows contribute to the Android page source, use the [UiAutomator2 Window Switcher](#window-switcher).
 
 ## Toggle Automatic Source Refresh
 

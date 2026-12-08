@@ -21,6 +21,8 @@ import {newSession, showError} from './SessionBuilder.js';
 
 export const SET_SESSION_DETAILS = 'SET_SESSION_DETAILS';
 export const SET_SOURCE_AND_SCREENSHOT = 'SET_SOURCE_AND_SCREENSHOT';
+export const SET_WINDOW_HANDLE_PICKER = 'SET_WINDOW_HANDLE_PICKER';
+export const SET_WINDOW_HANDLES = 'SET_WINDOW_HANDLES';
 export const STORE_SESSION_SETTINGS = 'STORE_SESSION_SETTINGS';
 export const SESSION_DONE = 'SESSION_DONE';
 export const SELECT_ELEMENT = 'SELECT_ELEMENT';
@@ -111,6 +113,7 @@ export const SET_AUTO_SESSION_RESTART = 'SET_AUTO_SESSION_RESTART';
 
 const KEEP_ALIVE_PING_INTERVAL = 20 * 1000;
 const NO_NEW_COMMAND_LIMIT = 24 * 60 * 60 * 1000; // Set timeout to 24 hours
+let nextWindowHandleRequestId = 0;
 
 // Sets the selected element in the source tree/state based on its path, and
 // calculates the locator strategies that can later be used to look it up via Appium.
@@ -230,10 +233,6 @@ export function applyClientMethod(params) {
       getState().inspector.isRecording;
     dispatch({type: METHOD_CALL_REQUESTED});
     const callAction = callClientMethod(params);
-    const result = await callAction(dispatch, getState);
-    if (!result) {
-      return;
-    }
     const {
       contexts,
       contextsError,
@@ -250,7 +249,7 @@ export function applyClientMethod(params) {
       variableIndex,
       strategy,
       selector,
-    } = result;
+    } = await callAction(dispatch, getState);
 
     // TODO: Implement recorder code for gestures
     if (isRecording) {
@@ -875,7 +874,8 @@ export function keepSessionAlive() {
 
 export function callClientMethod(params) {
   return async (dispatch, getState) => {
-    const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart} = getState().inspector;
+    const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart, currentContext} =
+      getState().inspector;
     params.appMode = appMode;
     params.autoSessionRestart = autoSessionRestart;
     params.preferSourceFirst = await getSetting(PREFER_SOURCE_FIRST);
@@ -895,7 +895,23 @@ export function callClientMethod(params) {
       const action = keepSessionAlive();
       action(dispatch, getState);
       const inspectorDriver = InspectorDriver.instance(driver);
-      const res = await inspectorDriver.run(params);
+      const {windowHandlePicker} = getState().inspector;
+      const includeWindowHandles =
+        !params.skipRefresh &&
+        !params.skipWindowHandleRefresh &&
+        !!windowHandlePicker &&
+        !(windowHandlePicker.windows?.unsupported && windowHandlePicker.context === currentContext);
+      const requestId = includeWindowHandles ? ++nextWindowHandleRequestId : undefined;
+      const res = await inspectorDriver.run({...params, includeWindowHandles});
+      if (res.windowHandleUpdate) {
+        void storeWindowHandles(
+          dispatch,
+          res.windowHandleUpdate,
+          windowHandlePicker.id,
+          requestId,
+          res.currentContext || currentContext,
+        );
+      }
       res.elementId = res.id;
       return res;
     } catch (error) {
@@ -923,10 +939,44 @@ export function executeDriverCommand(params) {
   };
 }
 
-export function observeWindowHandles(onUpdate) {
-  return (_dispatch, getState) => {
+async function storeWindowHandles(dispatch, update, pickerId, requestId, context) {
+  const windows = await update;
+  dispatch({type: SET_WINDOW_HANDLES, pickerId, requestId, windows, context});
+}
+
+function loadWindowHandles() {
+  return (dispatch, getState) => {
+    const {driver, windowHandlePicker, currentContext} = getState().inspector;
+    if (driver && windowHandlePicker) {
+      const requestId = ++nextWindowHandleRequestId;
+      const update = InspectorDriver.instance(driver).getWindowHandlesUpdate();
+      return storeWindowHandles(dispatch, update, windowHandlePicker.id, requestId, currentContext);
+    }
+  };
+}
+
+export function toggleWindowHandlePicker() {
+  return (dispatch, getState) => {
+    const picker = getState().inspector.windowHandlePicker ? null : {id: ++nextWindowHandleRequestId};
+    dispatch({type: SET_WINDOW_HANDLE_PICKER, picker});
+    if (picker) {
+      return dispatch(loadWindowHandles());
+    }
+  };
+}
+
+export function switchWebDriverWindow(handle) {
+  return async (dispatch, getState) => {
     const {driver} = getState().inspector;
-    return InspectorDriver.instance(driver).observeWindowHandles(onUpdate);
+    try {
+      await dispatch(applyClientMethod({methodName: 'switchToWindow', args: [handle], skipWindowHandleRefresh: true}));
+    } catch {
+      // The normal command path already reported the driver error.
+    } finally {
+      if (getState().inspector.driver === driver) {
+        void dispatch(loadWindowHandles());
+      }
+    }
   };
 }
 

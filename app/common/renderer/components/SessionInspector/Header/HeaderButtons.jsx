@@ -28,9 +28,10 @@ const HeaderButtons = (props) => {
     toggleAutoSessionRestart,
     featureCaps,
     sessionSettings,
-    driver,
     methodCallInProgress,
-    observeWindowHandles,
+    windowHandlePicker,
+    toggleWindowHandlePicker,
+    switchWebDriverWindow,
   } = props;
 
   return (
@@ -56,9 +57,9 @@ const HeaderButtons = (props) => {
           openLink={openLink}
         />
         <WindowHandleControlsGroup
-          key={driver?.sessionId}
-          applyClientMethod={applyClientMethod}
-          observeWindowHandles={observeWindowHandles}
+          windowHandlePicker={windowHandlePicker}
+          toggleWindowHandlePicker={toggleWindowHandlePicker}
+          switchWebDriverWindow={switchWebDriverWindow}
           disabled={methodCallInProgress}
         />
         <GeneralControlsGroup {...props} />
