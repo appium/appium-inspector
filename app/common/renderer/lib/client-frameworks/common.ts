@@ -1,6 +1,14 @@
+import type {Driver, Platform} from '../../constants/common.js';
 import type {LocatorStrategy} from '../../constants/locator-strategies.js';
 import {DEFAULT_SWIPE, DEFAULT_TAP} from '../../constants/screenshot.js';
-import type {PointerActions, PointerAction, RecordedAction} from '../../types/client-framework.js';
+import type {
+  AutomationNameMap,
+  PkgAndClass,
+  PlatformNameMap,
+  PointerActions,
+  PointerMoveAction,
+  RecordedAction,
+} from '../../types/client-framework.js';
 import type {ServerUrlParts, SessionCapabilities} from '../../types/session.js';
 import {isEmpty} from '../../utils/common.js';
 
@@ -31,27 +39,25 @@ export default abstract class CommonClientFramework {
 
   // Java and .NET client boilerplates must define imports from client classes
   // specific to the provided platform/automation name
-  protected getPackageAndClass<T>(
-    automationNameMap: Map<string, T>,
-    platformNameMap: Map<string, T>,
-    defaultPkgClass: T,
-  ): T {
+  protected getPackageAndClass(
+    automationNameMap: AutomationNameMap,
+    platformNameMap: PlatformNameMap,
+    defaultPkgClass: PkgAndClass,
+  ): PkgAndClass {
     const automationName = (
       (this.caps['appium:automationName'] || this.caps.automationName) as string | undefined
-    )?.toLowerCase();
-    if (automationName && automationNameMap.has(automationName)) {
-      return automationNameMap.get(automationName) as T;
-    }
-    const platformName = (this.caps.platformName as string | undefined)?.toLowerCase();
-    if (platformName && platformNameMap.has(platformName)) {
-      return platformNameMap.get(platformName) as T;
-    }
-    return defaultPkgClass;
+    )?.toLowerCase() as Driver | undefined;
+    const platformName = (this.caps.platformName as string | undefined)?.toLowerCase() as Platform | undefined;
+    return (
+      (automationName && automationNameMap.get(automationName)) ||
+      (platformName && platformNameMap.get(platformName)) ||
+      defaultPkgClass
+    );
   }
 
   protected getTapCoordinatesFromPointerActions(pointerActions: PointerActions): {x: number; y: number} {
     // A tap always starts with a pointer move
-    const pointerMoveAction = pointerActions[DEFAULT_TAP.POINTER_NAME][0] as Required<PointerAction>;
+    const pointerMoveAction = pointerActions[DEFAULT_TAP.POINTER_NAME][0] as PointerMoveAction;
     return {x: pointerMoveAction.x, y: pointerMoveAction.y};
   }
 
@@ -62,8 +68,8 @@ export default abstract class CommonClientFramework {
     y2: number;
   } {
     // A swipe always starts and ends with a pointer move
-    const pointerMoveActionStart = pointerActions[DEFAULT_SWIPE.POINTER_NAME][0] as Required<PointerAction>;
-    const pointerMoveActionEnd = pointerActions[DEFAULT_SWIPE.POINTER_NAME][2] as Required<PointerAction>;
+    const pointerMoveActionStart = pointerActions[DEFAULT_SWIPE.POINTER_NAME][0] as PointerMoveAction;
+    const pointerMoveActionEnd = pointerActions[DEFAULT_SWIPE.POINTER_NAME][2] as PointerMoveAction;
 
     return {
       x1: pointerMoveActionStart.x,
@@ -110,7 +116,7 @@ export default abstract class CommonClientFramework {
     return `el${this.localVarCount}`;
   }
 
-  protected getVarForFind(strategy: string, locator: string): [string, boolean] {
+  protected getVarForFind(strategy: LocatorStrategy, locator: string): [string, boolean] {
     const key = `${strategy}-${locator}`;
     let wasNew = false;
     if (!this.localVarCache[key]) {

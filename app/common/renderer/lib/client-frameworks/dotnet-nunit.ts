@@ -3,10 +3,10 @@ import refractorCsharp from 'refractor/csharp';
 import {DRIVERS, PLATFORMS} from '../../constants/common.js';
 import {ALL_STRATEGIES} from '../../constants/locator-strategies.js';
 import type {LocatorStrategy} from '../../constants/locator-strategies.js';
-import type {PointerActions} from '../../types/client-framework.js';
+import type {AutomationNameMap, PkgAndClassMap, PlatformNameMap, PointerActions} from '../../types/client-framework.js';
 import CommonClientFramework from './common.js';
 
-const PKG_AND_CLASS_MAP = {
+const PKG_AND_CLASS_MAP: PkgAndClassMap = {
   ANDROID: ['Appium.Android', 'AndroidDriver'],
   IOS: ['Appium.iOS', 'IOSDriver'],
   MACOS: ['Appium.Mac', 'MacDriver'],
@@ -17,7 +17,7 @@ const PKG_AND_CLASS_MAP = {
   UNKNOWN: ['unknownPlatform', 'UnknownDriver'],
 };
 
-const AUTOMATION_NAME_MAP = new Map([
+const AUTOMATION_NAME_MAP: AutomationNameMap = new Map([
   [DRIVERS.UIAUTOMATOR2, PKG_AND_CLASS_MAP.ANDROID],
   [DRIVERS.ESPRESSO, PKG_AND_CLASS_MAP.ANDROID],
   [DRIVERS.XCUITEST, PKG_AND_CLASS_MAP.IOS],
@@ -29,7 +29,7 @@ const AUTOMATION_NAME_MAP = new Map([
   [DRIVERS.GECKO, PKG_AND_CLASS_MAP.GECKO],
 ]);
 
-const PLATFORM_NAME_MAP = new Map([
+const PLATFORM_NAME_MAP: PlatformNameMap = new Map([
   [PLATFORMS.ANDROID, PKG_AND_CLASS_MAP.ANDROID],
   [PLATFORMS.IOS, PKG_AND_CLASS_MAP.IOS],
   [PLATFORMS.MACOS, PKG_AND_CLASS_MAP.MACOS],

@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest';
 
-import type CommonClientFramework from '../../app/common/renderer/lib/client-frameworks/common.js';
 import DotNetNUnitFramework from '../../app/common/renderer/lib/client-frameworks/dotnet-nunit.js';
 import JavaJUnit4Framework from '../../app/common/renderer/lib/client-frameworks/java-junit4.js';
 import JavaJUnit5Framework from '../../app/common/renderer/lib/client-frameworks/java-junit5.js';
 import JsOxygenFramework from '../../app/common/renderer/lib/client-frameworks/js-oxygen.js';
 import JsWdIoFramework from '../../app/common/renderer/lib/client-frameworks/js-wdio.js';
+import type {ClientFrameworkConstructor} from '../../app/common/renderer/lib/client-frameworks/map.js';
 import PythonFramework from '../../app/common/renderer/lib/client-frameworks/python.js';
 import RobotFramework from '../../app/common/renderer/lib/client-frameworks/robot.js';
 import RubyFramework from '../../app/common/renderer/lib/client-frameworks/ruby.js';
@@ -19,9 +19,7 @@ const CAPS = {
 };
 const SCRIPT_ARG = {elementId: null, 'some-key': 'value'};
 
-type FrameworkClass = new (...args: ConstructorParameters<typeof CommonClientFramework>) => CommonClientFramework;
-
-function buildFramework(Framework: FrameworkClass) {
+function buildFramework(Framework: ClientFrameworkConstructor) {
   const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, CAPS);
   framework.actions = [{action: 'executeScript', params: [null, null, 'mobile: test', [SCRIPT_ARG]]}];
   return framework;
@@ -30,7 +28,7 @@ function buildFramework(Framework: FrameworkClass) {
 describe('client-frameworks', function () {
   describe('with null values and non-identifier keys', function () {
     it('should preserve a top-level null script argument in Java and C#', function () {
-      const cases: [FrameworkClass, string][] = [
+      const cases: [ClientFrameworkConstructor, string][] = [
         [JavaJUnit4Framework, 'driver.executeScript("mobile: test", (Object) null);'],
         [JavaJUnit5Framework, 'driver.executeScript("mobile: test", (Object) null);'],
         [DotNetNUnitFramework, '_driver.ExecuteScript("mobile: test", (object) null);'],

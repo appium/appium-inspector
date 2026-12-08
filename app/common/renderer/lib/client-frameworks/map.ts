@@ -2,7 +2,6 @@ import {registerLanguage} from 'react-refractor';
 
 import {CLIENT_FRAMEWORKS} from '../../constants/session-inspector.js';
 import type {ClientFramework} from '../../constants/session-inspector.js';
-import type {ServerUrlParts, SessionCapabilities} from '../../types/session.js';
 import type CommonClientFramework from './common.js';
 import DotNetNUnitFramework from './dotnet-nunit.js';
 import JavaJUnit4Framework from './java-junit4.js';
@@ -13,9 +12,13 @@ import PythonFramework from './python.js';
 import RobotFramework from './robot.js';
 import RubyFramework from './ruby.js';
 
-/** A concrete client framework class */
-export interface ClientFrameworkClass {
-  new (serverUrl: string, serverUrlParts: ServerUrlParts, caps?: SessionCapabilities): CommonClientFramework;
+/** Constructor of a concrete client framework class */
+export interface ClientFrameworkConstructor {
+  new (...args: ConstructorParameters<typeof CommonClientFramework>): CommonClientFramework;
+}
+
+/** A concrete client framework class, including its static properties */
+export interface ClientFrameworkClass extends ClientFrameworkConstructor {
   readableName: string;
   refractorLang: string;
   refractorLib: Parameters<typeof registerLanguage>[0];
