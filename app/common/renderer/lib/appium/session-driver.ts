@@ -17,21 +17,36 @@
  */
 
 import {AppiumProtocol, WebDriverProtocol} from '@wdio/protocols';
+import type {AppiumCommands, WebDriverCommands} from '@wdio/protocols';
+import type {Client} from 'webdriver';
 
 import {AVOID_CMDS, BROWSER_PROPERTIES} from '../../constants/webdriver.js';
 import {getElementFromResponse} from './session-element.js';
+import type {ElementResponse, WDSessionElement} from './session-element.js';
+
+type AvoidedCommand = (typeof AVOID_CMDS)[number];
+type BrowserProperty = (typeof BROWSER_PROPERTIES)[number];
+
+// Command methods and browser properties are added to the prototype at runtime
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+interface WDSessionDriver
+  extends
+    Omit<WebDriverCommands & AppiumCommands, AvoidedCommand>,
+    Pick<Client, Extract<BrowserProperty, keyof Client>> {}
 
 /**
  * Class used as a wrapper for the webdriver session client,
  * with separated handling for element-related methods,
  * as they are called on WDSessionElement
  */
-export default class WDSessionDriver {
-  constructor(wdSessionClient) {
+class WDSessionDriver {
+  readonly client: Client;
+
+  constructor(wdSessionClient: Client) {
     this.client = wdSessionClient;
   }
 
-  static addProperties(keys) {
+  static addProperties(keys: readonly BrowserProperty[]): void {
     for (const key of keys) {
       Object.defineProperty(this.prototype, key, {
         get() {
@@ -41,40 +56,45 @@ export default class WDSessionDriver {
     }
   }
 
-  async cmd(commandName, ...args) {
+  async cmd<T = unknown>(commandName: string, ...args: unknown[]): Promise<T> {
     if (!(commandName in this.client)) {
       throw new Error(`Command '${commandName}' is not available on this client`);
     }
-    const res = await this.client[commandName](...args);
-    if (res && res.error) {
-      throw new Error(res.message ? res.message : res.error);
+    const res = await (this.client as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>)[commandName](
+      ...args,
+    );
+    const errRes = res as {error?: string; message?: string} | null | undefined;
+    if (errRes?.error) {
+      throw new Error(errRes.message ? errRes.message : errRes.error);
     }
-    return res;
+    return res as T;
   }
 
-  async findElement(using, value) {
-    const res = await this.cmd('findElement', using, value);
+  async findElement(using: string, value: string): Promise<WDSessionElement> {
+    const res = await this.cmd<ElementResponse>('findElement', using, value);
     return getElementFromResponse(res, this);
   }
 
-  async findElements(using, value) {
-    const ress = await this.cmd('findElements', using, value);
+  async findElements(using: string, value: string): Promise<WDSessionElement[]> {
+    const ress = await this.cmd<ElementResponse[]>('findElements', using, value);
     return ress.map((res) => getElementFromResponse(res, this));
   }
 
   // Execute method arguments may have WDSessionElement objects,
   // so first convert them to standard webdriver Element objects
-  async executeBase(cmd, script, args) {
-    args = args.map((a) => ('elementKey' in a ? a.executeObj : a));
-    return await this.cmd(cmd, script, args);
+  async executeBase<T>(cmd: string, script: string, args: unknown[]): Promise<T> {
+    args = args.map((a) =>
+      typeof a === 'object' && a !== null && 'elementKey' in a ? (a as WDSessionElement).executeObj : a,
+    );
+    return await this.cmd<T>(cmd, script, args);
   }
 
-  async executeScript(script, args) {
-    return await this.executeBase('executeScript', script, args);
+  async executeScript<T = unknown>(script: string, args: unknown[]): Promise<T> {
+    return await this.executeBase<T>('executeScript', script, args);
   }
 
-  async executeAsyncScript(script, args) {
-    return await this.executeBase('executeAsyncScript', script, args);
+  async executeAsyncScript<T = unknown>(script: string, args: unknown[]): Promise<T> {
+    return await this.executeBase<T>('executeAsyncScript', script, args);
   }
 }
 
@@ -83,14 +103,17 @@ export default class WDSessionDriver {
 for (const proto of [WebDriverProtocol, AppiumProtocol]) {
   for (const [, methods] of Object.entries(proto)) {
     for (const [, cmdData] of Object.entries(methods)) {
-      const cmdName = cmdData.command;
+      const cmdName = (cmdData as {command: string}).command;
 
       // if we've explicitly asked not to include the command, skip it
-      if (AVOID_CMDS.includes(cmdName)) {
+      if ((AVOID_CMDS as readonly string[]).includes(cmdName)) {
         continue;
       }
 
-      WDSessionDriver.prototype[cmdName] = async function (...args) {
+      (WDSessionDriver.prototype as unknown as Record<string, unknown>)[cmdName] = async function (
+        this: WDSessionDriver,
+        ...args: unknown[]
+      ) {
         return await this.cmd(cmdName, ...args);
       };
     }
@@ -99,3 +122,5 @@ for (const proto of [WebDriverProtocol, AppiumProtocol]) {
 
 // Walk through the webdriver browser object properties and add them to WDSessionDriver
 WDSessionDriver.addProperties(BROWSER_PROPERTIES);
+
+export default WDSessionDriver;
