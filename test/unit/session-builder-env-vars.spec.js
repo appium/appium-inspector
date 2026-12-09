@@ -302,7 +302,7 @@ describe('SessionBuilder environment variables', function () {
     });
   });
 
-  it('masks secret environment variable values in flatSessionCaps returned for Session Info table', async function () {
+  it('masks secret environment variable values in session capability responses for Session Info and Commands tab', async function () {
     const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     const envVars = [
       {id: 'e1', name: 'XCODE_ORG_ID', value: 'SECRET_TEAM_ID', isSecret: true},
@@ -322,6 +322,9 @@ describe('SessionBuilder environment variables', function () {
         'appium:xcodeOrgId': 'SECRET_TEAM_ID',
         'appium:app': 'https://staging.example.com/app.ipa',
       }),
+      status: vi.fn().mockResolvedValue({
+        build: {version: 'SECRET_TEAM_ID'},
+      }),
     };
     wdNewSession.mockResolvedValue(mockDriver);
 
@@ -337,9 +340,9 @@ describe('SessionBuilder environment variables', function () {
     );
     expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
 
-    // Primary path: getAppiumSessionCapabilities
     vi.stubGlobal('window', {dispatchEvent: vi.fn()});
     try {
+      // Session Info primary path: getAppiumSessionCapabilities
       await store.run(inspectorActions.getFlatSessionCaps());
       expect(store.getInspector().flatSessionCaps).toEqual({
         platformName: 'iOS',
@@ -347,7 +350,7 @@ describe('SessionBuilder environment variables', function () {
         'appium:app': 'https://staging.example.com/app.ipa',
       });
 
-      // Appium 4 fallback path: getSession
+      // Session Info Appium 4 fallback path: getSession
       mockDriver.getAppiumSessionCapabilities.mockRejectedValueOnce(new Error('unsupported'));
       await store.run(inspectorActions.getFlatSessionCaps());
       expect(store.getInspector().flatSessionCaps).toEqual({
@@ -355,6 +358,33 @@ describe('SessionBuilder environment variables', function () {
         'appium:xcodeOrgId': '${XCODE_ORG_ID}',
         'appium:app': 'https://staging.example.com/app.ipa',
       });
+
+      // Commands tab direct invocations of getAppiumSessionCapabilities / getSession
+      const capsCmdRes = await store.run(
+        inspectorActions.applyClientMethod({methodName: 'getAppiumSessionCapabilities', args: [], skipRefresh: true}),
+      );
+      expect(capsCmdRes).toEqual({
+        capabilities: {
+          platformName: 'iOS',
+          'appium:xcodeOrgId': '${XCODE_ORG_ID}',
+          'appium:app': 'https://staging.example.com/app.ipa',
+        },
+      });
+
+      const sessionCmdRes = await store.run(
+        inspectorActions.applyClientMethod({methodName: 'getSession', args: [], skipRefresh: true}),
+      );
+      expect(sessionCmdRes).toEqual({
+        platformName: 'iOS',
+        'appium:xcodeOrgId': '${XCODE_ORG_ID}',
+        'appium:app': 'https://staging.example.com/app.ipa',
+      });
+
+      // Unrelated commands are not altered
+      const statusRes = await store.run(
+        inspectorActions.applyClientMethod({methodName: 'status', args: [], skipRefresh: true}),
+      );
+      expect(statusRes).toEqual({build: {version: 'SECRET_TEAM_ID'}});
     } finally {
       vi.unstubAllGlobals();
     }

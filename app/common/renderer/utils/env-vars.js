@@ -1,4 +1,4 @@
-import {isPlainObject, omit} from './common.js';
+import {isEqual, isPlainObject, omit} from './common.js';
 import {getRandomId} from './other.js';
 
 // Matches `${VAR_NAME}` placeholders without nested braces
@@ -164,24 +164,6 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function deepEqual(a, b) {
-  if (Object.is(a, b)) {
-    return true;
-  }
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, idx) => deepEqual(item, b[idx]));
-  }
-  if (isPlainObject(a) && isPlainObject(b)) {
-    const keysA = Object.keys(a);
-    const keysB = Object.keys(b);
-    if (keysA.length !== keysB.length) {
-      return false;
-    }
-    return keysA.every((key) => Object.hasOwn(b, key) && deepEqual(a[key], b[key]));
-  }
-  return false;
-}
-
 function buildSecretMasker(envVars = []) {
   if (!Array.isArray(envVars)) {
     return null;
@@ -247,7 +229,7 @@ export function maskSecretValues(value, envVars = []) {
 }
 
 function redactNode(finalVal, templateVal, beforeVal, masker) {
-  if (templateVal !== undefined && beforeVal !== undefined && deepEqual(finalVal, beforeVal)) {
+  if (templateVal !== undefined && beforeVal !== undefined && isEqual(finalVal, beforeVal)) {
     return structuredClone(templateVal);
   }
   if (isPlainObject(finalVal) && isPlainObject(templateVal) && isPlainObject(beforeVal)) {
