@@ -5,8 +5,10 @@ import {
   findDuplicateEnvVarNames,
   interpolateCapabilities,
   interpolateEnvVarsInString,
+  maskSecretValues,
   normalizeEnvVars,
   prepareEnvVarsForExport,
+  redactSessionCaps,
 } from '../../app/common/renderer/utils/env-vars.js';
 
 describe('utils/env-vars.js', function () {
@@ -196,6 +198,59 @@ describe('utils/env-vars.js', function () {
       expect(duplicates.has('A')).toBe(true);
       expect(duplicates.has('B')).toBe(false);
       expect(duplicates.size).toBe(1);
+    });
+  });
+
+  describe('#maskSecretValues', function () {
+    it('should mask secret values using longest-first single-pass replacement while leaving non-secrets and empty secrets intact', function () {
+      const envVars = [
+        {name: 'SHORT', value: 'sec', isSecret: true},
+        {name: 'LONG', value: 'sec+ret.$&', isSecret: true},
+        {name: 'EMPTY_SECRET', value: '', isSecret: true},
+        {name: 'PUBLIC', value: 'staging', isSecret: false},
+      ];
+      const input = {
+        plain: 'staging',
+        combined: 'prefix-sec+ret.$&-and-sec',
+        nested: {list: ['sec+ret.$&', 42, true]},
+      };
+
+      const masked = maskSecretValues(input, envVars);
+      expect(masked).toEqual({
+        plain: 'staging',
+        combined: 'prefix-${LONG}-and-${SHORT}',
+        nested: {list: ['${LONG}', 42, true]},
+      });
+      // Input must not be mutated
+      expect(input.combined).toBe('prefix-sec+ret.$&-and-sec');
+    });
+  });
+
+  describe('#redactSessionCaps', function () {
+    it('should retain vendor-added top-level and nested caps while restoring secret placeholders', function () {
+      const envVars = [
+        {name: 'SAUCE_TOKEN', value: 'tok-xyz', isSecret: true},
+        {name: 'BUILD_NUM', value: '42', isSecret: false},
+      ];
+      const templateCaps = {
+        platformName: 'Android',
+        'sauce:options': {build: '42', token: '${SAUCE_TOKEN}'},
+      };
+      const beforeVendor = {
+        platformName: 'Android',
+        'sauce:options': {build: '42', token: 'tok-xyz'},
+      };
+      const finalCaps = {
+        platformName: 'Android',
+        'sauce:options': {build: '42', token: 'tok-xyz', name: 'Appium Desktop Session -- now'},
+        'appium:uiautomator2ServerInstallTimeout': 200000,
+      };
+
+      expect(redactSessionCaps(finalCaps, templateCaps, beforeVendor, envVars)).toEqual({
+        platformName: 'Android',
+        'sauce:options': {build: '42', token: '${SAUCE_TOKEN}', name: 'Appium Desktop Session -- now'},
+        'appium:uiautomator2ServerInstallTimeout': 200000,
+      });
     });
   });
 });

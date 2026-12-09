@@ -23,7 +23,12 @@ import {VENDOR_MAP} from '../lib/vendor/map.js';
 import {getSetting, loadSessionFileIfOpened, setSetting} from '../polyfills.js';
 import {fetchSessionInformation, formatSeleniumGridSessions} from '../utils/attaching-to-session.js';
 import {isEmpty, omit} from '../utils/common.js';
-import {interpolateCapabilities, normalizeEnvVars, prepareEnvVarsForExport} from '../utils/env-vars.js';
+import {
+  interpolateCapabilities,
+  normalizeEnvVars,
+  prepareEnvVarsForExport,
+  redactSessionCaps,
+} from '../utils/env-vars.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
@@ -300,7 +305,11 @@ export function newSession(originalCaps, attachSessId = null) {
     dispatch({type: NEW_SESSION_REQUESTED});
 
     const rawSessionCaps = prefixedCaps ? getCapsObject(prefixedCaps) : {};
-    let sessionCaps = addCustomCaps(interpolateCapabilities(rawSessionCaps, session.envVars));
+    const interpolatedBeforeVendor = addCustomCaps(interpolateCapabilities(rawSessionCaps, session.envVars));
+    const displayTemplateCaps = addCustomCaps(
+      interpolateCapabilities(rawSessionCaps, session.envVars, {includeSecrets: false}),
+    );
+    let sessionCaps = structuredClone(interpolatedBeforeVendor);
 
     const vendorProperties = await retrieveVendorProperties({
       server: session.server,
@@ -427,12 +436,12 @@ export function newSession(originalCaps, attachSessId = null) {
       mjpegScreenshotUrl = `${protocol}://${host}:${mjpegScreenshotPort}`;
     }
 
-    const displaySessionCaps = addCustomCaps(
-      interpolateCapabilities(rawSessionCaps, session.envVars, {includeSecrets: false}),
+    const displaySessionCaps = redactSessionCaps(
+      sessionCaps,
+      displayTemplateCaps,
+      interpolatedBeforeVendor,
+      session.envVars,
     );
-    if (displaySessionCaps[CAPS_NEW_COMMAND] === undefined) {
-      displaySessionCaps[CAPS_NEW_COMMAND] = NEW_COMMAND_TIMEOUT_SEC;
-    }
 
     const action = setSessionDetails({
       serverDetails: {

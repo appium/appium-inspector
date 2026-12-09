@@ -135,10 +135,10 @@ export function areSessionCapsValid(sessionJSON: Record<string, unknown>): boole
 /**
  * Checks if the optional envVars field in the session file is valid.
  *
- * @param {object} sessionJSON session file contents in JSON
+ * @param sessionJSON session file contents in JSON
  * @returns true if envVars is absent or valid, otherwise false
  */
-export function areSessionEnvVarsValid(sessionJSON) {
+export function areSessionEnvVarsValid(sessionJSON: Record<string, unknown>): boolean {
   if (!('envVars' in sessionJSON)) {
     return true;
   }

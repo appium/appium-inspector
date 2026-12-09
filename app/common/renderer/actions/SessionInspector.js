@@ -9,6 +9,7 @@ import InspectorDriver from '../lib/appium/inspector-driver.js';
 import {CLIENT_FRAMEWORK_MAP} from '../lib/client-frameworks/map.js';
 import {getSetting, setSetting} from '../polyfills.js';
 import {debounce, isEmpty, omit} from '../utils/common.js';
+import {maskSecretValues} from '../utils/env-vars.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {parseGestureFileContents} from '../utils/gesturefile-parsing.js';
 import {getSuggestedLocators} from '../utils/locator-generation/common.js';
@@ -747,15 +748,16 @@ export function getServerStatus() {
 
 export function getFlatSessionCaps() {
   return async (dispatch, getState) => {
+    const {envVars} = getState().builder ?? {};
     try {
       const action = applyClientMethod({methodName: 'getAppiumSessionCapabilities', skipRefresh: true});
       const getCapsResponse = await action(dispatch, getState);
-      const flatSessionCaps = getCapsResponse.capabilities;
+      const flatSessionCaps = maskSecretValues(getCapsResponse.capabilities, envVars);
       dispatch({type: SET_FLAT_SESSION_CAPS, flatSessionCaps});
     } catch {
       // No longer supported since Appium 4
       const action = applyClientMethod({methodName: 'getSession', skipRefresh: true});
-      const flatSessionCaps = await action(dispatch, getState);
+      const flatSessionCaps = maskSecretValues(await action(dispatch, getState), envVars);
       dispatch({type: SET_FLAT_SESSION_CAPS, flatSessionCaps});
     }
   };

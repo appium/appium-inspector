@@ -72,12 +72,14 @@ function createStoreHarness(actions, builderReducer, inspectorReducer) {
 
 describe('SessionBuilder environment variables', function () {
   let actions;
+  let inspectorActions;
   let builderReducer;
   let inspectorReducer;
   let EnvironmentVariables;
 
   beforeAll(async () => {
     actions = await import('../../app/common/renderer/actions/SessionBuilder.js');
+    inspectorActions = await import('../../app/common/renderer/actions/SessionInspector.js');
     builderReducer = (await import('../../app/common/renderer/reducers/SessionBuilder.js')).default;
     inspectorReducer = (await import('../../app/common/renderer/reducers/SessionInspector.js')).default;
     EnvironmentVariables = (
@@ -243,6 +245,119 @@ describe('SessionBuilder environment variables', function () {
       'appium:app': 'https://builds.example.com/app.ipa',
       'appium:nested': {org: '${XCODE_ORG_ID}', env: 'builds.example.com'},
     });
+  });
+
+  it('preserves vendor-mutated capabilities in displaySessionCaps while keeping secret placeholders redacted', async function () {
+    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
+    wdNewSession.mockResolvedValue({capabilities: {platformName: 'Android'}});
+
+    // 1. Astrofarm injects top-level `appium:uiautomator2ServerInstallTimeout: 200000`
+    const astroServer = {
+      ...store.getBuilder().server,
+      astrofarm: {webDriverUrl: 'https://astro.example.com/wd/hub'},
+    };
+    const astroCaps = [
+      {id: 'a1', type: 'text', name: 'platformName', value: 'Android', enabled: true},
+      {id: 'a2', type: 'text', name: 'appium:token', value: '${AF_TOKEN}', enabled: true},
+    ];
+    const astroEnvVars = [{id: 'ae1', name: 'AF_TOKEN', value: 'AF_SECRET_999', isSecret: true}];
+
+    store.run(actions.setCapsAndServer(astroServer, 'astrofarm', astroCaps, 'u-af', 'Astrofarm', astroEnvVars));
+    expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
+    expect(wdNewSession.mock.calls[0][1]).toMatchObject({
+      'appium:token': 'AF_SECRET_999',
+      'appium:uiautomator2ServerInstallTimeout': 200000,
+    });
+    expect(store.getInspector().sessionCaps).toMatchObject({
+      'appium:token': '${AF_TOKEN}',
+      'appium:uiautomator2ServerInstallTimeout': 200000,
+    });
+
+    // 2. Sauce Labs mutates nested `sauce:options` by adding `name`
+    const sauceServer = {
+      ...store.getBuilder().server,
+      sauce: {username: 'tester', accessKey: 'key123', dataCenter: 'us-west-1'},
+    };
+    const sauceCaps = [
+      {id: 's1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
+      {
+        id: 's2',
+        type: 'object',
+        name: 'sauce:options',
+        value: '{"build":"${BUILD}","secretTag":"${SAUCE_TAG}"}',
+        enabled: true,
+      },
+    ];
+    const sauceEnvVars = [
+      {id: 'se1', name: 'BUILD', value: 'build-42', isSecret: false},
+      {id: 'se2', name: 'SAUCE_TAG', value: 'TOP_SECRET_TAG', isSecret: true},
+    ];
+
+    store.run(actions.setCapsAndServer(sauceServer, 'sauce', sauceCaps, 'u-sl', 'Sauce', sauceEnvVars));
+    expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
+    expect(store.getInspector().sessionCaps['sauce:options']).toMatchObject({
+      build: 'build-42',
+      secretTag: '${SAUCE_TAG}',
+      name: expect.stringContaining('Appium Desktop Session --'),
+    });
+  });
+
+  it('masks secret environment variable values in flatSessionCaps returned for Session Info table', async function () {
+    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
+    const envVars = [
+      {id: 'e1', name: 'XCODE_ORG_ID', value: 'SECRET_TEAM_ID', isSecret: true},
+      {id: 'e2', name: 'APP_ENV', value: 'staging', isSecret: false},
+    ];
+    const mockDriver = {
+      capabilities: {platformName: 'iOS'},
+      getAppiumSessionCapabilities: vi.fn().mockResolvedValue({
+        capabilities: {
+          platformName: 'iOS',
+          'appium:xcodeOrgId': 'SECRET_TEAM_ID',
+          'appium:app': 'https://staging.example.com/app.ipa',
+        },
+      }),
+      getSession: vi.fn().mockResolvedValue({
+        platformName: 'iOS',
+        'appium:xcodeOrgId': 'SECRET_TEAM_ID',
+        'appium:app': 'https://staging.example.com/app.ipa',
+      }),
+    };
+    wdNewSession.mockResolvedValue(mockDriver);
+
+    store.run(
+      actions.setCapsAndServer(
+        store.getBuilder().server,
+        'remote',
+        [{id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true}],
+        'u-info',
+        'Info',
+        envVars,
+      ),
+    );
+    expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
+
+    // Primary path: getAppiumSessionCapabilities
+    vi.stubGlobal('window', {dispatchEvent: vi.fn()});
+    try {
+      await store.run(inspectorActions.getFlatSessionCaps());
+      expect(store.getInspector().flatSessionCaps).toEqual({
+        platformName: 'iOS',
+        'appium:xcodeOrgId': '${XCODE_ORG_ID}',
+        'appium:app': 'https://staging.example.com/app.ipa',
+      });
+
+      // Appium 4 fallback path: getSession
+      mockDriver.getAppiumSessionCapabilities.mockRejectedValueOnce(new Error('unsupported'));
+      await store.run(inspectorActions.getFlatSessionCaps());
+      expect(store.getInspector().flatSessionCaps).toEqual({
+        platformName: 'iOS',
+        'appium:xcodeOrgId': '${XCODE_ORG_ID}',
+        'appium:app': 'https://staging.example.com/app.ipa',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('strips secret values on export and restores envVars on session file import', async function () {
