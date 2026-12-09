@@ -26,7 +26,7 @@ standalone desktop app, or Appium server plugin.
 
     Make sure to use a plugin version that is compatible with your Appium server version. This only
     refers to the Appium versions under which the plugin _can be installed_, _not_ the Appium
-    versions on servers that the Inspector _can connect to_ - [see below](#appium-server-requirements)
+    versions of servers that the Inspector _can connect to_ - [see below](#appium-server-requirements)
     for the latter.
 
     | Appium server version | Compatible Inspector plugin versions |
@@ -42,10 +42,9 @@ connect to existing Appium servers, you will need to install and set up a server
 which can be hosted either locally or remotely. For instructions on how to do this, please refer
 to the [Appium documentation](https://appium.io/docs/en/latest/quickstart/install/).
 
-Not all major Appium versions are equally supported by all Inspector versions. While it is likely
-that the Inspector still supports basic creation of Appium 1 sessions, many application features do
-not work in such sessions. The following table lists the generally recommended Inspector app
-versions depending on your target Appium server version:
+Not all major Appium versions are equally supported by all Inspector versions. The following table
+lists the generally recommended Inspector app versions depending on your target Appium server
+version:
 
 | Target Appium server version | Inspector versions with general support |
 | --- | --- |
@@ -61,12 +60,12 @@ Refer to each driver's documentation for its specific requirements and setup ins
 Certain Inspector features may not work for older versions of certain drivers, so the following
 driver versions are recommended for best compatibility with the latest Inspector version:
 
-- [Espresso](https://appium.github.io/appium-espresso-driver): `4.0.0` or later
-- [Mac2](https://appium.github.io/appium-mac2-driver): `2.0.0` or later
+- [Espresso](https://appium.github.io/appium-espresso-driver): `5.0.0` or later
+- [Mac2](https://appium.github.io/appium-mac2-driver): `4.6.0` or later
 - [UiAutomator2](https://appium.github.io/appium-uiautomator2-driver/): `10.2.0` or later
 - [WinCore](https://appium.github.io/appium-wincore-driver/): `3.0.0` or later
-- [Windows](https://github.com/appium/appium-windows-driver/): `4.0.0` or later
-- [XCUITest](https://appium.github.io/appium-xcuitest-driver/): `12.20.0` or later
+- [Windows](https://github.com/appium/appium-windows-driver/): `5.0.0` or later
+- [XCUITest](https://appium.github.io/appium-xcuitest-driver/): `12.22.4` or later
 
 ## Installation
 
