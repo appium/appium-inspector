@@ -109,7 +109,7 @@ class XPathGenerator extends LocatorGeneratorBase {
     if (!attrValue) {
       return undefined;
     }
-    return `${this.nodeAxis}${tagForXpath}[@${attrName}="${attrValue}"]`;
+    return `${this.nodeAxis}${tagForXpath}[@${attrName}=${this.toXPathLiteral(attrValue)}]`;
   }
 
   /**
@@ -126,7 +126,7 @@ class XPathGenerator extends LocatorGeneratorBase {
     if (!attr1Value || !attr2Value) {
       return undefined;
     }
-    return `${this.nodeAxis}${tagForXpath}[@${attr1Name}="${attr1Value}" and @${attr2Name}="${attr2Value}"]`;
+    return `${this.nodeAxis}${tagForXpath}[@${attr1Name}=${this.toXPathLiteral(attr1Value)} and @${attr2Name}=${this.toXPathLiteral(attr2Value)}]`;
   }
 
   /**
