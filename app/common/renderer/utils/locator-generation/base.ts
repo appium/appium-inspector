@@ -138,6 +138,33 @@ export class LocatorGeneratorBase {
   }
 
   /**
+   * Builds an XPath string literal for an attribute value
+   * XPath 1.0 has no escape sequences, so a value with double quotes is put in single quotes,
+   * and a value with both kinds of quotes is built with concat()
+   *
+   * @param attrValue the attribute value
+   * @returns XPath string literal
+   */
+  protected toXPathLiteral(attrValue: string): string {
+    if (!attrValue.includes('"')) {
+      return `"${attrValue}"`;
+    }
+    if (!attrValue.includes("'")) {
+      return `'${attrValue}'`;
+    }
+    const literalParts: string[] = [];
+    attrValue.split('"').forEach((part, index) => {
+      if (index > 0) {
+        literalParts.push(`'"'`);
+      }
+      if (part) {
+        literalParts.push(`"${part}"`);
+      }
+    });
+    return `concat(${literalParts.join(', ')})`;
+  }
+
+  /**
    * Log an error when a locator strategy fails
    *
    * @param strategy the locator strategy name
