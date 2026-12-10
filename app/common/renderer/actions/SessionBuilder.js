@@ -24,6 +24,7 @@ import {getSetting, loadSessionFileIfOpened, setSetting} from '../polyfills.js';
 import {fetchSessionInformation, formatSeleniumGridSessions} from '../utils/attaching-to-session.js';
 import {isEmpty, omit} from '../utils/common.js';
 import {
+  findEmptyReferencedEnvVars,
   interpolateCapabilities,
   normalizeEnvVars,
   prepareEnvVarsForExport,
@@ -305,6 +306,16 @@ export function newSession(originalCaps, attachSessId = null) {
     dispatch({type: NEW_SESSION_REQUESTED});
 
     const rawSessionCaps = prefixedCaps ? getCapsObject(prefixedCaps) : {};
+    if (!attachSessId) {
+      const emptyEnvVars = findEmptyReferencedEnvVars(rawSessionCaps, session.envVars);
+      if (emptyEnvVars.length > 0) {
+        notification.warning({
+          title: i18n.t('emptyEnvVarsWarningTitle'),
+          description: i18n.t('emptyEnvVarsWarning', {varNames: emptyEnvVars.join(', ')}),
+          duration: 10,
+        });
+      }
+    }
     const interpolatedBeforeVendor = addCustomCaps(interpolateCapabilities(rawSessionCaps, session.envVars));
     const displayTemplateCaps = addCustomCaps(
       interpolateCapabilities(rawSessionCaps, session.envVars, {includeSecrets: false}),

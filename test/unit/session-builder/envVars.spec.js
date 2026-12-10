@@ -2,33 +2,42 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
-const {savedSettings, wdNewSession, downloadFileMock, readTextFromUploadedFilesMock, loadSessionFileIfOpenedMock} =
-  vi.hoisted(() => ({
-    savedSettings: new Map(),
-    wdNewSession: vi.fn(),
-    downloadFileMock: vi.fn(),
-    readTextFromUploadedFilesMock: vi.fn(),
-    loadSessionFileIfOpenedMock: vi.fn().mockResolvedValue(null),
-  }));
+const {
+  savedSettings,
+  wdNewSession,
+  wdAttachToSession,
+  downloadFileMock,
+  readTextFromUploadedFilesMock,
+  loadSessionFileIfOpenedMock,
+  notificationMock,
+} = vi.hoisted(() => ({
+  savedSettings: new Map(),
+  wdNewSession: vi.fn(),
+  wdAttachToSession: vi.fn(),
+  downloadFileMock: vi.fn(),
+  readTextFromUploadedFilesMock: vi.fn(),
+  loadSessionFileIfOpenedMock: vi.fn().mockResolvedValue(null),
+  notificationMock: {error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn()},
+}));
 
-vi.mock('../../app/common/renderer/utils/logger.js', () => ({
+vi.mock('../../../app/common/renderer/utils/logger.js', () => ({
   log: {debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn()},
 }));
-vi.mock('../../app/common/renderer/utils/notification.js', () => ({
-  notification: {error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn()},
+vi.mock('../../../app/common/renderer/utils/notification.js', () => ({
+  notification: notificationMock,
 }));
 vi.mock('i18next', () => ({
   default: {
     isInitialized: true,
     use: vi.fn().mockReturnThis(),
     init: vi.fn(),
-    t: (key) => key,
+    t: (key, opts) => (opts ? `${key}:${JSON.stringify(opts)}` : key),
   },
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({t: (key) => key}),
 }));
-vi.mock('../../app/common/renderer/polyfills.js', () => ({
+vi.mock('../../../app/common/renderer/polyfills.js', () => ({
   getSetting: vi.fn((key) => Promise.resolve(savedSettings.has(key) ? savedSettings.get(key) : null)),
   setSetting: vi.fn((key, value) => {
     savedSettings.set(key, value);
@@ -40,13 +49,13 @@ vi.mock('../../app/common/renderer/polyfills.js', () => ({
   localesPath: '',
   loadSessionFileIfOpened: loadSessionFileIfOpenedMock,
 }));
-vi.mock('../../app/common/renderer/lib/appium/session-starter.js', () => ({
+vi.mock('../../../app/common/renderer/lib/appium/session-starter.js', () => ({
   default: {
     newSession: wdNewSession,
-    attachToSession: vi.fn(),
+    attachToSession: wdAttachToSession,
   },
 }));
-vi.mock('../../app/common/renderer/utils/file-handling.js', () => ({
+vi.mock('../../../app/common/renderer/utils/file-handling.js', () => ({
   downloadFile: downloadFileMock,
   readTextFromUploadedFiles: readTextFromUploadedFilesMock,
 }));
@@ -78,22 +87,27 @@ describe('SessionBuilder environment variables', function () {
   let EnvironmentVariables;
 
   beforeAll(async () => {
-    actions = await import('../../app/common/renderer/actions/SessionBuilder.js');
-    inspectorActions = await import('../../app/common/renderer/actions/SessionInspector.js');
-    builderReducer = (await import('../../app/common/renderer/reducers/SessionBuilder.js')).default;
-    inspectorReducer = (await import('../../app/common/renderer/reducers/SessionInspector.js')).default;
+    actions = await import('../../../app/common/renderer/actions/SessionBuilder.js');
+    inspectorActions = await import('../../../app/common/renderer/actions/SessionInspector.js');
+    builderReducer = (await import('../../../app/common/renderer/reducers/SessionBuilder.js')).default;
+    inspectorReducer = (await import('../../../app/common/renderer/reducers/SessionInspector.js')).default;
     EnvironmentVariables = (
-      await import('../../app/common/renderer/components/SessionBuilder/EnvironmentVariablesTab/EnvironmentVariables.jsx')
+      await import('../../../app/common/renderer/components/SessionBuilder/EnvironmentVariablesTab/EnvironmentVariables.jsx')
     ).default;
   }, 60_000);
 
   beforeEach(() => {
     savedSettings.clear();
     wdNewSession.mockReset();
+    wdAttachToSession.mockReset();
     downloadFileMock.mockReset();
     readTextFromUploadedFilesMock.mockReset();
     loadSessionFileIfOpenedMock.mockReset();
     loadSessionFileIfOpenedMock.mockResolvedValue(null);
+    notificationMock.error.mockReset();
+    notificationMock.info.mockReset();
+    notificationMock.success.mockReset();
+    notificationMock.warning.mockReset();
   });
 
   it('adds, updates, and removes environment variables while marking session dirty', function () {
@@ -223,6 +237,7 @@ describe('SessionBuilder environment variables', function () {
 
     expect(started).toBe(true);
     expect(wdNewSession).toHaveBeenCalledTimes(1);
+    expect(notificationMock.warning).not.toHaveBeenCalled();
 
     // WebDriver receives fully interpolated capabilities (plus custom iOS cap derived from interpolated platformName)
     const sentCaps = wdNewSession.mock.calls[0][1];
@@ -245,6 +260,34 @@ describe('SessionBuilder environment variables', function () {
       'appium:app': 'https://builds.example.com/app.ipa',
       'appium:nested': {org: '${XCODE_ORG_ID}', env: 'builds.example.com'},
     });
+  });
+
+  it('keeps placeholders and warns when starting a session referencing empty environment variables', async function () {
+    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
+    wdNewSession.mockResolvedValue({capabilities: {platformName: 'iOS'}});
+
+    const caps = [
+      {id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
+      {id: 'c2', type: 'text', name: 'appium:xcodeOrgId', value: '${XCODE_ORG_ID}', enabled: true},
+    ];
+    const envVars = [
+      {id: 'e1', name: 'XCODE_ORG_ID', value: '', isSecret: true},
+      {id: 'e2', name: 'UNUSED_EMPTY', value: '', isSecret: true},
+    ];
+
+    store.run(actions.setCapsAndServer(store.getBuilder().server, 'remote', caps, 'u-empty', 'Imported iOS', envVars));
+    expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
+
+    // Placeholder is preserved rather than silently replaced with ""
+    expect(wdNewSession.mock.calls[0][1]['appium:xcodeOrgId']).toBe('${XCODE_ORG_ID}');
+    expect(notificationMock.warning).toHaveBeenCalledTimes(1);
+    expect(notificationMock.warning).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'emptyEnvVarsWarningTitle',
+        description: expect.stringContaining('XCODE_ORG_ID'),
+      }),
+    );
+    expect(notificationMock.warning.mock.calls[0][0].description).not.toContain('UNUSED_EMPTY');
   });
 
   it('preserves vendor-mutated capabilities in displaySessionCaps while keeping secret placeholders redacted', async function () {
@@ -302,25 +345,31 @@ describe('SessionBuilder environment variables', function () {
     });
   });
 
-  it('masks secret environment variable values in session capability responses for Session Info and Commands tab', async function () {
+  it('masks secret environment variable values in session capability responses without mangling unrelated values', async function () {
     const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     const envVars = [
       {id: 'e1', name: 'XCODE_ORG_ID', value: 'SECRET_TEAM_ID', isSecret: true},
-      {id: 'e2', name: 'APP_ENV', value: 'staging', isSecret: false},
+      {id: 'e2', name: 'DEVICE_ORDER', value: '1', isSecret: true},
+      {id: 'e3', name: 'APP_TOKEN', value: 'tok-999', isSecret: true},
+      {id: 'e4', name: 'APP_ENV', value: 'staging', isSecret: false},
     ];
     const mockDriver = {
       capabilities: {platformName: 'iOS'},
       getAppiumSessionCapabilities: vi.fn().mockResolvedValue({
         capabilities: {
           platformName: 'iOS',
+          platformVersion: '15.1',
+          'appium:deviceOrder': '1',
           'appium:xcodeOrgId': 'SECRET_TEAM_ID',
-          'appium:app': 'https://staging.example.com/app.ipa',
+          app: 'https://staging.example.com/v1/tok-999/app.ipa',
         },
       }),
       getSession: vi.fn().mockResolvedValue({
         platformName: 'iOS',
+        platformVersion: '15.1',
+        'appium:deviceOrder': '1',
         'appium:xcodeOrgId': 'SECRET_TEAM_ID',
-        'appium:app': 'https://staging.example.com/app.ipa',
+        app: 'https://staging.example.com/v1/tok-999/app.ipa',
       }),
       status: vi.fn().mockResolvedValue({
         build: {version: 'SECRET_TEAM_ID'},
@@ -328,57 +377,50 @@ describe('SessionBuilder environment variables', function () {
     };
     wdNewSession.mockResolvedValue(mockDriver);
 
-    store.run(
-      actions.setCapsAndServer(
-        store.getBuilder().server,
-        'remote',
-        [{id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true}],
-        'u-info',
-        'Info',
-        envVars,
-      ),
-    );
+    const requestCaps = [
+      {id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
+      {id: 'c2', type: 'text', name: 'appium:xcodeOrgId', value: '${XCODE_ORG_ID}', enabled: true},
+      {id: 'c3', type: 'text', name: 'appium:deviceOrder', value: '${DEVICE_ORDER}', enabled: true},
+      {
+        id: 'c4',
+        type: 'text',
+        name: 'appium:app',
+        value: 'https://${APP_ENV}.example.com/v1/${APP_TOKEN}/app.ipa',
+        enabled: true,
+      },
+    ];
+    store.run(actions.setCapsAndServer(store.getBuilder().server, 'remote', requestCaps, 'u-info', 'Info', envVars));
     expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
+
+    const expectedMaskedCaps = {
+      platformName: 'iOS',
+      platformVersion: '15.1',
+      'appium:deviceOrder': '${DEVICE_ORDER}',
+      'appium:xcodeOrgId': '${XCODE_ORG_ID}',
+      app: 'https://staging.example.com/v1/${APP_TOKEN}/app.ipa',
+    };
 
     vi.stubGlobal('window', {dispatchEvent: vi.fn()});
     try {
       // Session Info primary path: getAppiumSessionCapabilities
       await store.run(inspectorActions.getFlatSessionCaps());
-      expect(store.getInspector().flatSessionCaps).toEqual({
-        platformName: 'iOS',
-        'appium:xcodeOrgId': '${XCODE_ORG_ID}',
-        'appium:app': 'https://staging.example.com/app.ipa',
-      });
+      expect(store.getInspector().flatSessionCaps).toEqual(expectedMaskedCaps);
 
       // Session Info Appium 4 fallback path: getSession
       mockDriver.getAppiumSessionCapabilities.mockRejectedValueOnce(new Error('unsupported'));
       await store.run(inspectorActions.getFlatSessionCaps());
-      expect(store.getInspector().flatSessionCaps).toEqual({
-        platformName: 'iOS',
-        'appium:xcodeOrgId': '${XCODE_ORG_ID}',
-        'appium:app': 'https://staging.example.com/app.ipa',
-      });
+      expect(store.getInspector().flatSessionCaps).toEqual(expectedMaskedCaps);
 
       // Commands tab direct invocations of getAppiumSessionCapabilities / getSession
       const capsCmdRes = await store.run(
         inspectorActions.applyClientMethod({methodName: 'getAppiumSessionCapabilities', args: [], skipRefresh: true}),
       );
-      expect(capsCmdRes).toEqual({
-        capabilities: {
-          platformName: 'iOS',
-          'appium:xcodeOrgId': '${XCODE_ORG_ID}',
-          'appium:app': 'https://staging.example.com/app.ipa',
-        },
-      });
+      expect(capsCmdRes).toEqual({capabilities: expectedMaskedCaps});
 
       const sessionCmdRes = await store.run(
         inspectorActions.applyClientMethod({methodName: 'getSession', args: [], skipRefresh: true}),
       );
-      expect(sessionCmdRes).toEqual({
-        platformName: 'iOS',
-        'appium:xcodeOrgId': '${XCODE_ORG_ID}',
-        'appium:app': 'https://staging.example.com/app.ipa',
-      });
+      expect(sessionCmdRes).toEqual(expectedMaskedCaps);
 
       // Unrelated commands are not altered
       const statusRes = await store.run(

@@ -287,9 +287,11 @@ export function applyClientMethod(params) {
       });
     }
     window.dispatchEvent(new Event('resize'));
-    return SESSION_CAPS_METHODS.has(params.methodName)
-      ? maskSecretValues(commandRes, getState().builder?.envVars)
-      : commandRes;
+    if (SESSION_CAPS_METHODS.has(params.methodName)) {
+      const state = getState();
+      return maskSecretValues(commandRes, state.builder?.envVars, state.inspector?.sessionCaps);
+    }
+    return commandRes;
   };
 }
 
