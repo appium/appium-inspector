@@ -82,6 +82,7 @@ export default class InspectorDriver {
       skipRefresh = false, // Optional. Do we want the updated source and screenshot?
       skipScreenshot = false, // Optional. Do we want to skip getting screenshot alone?
       preferSourceFirst = false, // Optional. Do we request the source before the other refresh requests?
+      includeWindowHandles = false,
       appMode = APP_MODE.NATIVE, // Optional. Whether we're in a native or hybrid mode
     } = params;
 
@@ -113,6 +114,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          includeWindowHandles,
           appMode,
         });
       } else {
@@ -123,6 +125,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          includeWindowHandles,
           appMode,
         });
       }
@@ -139,7 +142,16 @@ export default class InspectorDriver {
     return res;
   }
 
-  async executeMethod({elementId, methodName, args, skipRefresh, skipScreenshot, preferSourceFirst, appMode}) {
+  async executeMethod({
+    elementId,
+    methodName,
+    args,
+    skipRefresh,
+    skipScreenshot,
+    preferSourceFirst,
+    includeWindowHandles,
+    appMode,
+  }) {
     let cachedEl;
     let res = {};
     if (!Array.isArray(args) && args !== undefined) {
@@ -180,7 +192,9 @@ export default class InspectorDriver {
       }
     }
 
-    const refreshUpdate = skipRefresh ? {} : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst);
+    const refreshUpdate = skipRefresh
+      ? {}
+      : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst, includeWindowHandles);
 
     return {
       ...cachedEl,
@@ -189,7 +203,7 @@ export default class InspectorDriver {
     };
   }
 
-  async handleRefresh(skipScreenshot, appMode, preferSourceFirst) {
+  async handleRefresh(skipScreenshot, appMode, preferSourceFirst, includeWindowHandles) {
     // Give the source/screenshot time to change
     await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MILLIS));
 
@@ -200,20 +214,48 @@ export default class InspectorDriver {
     const screenshotPromise = skipScreenshot ? {} : this.getScreenshotUpdate();
     const windowSizePromise = this.getWindowUpdate(platformName, automationName);
     const sourcePromise = earlySourcePromise ?? this.getSourceUpdate();
+    const isHybrid = appMode === APP_MODE.WEB_HYBRID;
+    const earlyWindowHandleUpdate = includeWindowHandles && !isHybrid ? this.getWindowHandlesUpdate() : undefined;
     const [screenshotUpdate, windowSizeUpdate, sourceUpdate] = await Promise.all([
       screenshotPromise,
       windowSizePromise,
       sourcePromise,
     ]);
     // only do context updates if user has selected web/hybrid mode (takes forever)
-    const contextUpdate =
-      appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
+    const contextUpdate = isHybrid ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
+    // Hybrid context discovery can temporarily change contexts. Start the window
+    // lookup after it restores the active context, without holding up the refresh.
+    const windowHandleUpdate =
+      earlyWindowHandleUpdate ?? (includeWindowHandles ? this.getWindowHandlesUpdate() : undefined);
     return {
       ...contextUpdate,
       ...sourceUpdate,
       ...screenshotUpdate,
       ...windowSizeUpdate,
+      ...(windowHandleUpdate && {windowHandleUpdate}),
     };
+  }
+
+  async getWindowHandlesUpdate() {
+    if (typeof this.driver.getWindowHandles !== 'function') {
+      return {unavailable: true, unsupported: true};
+    }
+
+    // The current handle is optional. Start both requests together, but only
+    // wait for the current handle if the driver returned a non-empty list.
+    const current = Promise.resolve()
+      .then(() => this.driver.getWindowHandle())
+      .catch(() => undefined);
+    try {
+      const handles = await this.driver.getWindowHandles();
+      if (!Array.isArray(handles)) {
+        return {unavailable: true};
+      }
+      return {handles, currentHandle: handles.length ? await current : undefined};
+    } catch (error) {
+      const unsupported = ['unknown command', 'unsupported operation', 'unknown method'].includes(error?.name);
+      return {unavailable: true, unsupported};
+    }
   }
 
   async fetchElements({strategy, selector}) {
