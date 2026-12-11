@@ -107,6 +107,8 @@ describe('utils/locator-generation/simple.ts', function () {
       expect(areAttrAndValueUnique('name', 'Line 1\\nLine 2', oneMatchDoc)).toBe(true);
       const twoMatchesDoc = xmlToDOM(`<root><node name='Line 1&#10;Line 2'/><node name='Line 1&#10;Line 2'/></root>`);
       expect(areAttrAndValueUnique('name', 'Line 1\\nLine 2', twoMatchesDoc)).toBe(false);
+      const backslashDoc = xmlToDOM(`<root><node name='C:\\new'/><node name='C:'/></root>`);
+      expect(areAttrAndValueUnique('name', 'C:\\new', backslashDoc)).toBe(true);
     });
   });
 

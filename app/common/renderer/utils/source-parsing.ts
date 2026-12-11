@@ -10,15 +10,6 @@ export const xmlToDOM = (string: string) => domParser.parseFromString(string, MI
 export const domToXML = (dom: Node) => xmlSerializer.serializeToString(dom);
 
 /**
- * Show the newlines of an attribute value as '\n', as the source tree does,
- * so that a copied value can be pasted into code as is
- *
- * @param value attribute value from the source
- * @returns the value as the source tree shows it
- */
-export const formatAttrValue = (value: string) => value.replace(/\n/g, '\\n');
-
-/**
  * Get the child nodes of a Node object
  *
  * @param domNode
@@ -73,7 +64,8 @@ export function xmlToJSON(sourceXML: string): SourceNode | EmptySource {
   const translateRecursively = (domNode: Element, parentPath = '', index: number | null = null): SourceNode => {
     const attributes: Record<string, string> = {};
     for (const attr of Array.from(domNode.attributes)) {
-      attributes[attr.name] = formatAttrValue(attr.value);
+      // it should be show new line character(\n) in GUI
+      attributes[attr.name] = attr.value.replace(/(\n)/gm, '\\n');
     }
 
     // Dot Separated path of indices
