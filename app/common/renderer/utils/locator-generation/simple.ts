@@ -128,8 +128,11 @@ export function areAttrAndValueUnique(
     return false;
   }
   // if node exists, that means xmlToDOM was called, which already validates attribute names,
-  // so the attribute name is safe to use directly.
-  // The source tree shows newlines as '\n' (see xmlToJSON), so the value is also checked
+  // so the attribute name is safe to use directly
+  if (!attrValue.includes('\\n')) {
+    return isXpathUnique(`//*[@${trimmedAttrName}=$attrValue]`, {variables: {attrValue}, node});
+  }
+  // The source tree shows newlines as '\n' (see xmlToJSON), so such a value is also checked
   // with the newlines it stands for
   const sourceValue = attrValue.replace(/\\n/g, '\n');
   return isXpathUnique(`//*[@${trimmedAttrName}=$attrValue or @${trimmedAttrName}=$sourceValue]`, {
