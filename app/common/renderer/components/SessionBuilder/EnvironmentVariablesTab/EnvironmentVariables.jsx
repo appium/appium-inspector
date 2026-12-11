@@ -41,8 +41,8 @@ const EnvironmentVariables = ({envVars = [], addEnvVar, removeEnvVar, setEnvVarP
     previousCountRef.current = envVars.length;
   }, [envVars.length]);
 
-  const handlePressEnter = (isLast) => {
-    if (isLast) {
+  const handlePressEnter = (isLast, name) => {
+    if (isLast && typeof name === 'string' && name.trim()) {
       addEnvVar();
     }
   };
@@ -83,7 +83,7 @@ const EnvironmentVariables = ({envVars = [], addEnvVar, removeEnvVar, setEnvVarP
                   placeholder={t('Value')}
                   value={envVar.value}
                   onChange={(e) => setEnvVarParam(envVar.id, 'value', e.target.value)}
-                  onPressEnter={() => handlePressEnter(isLast)}
+                  onPressEnter={() => handlePressEnter(isLast, envVar.name)}
                   className={styles.envVarBoxFont}
                 />
               </Form.Item>

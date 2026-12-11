@@ -355,7 +355,7 @@
   "Environment Variables": "Environment Variables",
   "environmentVariablesDescription": "Define variables to reference in capability values using {{placeholder}} syntax. Variables are saved with each capability set. Secret values are masked in the UI and omitted when exporting sessions or generating code.",
   "duplicateEnvVarNameError": "A variable with the same name already exists",
-  "secretEnvVarTooltip": "Mask value in the UI and omit it from exported session files and generated code",
+  "secretEnvVarTooltip": "Mask value in the UI, session info, commands, and error messages, and omit it from exported session files and generated code (values are still stored locally in plain text with saved sessions)",
   "emptyEnvVarsWarningTitle": "Empty Environment Variables",
   "emptyEnvVarsWarning": "The following referenced environment variables have empty values and were not substituted: {{varNames}}"
 }

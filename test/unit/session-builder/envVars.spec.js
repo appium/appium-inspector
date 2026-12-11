@@ -9,6 +9,7 @@ const {
   downloadFileMock,
   readTextFromUploadedFilesMock,
   loadSessionFileIfOpenedMock,
+  logMock,
   notificationMock,
 } = vi.hoisted(() => ({
   savedSettings: new Map(),
@@ -17,11 +18,12 @@ const {
   downloadFileMock: vi.fn(),
   readTextFromUploadedFilesMock: vi.fn(),
   loadSessionFileIfOpenedMock: vi.fn().mockResolvedValue(null),
+  logMock: {debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn()},
   notificationMock: {error: vi.fn(), info: vi.fn(), success: vi.fn(), warning: vi.fn()},
 }));
 
 vi.mock('../../../app/common/renderer/utils/logger.js', () => ({
-  log: {debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn()},
+  log: logMock,
 }));
 vi.mock('../../../app/common/renderer/utils/notification.js', () => ({
   notification: notificationMock,
@@ -104,6 +106,10 @@ describe('SessionBuilder environment variables', function () {
     readTextFromUploadedFilesMock.mockReset();
     loadSessionFileIfOpenedMock.mockReset();
     loadSessionFileIfOpenedMock.mockResolvedValue(null);
+    logMock.debug.mockReset();
+    logMock.error.mockReset();
+    logMock.info.mockReset();
+    logMock.warn.mockReset();
     notificationMock.error.mockReset();
     notificationMock.info.mockReset();
     notificationMock.success.mockReset();
@@ -288,6 +294,75 @@ describe('SessionBuilder environment variables', function () {
       }),
     );
     expect(notificationMock.warning.mock.calls[0][0].description).not.toContain('UNUSED_EMPTY');
+  });
+
+  it('masks secret values in error notifications and logs when newSession fails', async function () {
+    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
+    const serverErr = Object.assign(
+      new Error('Could not download https://user:super-secret-pass@builds.example.com/v1/app.apk on iOS 15.1 (401)'),
+      {
+        data: JSON.stringify({
+          value: {
+            message:
+              'Unable to download https://user:super-secret-pass@builds.example.com/v1/app.apk on iOS 15.1 (401)',
+          },
+        }),
+      },
+    );
+    wdNewSession.mockRejectedValue(serverErr);
+
+    const caps = [
+      {id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
+      {id: 'c2', type: 'text', name: 'appium:deviceOrder', value: '${DEVICE_ORDER}', enabled: true},
+      {
+        id: 'c3',
+        type: 'text',
+        name: 'appium:app',
+        value: 'https://user:${PASS}@builds.example.com/v1/app.apk',
+        enabled: true,
+      },
+    ];
+    const envVars = [
+      {id: 'e1', name: 'PASS', value: 'super-secret-pass', isSecret: true},
+      {id: 'e2', name: 'DEVICE_ORDER', value: '1', isSecret: true},
+    ];
+
+    store.run(actions.setCapsAndServer(store.getBuilder().server, 'remote', caps, 'u-fail', 'Fail Session', envVars));
+    expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(false);
+
+    expect(logMock.error).toHaveBeenCalledTimes(1);
+    const loggedError = logMock.error.mock.calls[0][0];
+    expect(loggedError).toBe('Unable to download https://user:${PASS}@builds.example.com/v1/app.apk on iOS 15.1 (401)');
+    expect(loggedError).not.toContain('super-secret-pass');
+
+    expect(notificationMock.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: 'Unable to download https://user:${PASS}@builds.example.com/v1/app.apk on iOS 15.1 (401)',
+        duration: 0,
+      }),
+    );
+  });
+
+  it('drops blank-name environment variable rows on saveSession', async function () {
+    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
+    await store.run(
+      actions.saveSession({
+        server: store.getBuilder().server,
+        serverType: 'remote',
+        caps: [{id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true}],
+        envVars: [
+          {id: 'e1', name: 'VALID', value: '123', isSecret: true},
+          {id: 'e2', name: '', value: 'ignored', isSecret: true},
+          {id: 'e3', name: '   ', value: 'also-ignored', isSecret: false},
+        ],
+        name: 'Filtered EnvVars',
+      }),
+    );
+
+    expect(store.getBuilder().savedSessions[0].envVars).toEqual([
+      {id: 'e1', name: 'VALID', value: '123', isSecret: true},
+    ]);
+    expect(store.getBuilder().envVars).toEqual([{id: 'e1', name: 'VALID', value: '123', isSecret: true}]);
   });
 
   it('preserves vendor-mutated capabilities in displaySessionCaps while keeping secret placeholders redacted', async function () {
@@ -535,5 +610,72 @@ describe('SessionBuilder environment variables', function () {
     expect(html).toContain('id="envVarName_pub-1"');
     expect(html).toContain('value="staging"');
     expect(html).toContain('id="btnAddEnvVar"');
+  });
+
+  it('only adds a new row on Enter in the last row when the row has a non-empty name', async function () {
+    const pressEnterHandlers = [];
+    vi.resetModules();
+    const Passthrough = ({children}) => children ?? null;
+    const MockInput = (props) => {
+      if (props.onPressEnter) {
+        pressEnterHandlers.push({id: props.id, onPressEnter: props.onPressEnter});
+      }
+      return null;
+    };
+    MockInput.Password = MockInput;
+    const MockForm = Passthrough;
+    MockForm.Item = Passthrough;
+
+    vi.doMock('antd', () => ({
+      Button: Passthrough,
+      Checkbox: Passthrough,
+      Col: Passthrough,
+      Form: MockForm,
+      Input: MockInput,
+      Popconfirm: Passthrough,
+      Row: Passthrough,
+      Space: Passthrough,
+      Tooltip: Passthrough,
+    }));
+
+    try {
+      const IsolatedEnvVars = (
+        await import('../../../app/common/renderer/components/SessionBuilder/EnvironmentVariablesTab/EnvironmentVariables.jsx')
+      ).default;
+
+      const addEnvVar = vi.fn();
+      renderToStaticMarkup(
+        createElement(IsolatedEnvVars, {
+          envVars: [
+            {id: 'r1', name: 'NAMED', value: 'v1', isSecret: true},
+            {id: 'r2', name: '   ', value: '', isSecret: true},
+          ],
+          addEnvVar,
+          removeEnvVar: vi.fn(),
+          setEnvVarParam: vi.fn(),
+        }),
+      );
+
+      // Non-last row and blank-name last row must not add a new row on Enter
+      pressEnterHandlers.find((h) => h.id === 'envVarValue_r1').onPressEnter();
+      pressEnterHandlers.find((h) => h.id === 'envVarValue_r2').onPressEnter();
+      expect(addEnvVar).not.toHaveBeenCalled();
+
+      // Named last row adds a new row on Enter
+      pressEnterHandlers.length = 0;
+      renderToStaticMarkup(
+        createElement(IsolatedEnvVars, {
+          envVars: [{id: 'r3', name: 'READY', value: 'val', isSecret: false}],
+          addEnvVar,
+          removeEnvVar: vi.fn(),
+          setEnvVarParam: vi.fn(),
+        }),
+      );
+      pressEnterHandlers.find((h) => h.id === 'envVarValue_r3').onPressEnter();
+      expect(addEnvVar).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('antd');
+      vi.resetModules();
+    }
   });
 });

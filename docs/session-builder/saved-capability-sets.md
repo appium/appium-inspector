@@ -40,7 +40,8 @@ Inspector and automatically adds them to the list of saved capability sets.
     Exported `.appiumsession` files include any environment variables defined for the capability
     set, with **Secret** variable values cleared to avoid leaking credentials. After importing a
     shared session file, open the [Environment Variables tab](./environment-variables.md) to fill
-    in those empty values before starting a session.
+    in those empty values before starting a session. Older Appium Inspector releases ignore the
+    optional `envVars` field in v2 session files and send `${VAR_NAME}` placeholders literally.
 
 !!! tip
 

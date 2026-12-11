@@ -1,12 +1,11 @@
 import type {EnvVar} from '../types/session.js';
-import {isEqual, isPlainObject, omit} from './common.js';
+import {isPlainObject, omit} from './common.js';
 import {getRandomId} from './other.js';
 
 export type {EnvVar};
 
-// Matches `${VAR_NAME}` placeholders without nested braces
-const ENV_VAR_PATTERN = /\$\{([^{}]+)\}/g;
-const APPIUM_PREFIX = 'appium:';
+/** Matches `${VAR_NAME}` placeholders without nested braces. */
+export const ENV_VAR_PATTERN = /\$\{([^{}]+)\}/g;
 
 /** A normalized environment variable entry in the Session Builder state, always having a UI id. */
 export interface NormalizedEnvVar extends EnvVar {
@@ -21,25 +20,30 @@ export interface EnvVarInput {
   isSecret?: unknown;
 }
 
+/**
+ * Options controlling capability placeholder interpolation.
+ */
 export interface InterpolateOptions {
+  /**
+   * When `true` (default), both secret and non-secret variable placeholders are substituted
+   * with their resolved values. When `false`, secret `${VAR_NAME}` placeholders are left
+   * intact while non-secret variables are still substituted (used for display-safe templates).
+   */
   includeSecrets?: boolean;
 }
 
-interface EffectiveEnvVar {
+/** Resolved effective value and secret flag for a single environment variable name. */
+export interface EffectiveEnvVar {
   value: string;
   isSecret: boolean;
 }
 
-interface SecretMasker {
-  valueToPlaceholder: Map<string, string>;
-  secretByName: Map<string, string>;
-  allEnvMap: Map<string, string>;
-  nonSecretEnvMap: Map<string, string>;
-}
-
 /**
- * Normalizes raw environment variable entries into a consistent array shape
- * with unique ids and explicit string/boolean fields.
+ * Normalizes raw environment variable entries into a consistent array shape with unique UI ids
+ * and explicit string/boolean fields. Entries with empty or whitespace-only names are dropped.
+ *
+ * @param envVars raw environment variable entries (e.g. from settings, session files, or UI state)
+ * @returns normalized environment variable entries with non-empty names
  */
 export function normalizeEnvVars(envVars: unknown = []): NormalizedEnvVar[] {
   if (!Array.isArray(envVars)) {
@@ -47,19 +51,55 @@ export function normalizeEnvVars(envVars: unknown = []): NormalizedEnvVar[] {
   }
   return envVars
     .filter((envVar): envVar is Record<string, unknown> => isPlainObject(envVar))
+    .filter((envVar) => typeof envVar.name === 'string' && envVar.name.trim().length > 0)
     .map((envVar) => ({
       id: typeof envVar.id === 'string' && envVar.id.length > 0 ? envVar.id : getRandomId(),
-      name: typeof envVar.name === 'string' ? envVar.name : '',
+      name: envVar.name as string,
       value: stringifyEnvVarValue(envVar.value),
       isSecret: typeof envVar.isSecret === 'boolean' ? envVar.isSecret : true,
     }));
 }
 
 /**
+ * Collects the effective value and secret flag for each trimmed variable name.
+ * When duplicate names exist, the first non-empty value wins so a trailing blank row
+ * (such as an added row or cleared secret entry) cannot silently blank out a defined value.
+ *
+ * @param envVars environment variable entries to resolve
+ * @returns map from trimmed variable name to its effective value and secret flag
+ */
+export function collectEffectiveEnvVars(envVars: readonly EnvVarInput[] = []): Map<string, EffectiveEnvVar> {
+  const effective = new Map<string, EffectiveEnvVar>();
+  if (!Array.isArray(envVars)) {
+    return effective;
+  }
+  for (const envVar of envVars) {
+    if (!isPlainObject(envVar) || typeof envVar.name !== 'string') {
+      continue;
+    }
+    const trimmedName = envVar.name.trim();
+    if (!trimmedName) {
+      continue;
+    }
+    const value = stringifyEnvVarValue(envVar.value);
+    const isSecret = envVar.isSecret !== false;
+    const existing = effective.get(trimmedName);
+    if (!existing || (existing.value === '' && value !== '')) {
+      effective.set(trimmedName, {value, isSecret});
+    }
+  }
+  return effective;
+}
+
+/**
  * Builds a lookup map of trimmed variable names to their non-empty string values.
  * Empty values are skipped so placeholders (e.g. cleared secrets from imported
  * `.appiumsession` files) stay visible instead of silently resolving to `""`.
- * Using a Map avoids prototype property collisions (e.g. `toString`, `__proto__`).
+ * Using a `Map` avoids prototype property collisions (e.g. `toString`, `__proto__`).
+ *
+ * @param envVars environment variable entries
+ * @param options interpolation options (`includeSecrets` controls whether secret values are included)
+ * @returns map from trimmed variable name to non-empty string value
  */
 export function buildEnvVarMap(
   envVars: readonly EnvVarInput[] = [],
@@ -80,8 +120,12 @@ export function buildEnvVarMap(
 }
 
 /**
- * Replaces `${VAR_NAME}` placeholders in a single string using a pre-built Map.
+ * Replaces `${VAR_NAME}` placeholders in a single string using a pre-built lookup map.
  * Unmatched placeholders are kept verbatim, and substituted values are not re-evaluated.
+ *
+ * @param value input string that may contain `${VAR_NAME}` placeholders
+ * @param envMap lookup map from trimmed variable name to replacement value
+ * @returns interpolated string
  */
 export function interpolateEnvVarsInString(value: string, envMap: ReadonlyMap<string, string>): string {
   if (typeof value !== 'string' || envMap.size === 0) {
@@ -94,8 +138,38 @@ export function interpolateEnvVarsInString(value: string, envMap: ReadonlyMap<st
 }
 
 /**
+ * Recursively transforms all string leaves inside plain objects and arrays without
+ * mutating the input value. Non-string primitives and non-plain objects are returned as-is.
+ *
+ * @param value arbitrary capability or JSON-like value to traverse
+ * @param mapper transformation applied to every string leaf
+ * @returns cloned structure with mapped string leaves
+ */
+export function mapStringValues<T>(value: T, mapper: (str: string) => string): T {
+  if (typeof value === 'string') {
+    return mapper(value) as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => mapStringValues(item, mapper)) as T;
+  }
+  if (isPlainObject(value)) {
+    const result: Record<string, unknown> = {};
+    for (const [key, nestedValue] of Object.entries(value)) {
+      result[key] = mapStringValues(nestedValue, mapper);
+    }
+    return result as T;
+  }
+  return value;
+}
+
+/**
  * Recursively interpolates `${VAR_NAME}` placeholders across a capabilities object
  * without mutating the input object.
+ *
+ * @param caps capabilities object (non-plain-object inputs are returned unchanged)
+ * @param envVars environment variable entries
+ * @param options interpolation options (`includeSecrets` defaults to `true`)
+ * @returns new capabilities object with resolved string values
  */
 export function interpolateCapabilities<T>(
   caps: T,
@@ -106,12 +180,16 @@ export function interpolateCapabilities<T>(
     return caps;
   }
   const envMap = buildEnvVarMap(envVars, {includeSecrets});
-  return interpolateValue(caps, envMap) as T;
+  return mapStringValues(caps, (str) => interpolateEnvVarsInString(str, envMap));
 }
 
 /**
  * Returns the unique trimmed names of defined environment variables whose effective
  * value is empty (`""`) and that are referenced via `${VAR_NAME}` in `caps`.
+ *
+ * @param caps raw capabilities object to inspect for `${VAR_NAME}` placeholders
+ * @param envVars environment variable entries
+ * @returns unique variable names in first-seen order
  */
 export function findEmptyReferencedEnvVars(caps: unknown, envVars: readonly EnvVarInput[] = []): string[] {
   if (!isPlainObject(caps)) {
@@ -127,14 +205,25 @@ export function findEmptyReferencedEnvVars(caps: unknown, envVars: readonly EnvV
     return [];
   }
   const referenced = new Set<string>();
-  collectEmptyReferencedVars(caps, emptyVarNames, referenced);
+  mapStringValues(caps, (str) => {
+    for (const match of str.matchAll(ENV_VAR_PATTERN)) {
+      const trimmedName = match[1].trim();
+      if (emptyVarNames.has(trimmedName)) {
+        referenced.add(trimmedName);
+      }
+    }
+    return str;
+  });
   return [...referenced];
 }
 
 /**
  * Prepares environment variables for `.appiumsession` export.
- * Strips internal UI ids and clears values of secret variables so secrets are
- * never written to exported files while preserving their names as placeholders.
+ * Drops blank-name rows, strips internal UI ids, and clears values of secret variables
+ * so secrets are never written to exported files while preserving their names as placeholders.
+ *
+ * @param envVars environment variable entries to serialize
+ * @returns sanitized environment variable entries without `id`
  */
 export function prepareEnvVarsForExport(envVars: unknown = []): Omit<EnvVar, 'id'>[] {
   if (!Array.isArray(envVars)) {
@@ -142,11 +231,12 @@ export function prepareEnvVarsForExport(envVars: unknown = []): Omit<EnvVar, 'id
   }
   return envVars
     .filter((envVar): envVar is Record<string, unknown> => isPlainObject(envVar))
+    .filter((envVar) => typeof envVar.name === 'string' && envVar.name.trim().length > 0)
     .map((envVar) => {
       const cleaned = omit(envVar, 'id');
       const isSecret = typeof cleaned.isSecret === 'boolean' ? cleaned.isSecret : true;
       return {
-        name: typeof cleaned.name === 'string' ? cleaned.name : '',
+        name: cleaned.name as string,
         value: isSecret ? '' : stringifyEnvVarValue(cleaned.value),
         isSecret,
       };
@@ -155,6 +245,9 @@ export function prepareEnvVarsForExport(envVars: unknown = []): Omit<EnvVar, 'id
 
 /**
  * Returns the set of trimmed environment variable names that appear more than once.
+ *
+ * @param envVars environment variable entries to check
+ * @returns set of duplicated trimmed variable names
  */
 export function findDuplicateEnvVarNames(envVars: readonly EnvVarInput[] = []): Set<string> {
   const seen = new Set<string>();
@@ -179,49 +272,6 @@ export function findDuplicateEnvVarNames(envVars: readonly EnvVarInput[] = []): 
   return duplicates;
 }
 
-/**
- * Recursively masks non-empty secret environment variable values in a response
- * or capability object without mutating the input.
- *
- * When `templateCaps` is provided, strings corresponding to a capability that
- * actually referenced `${SECRET}` placeholders have those secret occurrences
- * restored/masked. For all other strings (such as server-echoed capabilities
- * without placeholder context), only exact whole-string matches are masked so
- * short or common secret values (e.g. `DEVICE_ORDER=1`) cannot mangle unrelated
- * values like `platformVersion: "15.1"`.
- */
-export function maskSecretValues<T>(
-  value: T,
-  envVars: readonly EnvVarInput[] = [],
-  templateCaps?: Record<string, unknown>,
-): T {
-  const masker = buildSecretMasker(envVars);
-  if (!masker) {
-    return value;
-  }
-  return maskWithTemplate(value, templateCaps, masker) as T;
-}
-
-/**
- * Produces display-safe capabilities from the vendor-mutated `finalCaps`:
- * - Keeps every key added or updated by cloud vendors (e.g. `sauce:options.name`,
- *   `appium:uiautomator2ServerInstallTimeout`) while masking secret values safely.
- * - Preserves exact `${SECRET}` placeholders from `templateCaps` wherever `finalCaps`
- *   still matches `interpolatedBeforeVendor`.
- */
-export function redactSessionCaps<T>(
-  finalCaps: T,
-  templateCaps: unknown,
-  interpolatedBeforeVendor: unknown,
-  envVars: readonly EnvVarInput[] = [],
-): T {
-  if (!isPlainObject(finalCaps)) {
-    return finalCaps;
-  }
-  const masker = buildSecretMasker(envVars);
-  return redactNode(finalCaps, templateCaps, interpolatedBeforeVendor, masker) as T;
-}
-
 function stringifyEnvVarValue(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -230,202 +280,4 @@ function stringifyEnvVarValue(value: unknown): string {
     return String(value);
   }
   return '';
-}
-
-function collectEffectiveEnvVars(envVars: readonly EnvVarInput[] = []): Map<string, EffectiveEnvVar> {
-  const effective = new Map<string, EffectiveEnvVar>();
-  if (!Array.isArray(envVars)) {
-    return effective;
-  }
-  for (const envVar of envVars) {
-    if (!isPlainObject(envVar) || typeof envVar.name !== 'string') {
-      continue;
-    }
-    const trimmedName = envVar.name.trim();
-    if (!trimmedName) {
-      continue;
-    }
-    const value = stringifyEnvVarValue(envVar.value);
-    const isSecret = envVar.isSecret !== false;
-    effective.set(trimmedName, {value, isSecret});
-  }
-  return effective;
-}
-
-function interpolateValue(value: unknown, envMap: ReadonlyMap<string, string>): unknown {
-  if (typeof value === 'string') {
-    return interpolateEnvVarsInString(value, envMap);
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => interpolateValue(item, envMap));
-  }
-  if (isPlainObject(value)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, nestedValue] of Object.entries(value)) {
-      result[key] = interpolateValue(nestedValue, envMap);
-    }
-    return result;
-  }
-  return value;
-}
-
-function collectEmptyReferencedVars(value: unknown, emptyVarNames: ReadonlySet<string>, referenced: Set<string>): void {
-  if (typeof value === 'string') {
-    for (const match of value.matchAll(ENV_VAR_PATTERN)) {
-      const trimmedName = match[1].trim();
-      if (emptyVarNames.has(trimmedName)) {
-        referenced.add(trimmedName);
-      }
-    }
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      collectEmptyReferencedVars(item, emptyVarNames, referenced);
-    }
-    return;
-  }
-  if (isPlainObject(value)) {
-    for (const nestedValue of Object.values(value)) {
-      collectEmptyReferencedVars(nestedValue, emptyVarNames, referenced);
-    }
-  }
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function buildSecretMasker(envVars: readonly EnvVarInput[] = []): SecretMasker | null {
-  const effectiveVars = collectEffectiveEnvVars(envVars);
-  const valueToPlaceholder = new Map<string, string>();
-  const secretByName = new Map<string, string>();
-  const allEnvMap = new Map<string, string>();
-  const nonSecretEnvMap = new Map<string, string>();
-
-  for (const [name, {value, isSecret}] of effectiveVars) {
-    if (value === '') {
-      continue;
-    }
-    allEnvMap.set(name, value);
-    if (isSecret) {
-      secretByName.set(name, value);
-      if (!valueToPlaceholder.has(value)) {
-        valueToPlaceholder.set(value, `\${${name}}`);
-      }
-    } else {
-      nonSecretEnvMap.set(name, value);
-    }
-  }
-
-  if (secretByName.size === 0) {
-    return null;
-  }
-
-  return {
-    valueToPlaceholder,
-    secretByName,
-    allEnvMap,
-    nonSecretEnvMap,
-  };
-}
-
-function findMatchingTemplateValue(templateObj: Record<string, unknown>, key: string): unknown {
-  if (Object.hasOwn(templateObj, key)) {
-    return templateObj[key];
-  }
-  if (key.startsWith(APPIUM_PREFIX)) {
-    const unprefixed = key.slice(APPIUM_PREFIX.length);
-    if (Object.hasOwn(templateObj, unprefixed)) {
-      return templateObj[unprefixed];
-    }
-  } else {
-    const prefixed = `${APPIUM_PREFIX}${key}`;
-    if (Object.hasOwn(templateObj, prefixed)) {
-      return templateObj[prefixed];
-    }
-  }
-  return undefined;
-}
-
-function maskStringWithTemplate(value: string, templateVal: unknown, masker: SecretMasker): string {
-  if (typeof templateVal === 'string') {
-    const referencedSecrets = new Map<string, string>();
-    for (const match of templateVal.matchAll(ENV_VAR_PATTERN)) {
-      const varName = match[1].trim();
-      const secretVal = masker.secretByName.get(varName);
-      if (secretVal !== undefined && !referencedSecrets.has(secretVal)) {
-        referencedSecrets.set(secretVal, `\${${varName}}`);
-      }
-    }
-    if (referencedSecrets.size > 0) {
-      const expectedResolved = interpolateEnvVarsInString(templateVal, masker.allEnvMap);
-      if (value === expectedResolved) {
-        return interpolateEnvVarsInString(templateVal, masker.nonSecretEnvMap);
-      }
-      const pattern = [...referencedSecrets.keys()]
-        .sort((a, b) => b.length - a.length)
-        .map(escapeRegExp)
-        .join('|');
-      return value.replace(new RegExp(pattern, 'g'), (matched) => referencedSecrets.get(matched) ?? matched);
-    }
-  }
-  return masker.valueToPlaceholder.get(value) ?? value;
-}
-
-function maskWithTemplate(value: unknown, templateNode: unknown, masker: SecretMasker | null): unknown {
-  if (!masker) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    return maskStringWithTemplate(value, templateNode, masker);
-  }
-  if (Array.isArray(value)) {
-    const templateArr = Array.isArray(templateNode) ? templateNode : undefined;
-    return value.map((item, idx) => maskWithTemplate(item, templateArr?.[idx], masker));
-  }
-  if (isPlainObject(value)) {
-    const templateObj = isPlainObject(templateNode) ? templateNode : undefined;
-    const result: Record<string, unknown> = {};
-    for (const [key, nestedValue] of Object.entries(value)) {
-      let nestedTemplate: unknown;
-      if (templateObj) {
-        nestedTemplate = findMatchingTemplateValue(templateObj, key);
-        // Handle `{capabilities: {...}}` wrapper from `getAppiumSessionCapabilities`
-        if (nestedTemplate === undefined && key === 'capabilities' && isPlainObject(nestedValue)) {
-          nestedTemplate = templateObj;
-        }
-      }
-      result[key] = maskWithTemplate(nestedValue, nestedTemplate, masker);
-    }
-    return result;
-  }
-  return value;
-}
-
-function redactNode(finalVal: unknown, templateVal: unknown, beforeVal: unknown, masker: SecretMasker | null): unknown {
-  if (templateVal !== undefined && beforeVal !== undefined && isEqual(finalVal, beforeVal)) {
-    return structuredClone(templateVal);
-  }
-  if (isPlainObject(finalVal) && isPlainObject(templateVal) && isPlainObject(beforeVal)) {
-    const result: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(finalVal)) {
-      if (Object.hasOwn(templateVal, key) && Object.hasOwn(beforeVal, key)) {
-        result[key] = redactNode(val, templateVal[key], beforeVal[key], masker);
-      } else {
-        result[key] = maskWithTemplate(val, undefined, masker);
-      }
-    }
-    return result;
-  }
-  if (
-    Array.isArray(finalVal) &&
-    Array.isArray(templateVal) &&
-    Array.isArray(beforeVal) &&
-    finalVal.length === templateVal.length &&
-    finalVal.length === beforeVal.length
-  ) {
-    return finalVal.map((item, idx) => redactNode(item, templateVal[idx], beforeVal[idx], masker));
-  }
-  return maskWithTemplate(finalVal, templateVal, masker);
 }
