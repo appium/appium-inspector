@@ -219,7 +219,7 @@ const ProviderLogo = ({serverType}) => {
 
   const logo = isDarkTheme && logos.dark ? logos.dark : logos.light;
 
-  return <img src={logo} />;
+  return <img src={logo} alt={serverType} />;
 };
 
 const CloudProviders = Object.entries(providers).reduce((acc, [serverType, provider]) => {
