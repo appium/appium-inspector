@@ -114,14 +114,16 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
   }
 
   /**
-   * Build a UiAutomator selector from an attribute
+   * Build a UiAutomator selector from an attribute.
+   * The server ends the string at the first double quote that does not follow a backslash,
+   * and turns each backslash-quote pair back into a quote, so double quotes are escaped this way.
    *
    * @param attrTranslation the UiAutomator method name
    * @param attrValue the attribute value
    * @returns the UiAutomator selector
    */
   private buildUiSelector(attrTranslation: string, attrValue: string): string {
-    return `new UiSelector().${attrTranslation}("${attrValue}")`;
+    return `new UiSelector().${attrTranslation}("${attrValue.replaceAll('"', '\\"')}")`;
   }
 
   /**
@@ -145,7 +147,7 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
    * @returns the XPath expression
    */
   private buildUniquenessXPath(attrName: string, attrValue: string): string {
-    return `//*[@${attrName}="${attrValue}"]`;
+    return `//*[@${attrName}=${this.toXPathLiteral(attrValue)}]`;
   }
 
   /**
@@ -161,7 +163,8 @@ class UiAutomatorGenerator extends LocatorGeneratorBase {
 
     for (const [attrName, attrTranslation] of UiAutomatorGenerator.CHECKED_ATTRIBUTES) {
       const attrValue = domNode.getAttribute(attrName);
-      if (!attrValue) {
+      // The closing quote would follow a backslash, so the server would not end the string there
+      if (!attrValue || attrValue.endsWith('\\')) {
         continue;
       }
 
