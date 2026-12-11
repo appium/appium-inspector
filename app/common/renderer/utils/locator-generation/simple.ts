@@ -1,4 +1,4 @@
-import type {Document} from '@xmldom/xmldom';
+import type {Document, Element} from '@xmldom/xmldom';
 import cssEscape from 'css.escape';
 import {parse as xpathParse} from 'xpath';
 
@@ -6,6 +6,7 @@ import {ALL_STRATEGIES, DEFAULT_STRATEGIES, getDriverStrategies} from '../../con
 import type {LocatorStrategy, LocatorStrategyMap} from '../../constants/locator-strategies.js';
 import type {SuggestedLocators} from '../../types/locator.js';
 import {isEmpty} from '../common.js';
+import {formatAttrValue} from '../source-parsing.js';
 
 /** The element properties used for generating simple locators */
 export interface SimpleLocatorElementProps {
@@ -112,7 +113,7 @@ export function isTagUnique(tagName: string | null | undefined, node?: Document)
  * since they cannot have spaces
  *
  * @param attrName
- * @param attrValue
+ * @param attrValue value as the source tree shows it (see {@link formatAttrValue})
  * @param node
  */
 export function areAttrAndValueUnique(
@@ -128,8 +129,13 @@ export function areAttrAndValueUnique(
     return false;
   }
   // if node exists, that means xmlToDOM was called, which already validates attribute names,
-  // so the attribute name is safe to use directly
-  return isXpathUnique(`//*[@${trimmedAttrName}=$attrValue]`, {variables: {attrValue}, node});
+  // so the attribute name is safe to use directly.
+  // The value comes from the source tree, which shows newlines as '\n',
+  // so the source values are compared in the same form
+  const nodesWithAttr = selectXpath(`//*[@${trimmedAttrName}]`, {node});
+  return (
+    nodesWithAttr.filter((el) => formatAttrValue(el.getAttribute(trimmedAttrName) ?? '') === attrValue).length === 1
+  );
 }
 
 /**
@@ -143,6 +149,22 @@ function doesDocumentExist(node: Document | undefined): node is Document {
 }
 
 /**
+ * Parse and evaluate an xpath using the built-in safe variable replacement
+ *
+ * @param xpath
+ * @param options options for XPathEvaluator
+ * @returns the elements the xpath finds
+ * @see https://github.com/goto100/xpath/blob/master/docs/XPathEvaluator.md
+ */
+function selectXpath(xpath: string, options: {variables?: Record<string, string>; node: Document}): Element[] {
+  // xmldom nodes are not assignable to the DOM lib nodes that xpath is typed against
+  return xpathParse(xpath).select({
+    ...options,
+    node: options.node as unknown as globalThis.Node,
+  }) as unknown as Element[];
+}
+
+/**
  * Parse and evaluate an xpath using the built-in safe variable replacement,
  * then check whether it finds exactly one element
  *
@@ -151,6 +173,5 @@ function doesDocumentExist(node: Document | undefined): node is Document {
  * @see https://github.com/goto100/xpath/blob/master/docs/XPathEvaluator.md
  */
 function isXpathUnique(xpath: string, options: {variables: Record<string, string>; node: Document}): boolean {
-  // xmldom nodes are not assignable to the DOM lib nodes that xpath is typed against
-  return xpathParse(xpath).select({...options, node: options.node as unknown as globalThis.Node}).length === 1;
+  return selectXpath(xpath, options).length === 1;
 }
