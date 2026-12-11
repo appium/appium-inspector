@@ -21,3 +21,14 @@ export interface SavedSession {
   server: SessionServer;
   caps: CapabilityEntry[];
 }
+
+/** The parts of the server URL that are used for code generation */
+export interface ServerUrlParts {
+  protocol: string;
+  host: string;
+  port: string | number;
+  path: string;
+}
+
+/** Capabilities of a session */
+export type SessionCapabilities = Record<string, unknown>;

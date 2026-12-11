@@ -1,6 +1,8 @@
 import {registerLanguage} from 'react-refractor';
 
 import {CLIENT_FRAMEWORKS} from '../../constants/session-inspector.js';
+import type {ClientFramework} from '../../constants/session-inspector.js';
+import type CommonClientFramework from './common.js';
 import DotNetNUnitFramework from './dotnet-nunit.js';
 import JavaJUnit4Framework from './java-junit4.js';
 import JavaJUnit5Framework from './java-junit5.js';
@@ -10,7 +12,19 @@ import PythonFramework from './python.js';
 import RobotFramework from './robot.js';
 import RubyFramework from './ruby.js';
 
-export const CLIENT_FRAMEWORK_MAP = {
+/** Constructor of a concrete client framework class */
+export interface ClientFrameworkConstructor {
+  new (...args: ConstructorParameters<typeof CommonClientFramework>): CommonClientFramework;
+}
+
+/** A concrete client framework class, including its static properties */
+export interface ClientFrameworkClass extends ClientFrameworkConstructor {
+  readableName: string;
+  refractorLang: string;
+  refractorLib: Parameters<typeof registerLanguage>[0];
+}
+
+export const CLIENT_FRAMEWORK_MAP: Record<ClientFramework, ClientFrameworkClass> = {
   [CLIENT_FRAMEWORKS.DOTNET_NUNIT]: DotNetNUnitFramework,
   [CLIENT_FRAMEWORKS.JS_WDIO]: JsWdIoFramework,
   [CLIENT_FRAMEWORKS.JS_OXYGEN]: JsOxygenFramework,

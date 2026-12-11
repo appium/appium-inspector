@@ -77,11 +77,11 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
       attrsWithValue[attrName] = attrValue;
 
       try {
-        const foundResults = this.selectNodes(`//*[@${attrName}="${attrValue}"]`, this.doc);
+        const foundResults = this.selectNodes(`//*[@${attrName}=${this.toXPathLiteral(attrValue)}]`, this.doc);
         if (foundResults.length === 1) {
           // Optimal string found
           return {
-            optimalPredicate: `${attrName} == "${this.escapeTrailingBackslashes(attrValue)}"`,
+            optimalPredicate: `${attrName} == "${this.escapePredicateStringValue(attrValue)}"`,
             attrsWithValue,
           };
         }
@@ -117,8 +117,8 @@ class PredicateStringGenerator extends LocatorGeneratorBase {
         const xpathAttrEntries: string[] = [];
         const predicateAttrEntries: string[] = [];
         for (const attr of combination) {
-          xpathAttrEntries.push(`@${attr}="${attrsWithValue[attr]}"`);
-          predicateAttrEntries.push(`${attr} == "${this.escapeTrailingBackslashes(attrsWithValue[attr])}"`);
+          xpathAttrEntries.push(`@${attr}=${this.toXPathLiteral(attrsWithValue[attr])}`);
+          predicateAttrEntries.push(`${attr} == "${this.escapePredicateStringValue(attrsWithValue[attr])}"`);
         }
         try {
           const foundResults = this.selectNodes(`//*[${xpathAttrEntries.join(' and ')}]`, this.doc);

@@ -1,11 +1,11 @@
 {
   "name": "appium-inspector-plugin",
-  "version": "2026.11.6",
+  "version": "2026.12.1",
   "description": "An app inspector for use with an Appium server",
   "keywords": [
     "appium"
   ],
-  "homepage": "https://github.com/appium/appium-inspector",
+  "homepage": "https://appium.github.io/appium-inspector/",
   "bugs": {
     "url": "https://github.com/appium/appium-inspector/issues"
   },
@@ -33,7 +33,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@appium/base-plugin": "4.0.2"
+    "@appium/base-plugin": "4.0.3"
   },
   "devDependencies": {},
   "peerDependencies": {

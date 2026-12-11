@@ -68,6 +68,42 @@ describe('utils/locator-generation/uiautomator.ts', function () {
       expect(getOptimalUiAutomatorSelector(doc, doc.getElementsByTagName('grandchild')[0], '0.0')).toBeNull();
     });
 
+    it('should escape double quotes in the attribute value', function () {
+      const doc = xmlToDOM(`<root>
+        <child>
+          <text-node text='Say "hi"'>Hello</text-node>
+          <text-node text='Say hi'>World</text-node>
+        </child>
+      </root>`);
+      expect(getOptimalUiAutomatorSelector(doc, doc.getElementsByTagName('text-node')[0], '0.0')).toBe(
+        'new UiSelector().text("Say \\"hi\\"")',
+      );
+    });
+
+    it('should count the nodes that share an attribute value with both kinds of quotes', function () {
+      const doc = xmlToDOM(`<root>
+        <child>
+          <text-node text="Say &quot;it's&quot;">First</text-node>
+          <text-node text="Say &quot;it's&quot;">Second</text-node>
+        </child>
+      </root>`);
+      expect(getOptimalUiAutomatorSelector(doc, doc.getElementsByTagName('text-node')[1], '0.1')).toBe(
+        'new UiSelector().text("Say \\"it\'s\\"").instance(1)',
+      );
+    });
+
+    it('should skip an attribute value that ends with a backslash', function () {
+      // The server reads a quote after a backslash as part of the string, so the string would not end
+      const doc = xmlToDOM(`<root>
+        <child>
+          <text-node text='C:\\' content-desc='drive'>Drive</text-node>
+        </child>
+      </root>`);
+      expect(getOptimalUiAutomatorSelector(doc, doc.getElementsByTagName('text-node')[0], '0.0')).toBe(
+        'new UiSelector().description("drive")',
+      );
+    });
+
     it('should return null if the element has none of the checked attributes', function () {
       const doc = xmlToDOM(`<root>
         <child>

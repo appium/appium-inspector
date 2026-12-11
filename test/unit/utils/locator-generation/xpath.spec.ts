@@ -57,6 +57,16 @@ describe('utils/locator-generation/xpath.ts', function () {
         const doc = xmlToDOM(`<root non-unique-attr='foo'></root>`);
         testXPath(doc, doc.firstChild, '/root');
       });
+
+      it('should use a unique attribute whose value contains double quotes', function () {
+        const doc = xmlToDOM(`<root text='Say "hi"'></root>`);
+        testXPath(doc, doc.firstChild, `//root[@text='Say "hi"']`);
+      });
+
+      it('should use a unique attribute whose value contains both kinds of quotes', function () {
+        const doc = xmlToDOM(`<root text="Say &quot;it's&quot;"></root>`);
+        testXPath(doc, doc.firstChild, `//root[@text=concat("Say ", '"', "it's", '"')]`);
+      });
     });
 
     // Tests in this block do not check identical nodes, as their presence would require using their parent,
@@ -89,6 +99,16 @@ describe('utils/locator-generation/xpath.ts', function () {
         const nodes = doc.getElementsByTagName('node');
         testXPath(doc, nodes[0], '//node[@id="foo" and @text="bar"]');
         testXPath(doc, nodes[1], '//node[@id="foo" and @text="yo"]');
+      });
+
+      it('should combine attributes whose values contain double quotes', function () {
+        const doc = xmlToDOM(`<root>
+          <node id='foo' text='"bar"'></node>
+          <node id='foo' text='"yo"'></node>
+        </root>`);
+        const nodes = doc.getElementsByTagName('node');
+        testXPath(doc, nodes[0], `//node[@id="foo" and @text='"bar"']`);
+        testXPath(doc, nodes[1], `//node[@id="foo" and @text='"yo"']`);
       });
     });
 

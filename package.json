@@ -1,11 +1,11 @@
 {
   "name": "appium-inspector",
-  "version": "2026.11.6",
+  "version": "2026.12.1",
   "description": "An app inspector for use with an Appium server",
   "keywords": [
     "appium"
   ],
-  "homepage": "https://github.com/appium/appium-inspector",
+  "homepage": "https://appium.github.io/appium-inspector/",
   "bugs": {
     "url": "https://github.com/appium/appium-inspector/issues"
   },
@@ -74,7 +74,7 @@
     "electron-debug": "5.0.0",
     "electron-settings": "4.0.4",
     "electron-updater": "6.8.11",
-    "i18next": "27.2.10",
+    "i18next": "27.2.11",
     "i18next-fs-backend": "2.7.3",
     "i18next-http-backend": "4.1.2",
     "ky": "2.2.0",
@@ -89,19 +89,19 @@
     "xpath": "0.1.0"
   },
   "devDependencies": {
-    "@appium/docutils": "4.0.2",
-    "@appium/fake-driver": "7.0.2",
-    "@appium/oxc-config": "2.0.1",
-    "@appium/support": "8.0.2",
+    "@appium/docutils": "4.0.3",
+    "@appium/fake-driver": "7.1.0",
+    "@appium/oxc-config": "2.0.2",
+    "@appium/support": "8.0.3",
     "@appium/tsconfig": "2.0.0",
-    "@appium/types": "3.0.0",
+    "@appium/types": "3.1.0",
     "@tomjs/electron-devtools-installer": "4.0.1",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "asyncbox": "7.1.0",
-    "electron": "45.5.0",
+    "electron": "45.6.1",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "oxc-transform-react": "0.156.0",

@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {REFRESH_DELAY_MILLIS} from '../../../app/common/renderer/constants/session-inspector.js';
+import {APP_MODE, NATIVE_APP, REFRESH_DELAY_MILLIS} from '../../../app/common/renderer/constants/session-inspector.js';
 import InspectorDriver from '../../../app/common/renderer/lib/appium/inspector-driver.js';
 
 describe('InspectorDriver refresh order', function () {
@@ -96,6 +96,30 @@ describe('InspectorDriver refresh order', function () {
     expect(result).toEqual({source, screenshot, windowSize, commandRes: {}});
     pendingHandles.resolve(['123', '456']);
     expect(await windowHandleUpdate).toEqual({handles: ['123', '456'], currentHandle: '123'});
+  });
+
+  it('waits for the webview context to be restored before requesting window handles', async function () {
+    driver.capabilities = {automationName: 'Mac2'};
+    driver.getAppiumContext = vi.fn().mockResolvedValue('WEBVIEW_1');
+    const restored = Promise.withResolvers();
+    driver.switchAppiumContext = vi.fn().mockResolvedValueOnce(undefined).mockReturnValueOnce(restored.promise);
+    driver.executeScript = vi.fn().mockResolvedValue([{id: NATIVE_APP}, {id: 'WEBVIEW_1'}]);
+
+    const pending = inspector.run({
+      methodName: 'getPageSource',
+      appMode: APP_MODE.WEB_HYBRID,
+      includeWindowHandles: true,
+    });
+    await vi.advanceTimersByTimeAsync(REFRESH_DELAY_MILLIS);
+    expect(driver.executeScript).toHaveBeenCalledWith('macos:getContexts', []);
+    expect(driver.switchAppiumContext).toHaveBeenNthCalledWith(1, NATIVE_APP);
+    expect(driver.switchAppiumContext).toHaveBeenNthCalledWith(2, 'WEBVIEW_1');
+    expect(driver.getWindowHandles).not.toHaveBeenCalled();
+    expect(driver.getWindowHandle).not.toHaveBeenCalled();
+
+    restored.resolve();
+    const {windowHandleUpdate} = await pending;
+    expect(await windowHandleUpdate).toEqual({handles: ['123'], currentHandle: '123'});
   });
 
   it('returns the handle list when the driver cannot report the current window', async function () {

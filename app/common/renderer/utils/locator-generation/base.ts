@@ -127,14 +127,42 @@ export class LocatorGeneratorBase {
   }
 
   /**
-   * Escapes any trailing backslashes by doubling them
+   * Escapes a value for a string literal of a predicate string
+   * A backslash starts an escape sequence, so each backslash and double quote is escaped with a backslash
    * Used for both predicate string and class chain generation
    *
    * @param attrValue the attribute value
    * @returns escaped value
    */
-  protected escapeTrailingBackslashes(attrValue: string): string {
-    return attrValue.replace(/\\+$/, (s) => s + s);
+  protected escapePredicateStringValue(attrValue: string): string {
+    return attrValue.replace(/[\\"]/g, '\\$&');
+  }
+
+  /**
+   * Builds an XPath string literal for an attribute value
+   * XPath 1.0 has no escape sequences, so a value with double quotes is put in single quotes,
+   * and a value with both kinds of quotes is built with concat()
+   *
+   * @param attrValue the attribute value
+   * @returns XPath string literal
+   */
+  protected toXPathLiteral(attrValue: string): string {
+    if (!attrValue.includes('"')) {
+      return `"${attrValue}"`;
+    }
+    if (!attrValue.includes("'")) {
+      return `'${attrValue}'`;
+    }
+    const literalParts: string[] = [];
+    attrValue.split('"').forEach((part, index) => {
+      if (index > 0) {
+        literalParts.push(`'"'`);
+      }
+      if (part) {
+        literalParts.push(`"${part}"`);
+      }
+    });
+    return `concat(${literalParts.join(', ')})`;
   }
 
   /**

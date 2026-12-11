@@ -112,6 +112,38 @@ describe('utils/locator-generation/class-chain.ts', function () {
           );
           expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "Folder\\\\\\\\"\`]`);
         });
+
+        it(`should handle elements whose attributes contain double quotes (${d.name})`, function () {
+          const doc = xmlToDOM(
+            d.wrap(`<node>
+              <child class='child' ${d.nameOrId}='Say "hi"'></child>
+              <child class='child' ${d.nameOrId}='Say hi'></child>
+            </node>`),
+          );
+          expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "Say \\"hi\\""\`]`);
+        });
+
+        it(`should handle combinations of attributes that contain quotes (${d.name})`, function () {
+          const doc = xmlToDOM(
+            d.wrap(`<node>
+              <child class='child' ${d.nameOrId}='Say "hi"' ${d.labelOrText}="it's"></child>
+              <child class='child' ${d.nameOrId}='Say "hi"' ${d.labelOrText}='other'></child>
+              <child class='child' ${d.nameOrId}='other' ${d.labelOrText}="it's"></child>
+            </node>`),
+          );
+          expect(d.getCc(doc, 'child')).toBe(
+            `**/child[\`${d.nameOrId} == "Say \\"hi\\"" AND ${d.labelOrText} == "it's"\`]`,
+          );
+        });
+
+        it(`should escape each backslash in the attribute value (${d.name})`, function () {
+          const doc = xmlToDOM(
+            d.wrap(`<node>
+              <child class='child' ${d.nameOrId}='C:\\bin\\"x"'></child>
+            </node>`),
+          );
+          expect(d.getCc(doc, 'child')).toBe(`**/child[\`${d.nameOrId} == "C:\\\\bin\\\\\\"x\\""\`]`);
+        });
       });
 
       describe('using the node, siblings and parents', function () {

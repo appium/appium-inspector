@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {DRIVERS} from '../../../app/common/renderer/constants/common.js';
 import {UNKNOWN_ERROR} from '../../../app/common/renderer/constants/session-inspector.js';
 import InspectorDriver, {
   chromeContentViewSelector as contentViewSelector,
@@ -33,7 +34,6 @@ describe('InspectorDriver webview viewport on Android', function () {
     };
     driver = {
       isAndroid: true,
-      capabilities: {automationName: 'UiAutomator2'},
       switchAppiumContext: vi.fn().mockResolvedValue(undefined),
       findElement: vi.fn(async () => {
         if (!webview) {
@@ -63,7 +63,8 @@ describe('InspectorDriver webview viewport on Android', function () {
     inspector = new InspectorDriver(driver);
   });
 
-  const recalculate = () => inspector.recalculateWebviewViewports({width: 1080, height: 2400}, 'CHROMIUM');
+  const recalculate = (automationName = DRIVERS.UIAUTOMATOR2) =>
+    inspector.recalculateWebviewViewports({width: 1080, height: 2400}, 'CHROMIUM', automationName);
 
   const appliedOffsets = () => {
     const [, args] = driver.executeScript.mock.calls.at(-1);
@@ -208,9 +209,7 @@ describe('InspectorDriver webview viewport on Android', function () {
   });
 
   it('does not look for the Chrome layout with Espresso', async function () {
-    driver.capabilities.automationName = 'Espresso';
-
-    await recalculate();
+    await recalculate(DRIVERS.ESPRESSO);
 
     expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
     expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
