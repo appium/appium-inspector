@@ -113,20 +113,21 @@ class ClassChainGenerator extends LocatorGeneratorBase {
    * @returns the XPath expression
    */
   private buildXPathFromAttributes(attrsList: AttrEntry[]): string {
-    const concatenatedAttrs = attrsList.map((attr) => `@${attr[0]}="${attr[1]}"`).join(' and ');
+    const concatenatedAttrs = attrsList.map((attr) => `@${attr[0]}=${this.toXPathLiteral(attr[1])}`).join(' and ');
     return this.isUiA2
-      ? `//*[@class="${this.nodeClass}" and ${concatenatedAttrs}]`
+      ? `//*[@class=${this.toXPathLiteral(this.nodeClass)} and ${concatenatedAttrs}]`
       : `//${this.nodeClass}[${concatenatedAttrs}]`;
   }
 
   /**
-   * Escape the value of a class chain attribute by doubling any backticks and trailing backslashes
+   * Escape the value of a class chain attribute by doubling any backticks,
+   * and escaping each backslash and double quote as in a predicate string
    *
    * @param attrValue the attribute value
    * @returns escaped value
    */
   private escapeClassChainAttributeValue(attrValue: string): string {
-    return this.escapeTrailingBackslashes(attrValue.replace(/`/g, '``'));
+    return this.escapePredicateStringValue(attrValue.replace(/`/g, '``'));
   }
 
   /**

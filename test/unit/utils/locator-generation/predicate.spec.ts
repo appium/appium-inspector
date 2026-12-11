@@ -98,6 +98,30 @@ describe('utils/locator-generation/predicate.ts', function () {
         </xml>`);
         expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "Folder\\\\\\\\"`);
       });
+
+      it(`should handle elements whose attributes contain double quotes (${d.name})`, function () {
+        const doc = xmlToDOM(`<xml>
+          <child class='child' ${d.nameOrId}='Say "hi"'></child>
+          <child class='child' ${d.nameOrId}='Say hi'></child>
+        </xml>`);
+        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "Say \\"hi\\""`);
+      });
+
+      it(`should handle combinations of attributes that contain quotes (${d.name})`, function () {
+        const doc = xmlToDOM(`<xml>
+          <child ${d.nameOrId}='Say "hi"' ${d.labelOrText}="it's"></child>
+          <child ${d.nameOrId}='Say "hi"' ${d.labelOrText}='other'></child>
+          <child ${d.nameOrId}='other' ${d.labelOrText}="it's"></child>
+        </xml>`);
+        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "Say \\"hi\\"" AND ${d.labelOrText} == "it's"`);
+      });
+
+      it(`should escape each backslash in the attribute value (${d.name})`, function () {
+        const doc = xmlToDOM(`<xml>
+          <child class='child' ${d.nameOrId}='C:\\bin\\"x"'></child>
+        </xml>`);
+        expect(d.getPredicate(doc, 'child')).toBe(`${d.nameOrId} == "C:\\\\bin\\\\\\"x\\""`);
+      });
     }
   });
 });
