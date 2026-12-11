@@ -112,7 +112,7 @@ export function isTagUnique(tagName: string | null | undefined, node?: Document)
  * since they cannot have spaces
  *
  * @param attrName
- * @param attrValue
+ * @param attrValue value as the source tree shows it, with newlines as '\n'
  * @param node
  */
 export function areAttrAndValueUnique(
@@ -129,7 +129,16 @@ export function areAttrAndValueUnique(
   }
   // if node exists, that means xmlToDOM was called, which already validates attribute names,
   // so the attribute name is safe to use directly
-  return isXpathUnique(`//*[@${trimmedAttrName}=$attrValue]`, {variables: {attrValue}, node});
+  if (!attrValue.includes('\\n')) {
+    return isXpathUnique(`//*[@${trimmedAttrName}=$attrValue]`, {variables: {attrValue}, node});
+  }
+  // The source tree shows newlines as '\n' (see xmlToJSON), so such a value is also checked
+  // with the newlines it stands for
+  const sourceValue = attrValue.replace(/\\n/g, '\n');
+  return isXpathUnique(`//*[@${trimmedAttrName}=$attrValue or @${trimmedAttrName}=$sourceValue]`, {
+    variables: {attrValue, sourceValue},
+    node,
+  });
 }
 
 /**

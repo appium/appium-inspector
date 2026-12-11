@@ -100,6 +100,16 @@ describe('utils/locator-generation/simple.ts', function () {
         areAttrAndValueUnique('id', `!@£$#%^&*(-_=/\\.>°§'`, xmlToDOM(`<node id="!@£$#%^&*(-_=/\\.>°§'"></node>`)),
       ).toBe(true);
     });
+
+    // The source tree shows newlines in attribute values as '\n' (see xmlToJSON)
+    it('should match values with newlines in the form the source tree shows them', function () {
+      const oneMatchDoc = xmlToDOM(`<root><node name='Line 1&#10;Line 2'/><node name='Line 1'/></root>`);
+      expect(areAttrAndValueUnique('name', 'Line 1\\nLine 2', oneMatchDoc)).toBe(true);
+      const twoMatchesDoc = xmlToDOM(`<root><node name='Line 1&#10;Line 2'/><node name='Line 1&#10;Line 2'/></root>`);
+      expect(areAttrAndValueUnique('name', 'Line 1\\nLine 2', twoMatchesDoc)).toBe(false);
+      const backslashDoc = xmlToDOM(`<root><node name='C:\\new'/><node name='C:'/></root>`);
+      expect(areAttrAndValueUnique('name', 'C:\\new', backslashDoc)).toBe(true);
+    });
   });
 
   describe('#getSimpleSuggestedLocators', function () {
