@@ -8,11 +8,32 @@ import {
   SESSION_EXPIRED,
   UNKNOWN_ERROR,
 } from '../../constants/session-inspector.js';
+import type {AppMode} from '../../constants/session-inspector.js';
+import type {
+  AndroidWebviewContext,
+  AppContext,
+  CachedElement,
+  ContextUpdate,
+  ExecuteMethodParams,
+  ExecuteMethodResult,
+  FetchElementResult,
+  FetchElementsResult,
+  InspectorRunParams,
+  InspectorRunResult,
+  RefreshUpdate,
+  ScreenshotUpdate,
+  SourceUpdate,
+  WindowSize,
+  WindowUpdate,
+} from '../../types/inspector-driver.js';
 import {isEqual} from '../../utils/common.js';
 import {log} from '../../utils/logger.js';
 import {parseHtmlSource, setHtmlElementAttributes} from '../../utils/webview.js';
+import type WDSessionDriver from './session-driver.js';
 
 const {TAP, SWIPE, GESTURE} = SCREENSHOT_INTERACTION_MODE;
+const POINTER_METHODS: string[] = [TAP, SWIPE, GESTURE];
+const ANDROID_DRIVERS: string[] = [DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO];
 
 // Selector for the Android webview - includes the correct top and bottom boundaries
 const ANDROID_WEBVIEW_SELECTOR = 'android.webkit.WebView';
@@ -26,9 +47,9 @@ const CHROME_PACKAGES = [
   'com.chrome.canary',
   'org.chromium.chrome',
 ];
-export const chromeContentViewSelector = (pkg) =>
+export const chromeContentViewSelector = (pkg: string): string =>
   `//*[@resource-id="${pkg}:id/compositor_view_holder"]/*[not(*) and not(@class="android.view.SurfaceView")]`;
-export const chromeToolbarId = (pkg) => `${pkg}:id/control_container`;
+export const chromeToolbarId = (pkg: string): string => `${pkg}:id/control_container`;
 const IOS_SAFARI_BUNDLE_ID = 'com.apple.mobilesafari';
 // iOS Safari portrait topbar, includes system statusbar and Safari tabbar (in top tab style)
 const IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR =
@@ -37,13 +58,18 @@ const IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR =
 // iOS Safari landscape tabbar is only shown when scrolled upwards, and is auto-hidden otherwise
 const IOS_SAFARI_LANDSCAPE_TABBAR_SELECTOR = '**/XCUIElementTypeOther[`name == "Toolbar"`]';
 
-let _instance = null;
+// A method of the driver or an element, looked up by its name
+type DynamicMethod = (...args: unknown[]) => Promise<unknown>;
+
+const isUnknownError = (err: unknown): boolean => (err as Error).name === UNKNOWN_ERROR;
+
+let _instance: InspectorDriver | null = null;
 
 /**
  * Represents an unexpected or unknown WebDriver/Appium error.
  */
 class WebdriverUnknownError extends Error {
-  constructor(message) {
+  constructor(message: string) {
     super(message);
     this.name = UNKNOWN_ERROR;
   }
@@ -54,24 +80,26 @@ class WebdriverUnknownError extends Error {
  * with additional Inspector-specific handling
  */
 export default class InspectorDriver {
-  constructor(driver) {
+  readonly driver: WDSessionDriver;
+  elementCache: Record<string, CachedElement> = {};
+  protected elVarCount = 0;
+  protected elArrayVarCount = 0;
+  protected windowSizeCache: {raw?: WindowSize; adjusted?: WindowSize} = {};
+
+  constructor(driver: WDSessionDriver) {
     this.driver = driver;
-    this.elementCache = {};
-    this.elVarCount = 0;
-    this.elArrayVarCount = 0;
-    this.windowSizeCache = {raw: {}, adjusted: {}};
   }
 
-  static instance(driver) {
+  static instance(driver: WDSessionDriver): InspectorDriver {
     _instance ??= new this(driver);
     return _instance;
   }
 
-  static clearInstance() {
+  static clearInstance(): void {
     _instance = null;
   }
 
-  async run(params) {
+  async run(params: InspectorRunParams): Promise<InspectorRunResult> {
     const {
       methodName, // Optional. Name of method being provided
       strategy, // Optional. Element locator strategy
@@ -99,7 +127,7 @@ export default class InspectorDriver {
       };
     }
 
-    let res = {};
+    let res: InspectorRunResult = {};
     if (methodName) {
       if (elementId) {
         log.info(
@@ -139,16 +167,27 @@ export default class InspectorDriver {
     return res;
   }
 
-  async executeMethod({elementId, methodName, args, skipRefresh, skipScreenshot, preferSourceFirst, appMode}) {
-    let cachedEl;
-    let res = {};
+  async executeMethod({
+    elementId,
+    methodName,
+    args,
+    skipRefresh,
+    skipScreenshot,
+    preferSourceFirst,
+    appMode,
+  }: ExecuteMethodParams): Promise<ExecuteMethodResult> {
+    let cachedEl: CachedElement | undefined;
+    let res: unknown = {};
     if (!Array.isArray(args) && args !== undefined) {
       args = [args];
     }
 
     if (elementId) {
       // Give the cached element a variable name (el1, el2, el3,...) the first time it's used
-      cachedEl = this.elementCache[elementId];
+      cachedEl = this.elementCache[elementId] as CachedElement | undefined;
+      if (!cachedEl) {
+        throw new WebdriverUnknownError(SESSION_EXPIRED);
+      }
 
       if (!cachedEl.variableName) {
         // now that we are actually going to use this element, let's assign it a variable name
@@ -157,26 +196,29 @@ export default class InspectorDriver {
         cachedEl.variableName = `el${this.elVarCount}`;
       }
 
-      if (typeof cachedEl.el[methodName] !== 'function') {
+      const elMethod = (cachedEl.el as unknown as Record<string, DynamicMethod | undefined>)[methodName];
+      if (typeof elMethod !== 'function') {
         throw new WebdriverUnknownError(SESSION_EXPIRED);
       }
       // and then execute whatever method we requested on the actual element
-      res = await cachedEl.el[methodName].apply(cachedEl.el, args);
+      res = await elMethod.apply(cachedEl.el, args ?? []);
     } else {
       // Specially handle the tap and swipe method
-      if ([TAP, SWIPE, GESTURE].includes(methodName)) {
-        const actions = Object.keys(args[0]).map((key) => ({
-          type: 'pointer',
+      if (POINTER_METHODS.includes(methodName)) {
+        const pointerActions = (args as Record<string, unknown[]>[])[0];
+        const actions = Object.keys(pointerActions).map((key) => ({
+          type: 'pointer' as const,
           id: key,
-          parameters: {pointerType: 'touch'},
-          actions: args[0][key],
+          parameters: {pointerType: 'touch' as const},
+          actions: pointerActions[key],
         }));
-        res = await this.driver.performActions(actions);
+        res = await this.driver.performActions(actions as never);
       } else if (methodName !== 'getPageSource') {
-        if (typeof this.driver[methodName] !== 'function') {
+        const driverMethod = (this.driver as unknown as Record<string, DynamicMethod | undefined>)[methodName];
+        if (typeof driverMethod !== 'function') {
           throw new WebdriverUnknownError(SESSION_EXPIRED);
         }
-        res = await this.driver[methodName].apply(this.driver, args);
+        res = await driverMethod.apply(this.driver, args ?? []);
       }
     }
 
@@ -189,15 +231,22 @@ export default class InspectorDriver {
     };
   }
 
-  async handleRefresh(skipScreenshot, appMode, preferSourceFirst) {
+  async handleRefresh(
+    skipScreenshot?: boolean,
+    appMode?: AppMode,
+    preferSourceFirst?: boolean,
+  ): Promise<RefreshUpdate> {
     // Give the source/screenshot time to change
     await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MILLIS));
 
-    const platformName = this.driver.capabilities?.platformName?.toLowerCase();
-    const automationName = this.driver.capabilities?.automationName?.toLowerCase();
+    const caps = this.driver.capabilities as {platformName?: string; automationName?: string} | undefined;
+    const platformName = caps?.platformName?.toLowerCase();
+    const automationName = caps?.automationName?.toLowerCase();
 
     const earlySourcePromise = preferSourceFirst ? this.getSourceUpdate() : undefined;
-    const screenshotPromise = skipScreenshot ? {} : this.getScreenshotUpdate();
+    const screenshotPromise: Promise<ScreenshotUpdate> | ScreenshotUpdate = skipScreenshot
+      ? {}
+      : this.getScreenshotUpdate();
     const windowSizePromise = this.getWindowUpdate(platformName, automationName);
     const sourcePromise = earlySourcePromise ?? this.getSourceUpdate();
     const [screenshotUpdate, windowSizeUpdate, sourceUpdate] = await Promise.all([
@@ -206,7 +255,7 @@ export default class InspectorDriver {
       sourcePromise,
     ]);
     // only do context updates if user has selected web/hybrid mode (takes forever)
-    const contextUpdate =
+    const contextUpdate: ContextUpdate =
       appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
     return {
       ...contextUpdate,
@@ -216,16 +265,16 @@ export default class InspectorDriver {
     };
   }
 
-  async fetchElements({strategy, selector}) {
+  async fetchElements({strategy, selector}: {strategy: string; selector: string}): Promise<FetchElementsResult> {
     const start = Date.now();
     const els = await this.driver.findElements(strategy, selector);
     const executionTime = Date.now() - start;
 
     this.elArrayVarCount += 1;
     const variableName = `els${this.elArrayVarCount}`;
-    const variableType = 'array';
+    const variableType = 'array' as const;
 
-    const elements = {};
+    const elements: Record<string, CachedElement> = {};
     // Cache the elements that we find
     const elementList = els.map((el, index) => {
       const res = {
@@ -253,13 +302,13 @@ export default class InspectorDriver {
     };
   }
 
-  async fetchElement({strategy, selector}) {
+  async fetchElement({strategy, selector}: {strategy: string; selector: string}): Promise<FetchElementResult> {
     const start = Date.now();
     let element;
     try {
       element = await this.driver.findElement(strategy, selector);
     } catch (err) {
-      if (err.name === UNKNOWN_ERROR) {
+      if (isUnknownError(err)) {
         throw err;
       }
       return {};
@@ -270,7 +319,7 @@ export default class InspectorDriver {
     const id = element.elementId;
 
     // Cache this ID along with its variable name, variable type and strategy/selector
-    const elementData = {
+    const elementData: CachedElement = {
       el: element,
       variableType: 'string',
       strategy,
@@ -286,7 +335,7 @@ export default class InspectorDriver {
     };
   }
 
-  async getWindowUpdate(platformName, automationName) {
+  async getWindowUpdate(platformName?: string, automationName?: string): Promise<WindowUpdate> {
     try {
       const driverWindowSize = await this.driver.getWindowRect();
       if (platformName !== PLATFORMS.ANDROID || automationName !== DRIVERS.UIAUTOMATOR2) {
@@ -299,7 +348,7 @@ export default class InspectorDriver {
       }
       // Window size has changed since the cached value - trigger the method
       const adjustedWindowSize = {...driverWindowSize};
-      const {realDisplaySize} = await this.driver.executeScript('mobile:deviceInfo', []);
+      const {realDisplaySize} = await this.driver.executeScript<{realDisplaySize: string}>('mobile:deviceInfo', []);
       // realDisplaySize value fits portrait mode for phones, but landscape mode for tablets
       const [width, height] = realDisplaySize.split('x').map((param) => parseInt(param, 10));
       // check if the orientation for driverWindowSize matches orientation for realDisplaySize
@@ -316,7 +365,7 @@ export default class InspectorDriver {
       this.windowSizeCache.adjusted = adjustedWindowSize;
       return {windowSize: adjustedWindowSize};
     } catch (err) {
-      if (err.name === UNKNOWN_ERROR) {
+      if (isUnknownError(err)) {
         throw err;
       }
       return {windowSizeError: err};
@@ -327,13 +376,16 @@ export default class InspectorDriver {
   // If retrieval of either one fails, return the error(s)
   // Additionally, if webview is used, adjust the found element positions to fit screenshot
   // Only called while in hybrid mode
-  async getContextUpdate({windowSize}, automationName) {
-    let contexts, contextsError, currentContext;
+  async getContextUpdate({windowSize}: WindowUpdate, automationName?: string): Promise<ContextUpdate> {
+    let contexts: AppContext[] | undefined;
+    let contextsError: unknown;
+    let currentContext: string;
 
     // First get the current context. If this fails,
     // assume that the driver doesn't support contexts at all and return early
     try {
-      currentContext = await this.driver.getAppiumContext();
+      // The detailed context object is only returned when explicitly requested
+      currentContext = (await this.driver.getAppiumContext()) as string;
     } catch (e) {
       return {currentContextError: e};
     }
@@ -359,24 +411,24 @@ export default class InspectorDriver {
     return {contexts, contextsError, currentContext};
   }
 
-  async getSourceUpdate() {
+  async getSourceUpdate(): Promise<SourceUpdate> {
     try {
       const source = parseHtmlSource(await this.driver.getPageSource());
       return {source};
     } catch (err) {
-      if (err.name === UNKNOWN_ERROR) {
+      if (isUnknownError(err)) {
         throw err;
       }
       return {sourceError: err};
     }
   }
 
-  async getScreenshotUpdate() {
+  async getScreenshotUpdate(): Promise<ScreenshotUpdate> {
     try {
       const screenshot = await this.driver.takeScreenshot();
       return {screenshot};
     } catch (err) {
-      if (err.name === UNKNOWN_ERROR) {
+      if (isUnknownError(err)) {
         throw err;
       }
       return {screenshotError: err};
@@ -386,25 +438,29 @@ export default class InspectorDriver {
   /**
    * Retrieve contexts using driver-specific methods, if possible
    *
-   * @returns {Promise<Array<Object>>} List of context objects
-   *
+   * @returns List of context objects
    */
-  async getDriverSpecificContexts(automationName) {
+  async getDriverSpecificContexts(automationName?: string): Promise<AppContext[]> {
     // Mac2 supports contexts and 'macos:getContexts' since 4.6.0 (Appium 3)
     // The NATIVE_APP context is always included
     if (automationName === DRIVERS.MAC2) {
-      return await this.driver.executeScript('macos:getContexts', []);
+      return await this.driver.executeScript<AppContext[]>('macos:getContexts', []);
     }
 
     // `mobile:getContexts` is supported by UiA2, Espresso, XCUITest and WinCore,
     // but possibly other third-party drivers as well, and since this used to be the default behavior,
     // ensure it is unconditionally attempted first
     try {
-      const mobileContexts = await this.driver.executeScript('mobile:getContexts', []);
-      return this.driver.isAndroid ? this.parseAndroidContexts(mobileContexts) : mobileContexts;
+      const mobileContexts = await this.driver.executeScript<AndroidWebviewContext[] | AppContext[]>(
+        'mobile:getContexts',
+        [],
+      );
+      return this.driver.isAndroid
+        ? this.parseAndroidContexts(mobileContexts as AndroidWebviewContext[])
+        : (mobileContexts as AppContext[]);
     } catch {
       // `mobile:getContexts` doesn't work - try the standard endpoint instead
-      const standardContexts = await this.driver.getAppiumContexts();
+      const standardContexts = (await this.driver.getAppiumContexts()) as string[];
       // Standard contexts are an array of strings instead of objects with `id`, like for above methods
       return standardContexts.map((contextId) => ({id: contextId}));
     }
@@ -423,8 +479,8 @@ export default class InspectorDriver {
    *   handle?: string;        // the id of the active page in the webview of Android
    * }[];
    */
-  parseAndroidContexts(contexts) {
-    const parsedWebviews = [];
+  parseAndroidContexts(contexts: AndroidWebviewContext[]): AppContext[] {
+    const parsedWebviews: AppContext[] = [];
 
     // Walk over every context and add all webviews into the parsedWebviews array
     contexts
@@ -449,18 +505,18 @@ export default class InspectorDriver {
             // 2. can be an empty string, this is most of the times for tabs
             //    in Chrome
             const description = Object.hasOwn(page, 'description') ? page.description : '';
-            let descriptionJSON = {attached: false};
+            let descriptionJSON: {attached?: boolean} = {attached: false};
             try {
-              descriptionJSON = JSON.parse(page.description);
+              descriptionJSON = JSON.parse(page.description ?? '');
             } catch {}
 
             // You can have multiple `type` of pages, like service workers
             // We need to have pages with or 1. an attached view or 2. with an empty description
-            return page.type === 'page' && (description === '' || descriptionJSON.attached);
+            return page.type === 'page' && (description === '' || descriptionJSON?.attached);
           })
           .map((page) => {
             parsedWebviews.push({
-              id: webviewName,
+              id: webviewName as string,
               ...(page && Object.hasOwn(page, 'title') ? {title: page.title} : {}),
               ...(page && Object.hasOwn(page, 'url') ? {url: page.url} : {}),
               ...(page && Object.hasOwn(info, 'Android-Package') ? {packageName: info['Android-Package']} : {}),
@@ -483,14 +539,17 @@ export default class InspectorDriver {
    * Finds the top-left corner of the page viewport in Chrome when Chrome exposes no WebView element.
    * The content view also covers the area under Chrome's toolbar, so the viewport starts below the toolbar.
    *
-   * @returns {Promise<{x: number, y: number} | undefined>} the origin, or undefined if the Chrome layout is not found
+   * @returns the origin, or undefined if the Chrome layout is not found
    */
-  async getChromeViewportOrigin() {
+  async getChromeViewportOrigin(): Promise<{x: number; y: number} | undefined> {
     // Best-effort lookup: any failure means the Chrome layout is not used
-    const orNone = (fallback) => () => fallback;
+    const orNone =
+      <T>(fallback: T) =>
+      () =>
+        fallback;
 
     // Only Chrome in the foreground has this layout, so other apps skip the hierarchy dump below
-    const pkg = await this.driver.executeScript('mobile:getCurrentPackage', []);
+    const pkg = await this.driver.executeScript<string>('mobile:getCurrentPackage', []);
     if (!CHROME_PACKAGES.includes(pkg)) {
       return undefined;
     }
@@ -522,10 +581,15 @@ export default class InspectorDriver {
    * Calculates and applies offsets for the current webview.
    * Not applicable in non-webview contexts.
    */
-  async recalculateWebviewViewports(windowSize, currentContext, automationName) {
-    let webviewTopOffset, webviewLeftOffset;
+  async recalculateWebviewViewports(
+    windowSize: WindowSize | undefined,
+    currentContext: string,
+    automationName?: string,
+  ): Promise<void> {
+    let webviewTopOffset: number | undefined;
+    let webviewLeftOffset: number | undefined;
 
-    if ([DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO].includes(automationName)) {
+    if (automationName && ANDROID_DRIVERS.includes(automationName)) {
       // on Android, find the root webview element and use its X and Y startpoints
       const webview = await this.fetchElement({
         strategy: 'class name',
@@ -545,15 +609,16 @@ export default class InspectorDriver {
         } else {
           // fallback to default top offset value if element retrieval failed
           // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
-          const systemBars = await this.driver.executeScript('mobile:getSystemBars', []);
+          const systemBars = await this.driver.executeScript<{statusBar: {height: number}}>('mobile:getSystemBars', []);
           webviewTopOffset = systemBars.statusBar.height;
         }
       }
     } else if (automationName === DRIVERS.XCUITEST) {
       // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
-      const curBundleId = (await this.driver.executeScript('mobile:activeAppInfo', [])).bundleId;
+      const curBundleId = (await this.driver.executeScript<{bundleId: string}>('mobile:activeAppInfo', [])).bundleId;
       if (curBundleId === IOS_SAFARI_BUNDLE_ID) {
-        const isLandscape = windowSize.height < windowSize.width;
+        // The window size is unknown if its retrieval failed - assume portrait mode
+        const isLandscape = windowSize !== undefined && windowSize.height < windowSize.width;
         // Top bar exists for both portrait and landscape modes
         const topBar = await this.fetchElement({
           strategy: ALL_STRATEGIES.IOS_CLASS_CHAIN,
@@ -569,7 +634,9 @@ export default class InspectorDriver {
         if (isLandscape) {
           // Landscape mode also has side offsets
           // mobile:deviceScreenInfo exists since XCUITest 3.38.0 (pre-Appium 2)
-          webviewLeftOffset = (await this.driver.executeScript('mobile:deviceScreenInfo', [])).statusBarSize.height;
+          webviewLeftOffset = (
+            await this.driver.executeScript<{statusBarSize: {height: number}}>('mobile:deviceScreenInfo', [])
+          ).statusBarSize.height;
         }
       } else {
         // If we have a non-Safari hybrid view, just find the first WebView element
@@ -595,7 +662,7 @@ export default class InspectorDriver {
     await this.driver.switchAppiumContext(currentContext);
 
     // Adjust all elements by the calculated offsets
-    await this.driver.executeScript(`return (${setHtmlElementAttributes}).apply(null, arguments)`, [
+    await this.driver.executeScript(`return (${setHtmlElementAttributes.toString()}).apply(null, arguments)`, [
       {isAndroid: this.driver.isAndroid, webviewTopOffset, webviewLeftOffset},
     ]);
   }

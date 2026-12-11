@@ -3,7 +3,9 @@ import path from 'node:path';
 import {startServer as startAppiumFakeDriverServer} from '@appium/fake-driver';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 
+import {SESSION_EXPIRED, UNKNOWN_ERROR} from '../../app/common/renderer/constants/session-inspector.js';
 import InspectorDriver from '../../app/common/renderer/lib/appium/inspector-driver.js';
+import type WDSessionDriver from '../../app/common/renderer/lib/appium/session-driver.js';
 import WDSessionStarter from '../../app/common/renderer/lib/appium/session-starter.js';
 
 const FAKE_DRIVER_PORT = 12121;
@@ -15,7 +17,9 @@ const DEFAULT_CAPS = {
 };
 
 describe('InspectorDriver actions', function () {
-  let driver, server, inspectorDriver;
+  let driver: WDSessionDriver;
+  let server: Awaited<ReturnType<typeof startAppiumFakeDriverServer>>;
+  let inspectorDriver: InspectorDriver;
 
   beforeAll(async function () {
     server = await startAppiumFakeDriverServer(FAKE_DRIVER_PORT, '127.0.0.1');
@@ -39,7 +43,7 @@ describe('InspectorDriver actions', function () {
 
   describe('.fetchElement, .fetchElements', function () {
     it('should return empty object if selector is null', async function () {
-      const res = await inspectorDriver.fetchElement({strategy: 'xpath', selctor: '//BadXPath'});
+      const res = await inspectorDriver.fetchElement({strategy: 'xpath', selector: null as never});
       expect(res).toEqual({});
     });
     it('should fetchElement and cache it', async function () {
@@ -52,9 +56,9 @@ describe('InspectorDriver actions', function () {
       expect(selector).toBe('//MockListItem');
       expect(variableName).toBeUndefined(); // Shouldn't have a variable name until a method is performed on it
       expect(variableType).toBe('string');
-      expect(inspectorDriver.elementCache[id]).toBeTruthy();
-      expect(inspectorDriver.elementCache[id].variableName).toBeUndefined();
-      expect(inspectorDriver.elementCache[id].variableType).toBe('string');
+      expect(inspectorDriver.elementCache[id as string]).toBeTruthy();
+      expect(inspectorDriver.elementCache[id as string].variableName).toBeUndefined();
+      expect(inspectorDriver.elementCache[id as string].variableType).toBe('string');
     });
     it('should fetchElements and cache all of them', async function () {
       const res = await inspectorDriver.fetchElements({
@@ -127,11 +131,28 @@ describe('InspectorDriver actions', function () {
       expect(res.screenshot).toBeTruthy();
       expect(res.source).toBeTruthy();
       const getSettingsRes = await inspectorDriver.executeMethod({methodName: 'getSettings'});
-      expect(getSettingsRes.commandRes.first).toBe(100);
-      expect(getSettingsRes.commandRes.second).toBe(200);
+      const settings = getSettingsRes.commandRes as Record<string, number>;
+      expect(settings.first).toBe(100);
+      expect(settings.second).toBe(200);
+    });
+  });
+  describe('.executeMethod with an unknown element', function () {
+    it('should throw a session expired error', async function () {
+      await expect(
+        inspectorDriver.executeMethod({elementId: 'unknown-id', methodName: 'elementClick'}),
+      ).rejects.toMatchObject({
+        name: UNKNOWN_ERROR,
+        message: SESSION_EXPIRED,
+      });
     });
   });
   describe('parseAndroidContexts methods', function () {
+    it('should skip pages with a non-object JSON description', function () {
+      const res = inspectorDriver.parseAndroidContexts([
+        {webviewName: 'WEBVIEW_a', info: {}, pages: [{type: 'page', description: 'null', id: '1'}]},
+      ]);
+      expect(res).toEqual([{id: 'NATIVE_APP'}]);
+    });
     it('should parse the android contexts into a proper format', async function () {
       const res = await inspectorDriver.parseAndroidContexts([
         {
