@@ -2,7 +2,7 @@
 title: Capability Builder Tab
 ---
 
-Most of the Session Builder screen is taken up by one of 3 tabs, of which the Capability Builder tab
+Most of the Session Builder screen is taken up by one of 4 tabs, of which the Capability Builder tab
 is selected by default. As the name implies, this is the place where capabilities for the Inspector
 session must be specified.
 

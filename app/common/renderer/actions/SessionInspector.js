@@ -16,6 +16,7 @@ import {getOptimalXPath} from '../utils/locator-generation/xpath.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
 import {getRandomId} from '../utils/other.js';
+import {maskSecretValues} from '../utils/secret-masking.js';
 import {findDOMNodeByPath, findJSONElementByPath, xmlToDOM, xmlToJSON} from '../utils/source-parsing.js';
 import {newSession, showError} from './SessionBuilder.js';
 
@@ -111,6 +112,7 @@ export const SET_AUTO_SESSION_RESTART = 'SET_AUTO_SESSION_RESTART';
 
 const KEEP_ALIVE_PING_INTERVAL = 20 * 1000;
 const NO_NEW_COMMAND_LIMIT = 24 * 60 * 60 * 1000; // Set timeout to 24 hours
+const SESSION_CAPS_METHODS = new Set(['getSession', 'getAppiumSessionCapabilities']);
 
 // Sets the selected element in the source tree/state based on its path, and
 // calculates the locator strategies that can later be used to look it up via Appium.
@@ -285,6 +287,10 @@ export function applyClientMethod(params) {
       });
     }
     window.dispatchEvent(new Event('resize'));
+    if (SESSION_CAPS_METHODS.has(params.methodName)) {
+      const state = getState();
+      return maskSecretValues(commandRes, state.builder?.envVars, state.inspector?.sessionCaps);
+    }
     return commandRes;
   };
 }
@@ -750,8 +756,7 @@ export function getFlatSessionCaps() {
     try {
       const action = applyClientMethod({methodName: 'getAppiumSessionCapabilities', skipRefresh: true});
       const getCapsResponse = await action(dispatch, getState);
-      const flatSessionCaps = getCapsResponse.capabilities;
-      dispatch({type: SET_FLAT_SESSION_CAPS, flatSessionCaps});
+      dispatch({type: SET_FLAT_SESSION_CAPS, flatSessionCaps: getCapsResponse.capabilities});
     } catch {
       // No longer supported since Appium 4
       const action = applyClientMethod({methodName: 'getSession', skipRefresh: true});

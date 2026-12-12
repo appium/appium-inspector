@@ -39,7 +39,8 @@ export function validateSessionJSON(sessionJSON: Record<string, unknown> | null)
     !sessionJSON ||
     !isSessionNameValid(sessionJSON) ||
     !isSessionServerValid(sessionJSON) ||
-    !areSessionCapsValid(sessionJSON)
+    !areSessionCapsValid(sessionJSON) ||
+    !areSessionEnvVarsValid(sessionJSON)
   ) {
     return null;
   }
@@ -126,6 +127,37 @@ export function areSessionCapsValid(sessionJSON: Record<string, unknown>): boole
     }
     if (!isObjectValue(CAPABILITY_TYPES, cap.type)) {
       return logValidationError(`'${String(cap.type)}' is not a valid capability type`);
+    }
+  }
+  return true;
+}
+
+/**
+ * Checks if the optional envVars field in the session file is valid.
+ *
+ * @param sessionJSON session file contents in JSON
+ * @returns true if envVars is absent or valid, otherwise false
+ */
+export function areSessionEnvVarsValid(sessionJSON: Record<string, unknown>): boolean {
+  if (!('envVars' in sessionJSON)) {
+    return true;
+  }
+  if (!Array.isArray(sessionJSON.envVars)) {
+    return logValidationError("'envVars' property is not an array");
+  }
+  for (const envVar of sessionJSON.envVars) {
+    if (!isPlainObject(envVar)) {
+      return logValidationError(`environment variable '${JSON.stringify(envVar)}' is not an object`);
+    }
+    for (const prop of ['name', 'value']) {
+      if (!(prop in envVar) || typeof envVar[prop] !== 'string') {
+        return logValidationError(`environment variable '${JSON.stringify(envVar)}' must have string '${prop}'`);
+      }
+    }
+    if ('isSecret' in envVar && typeof envVar.isSecret !== 'boolean') {
+      return logValidationError(
+        `environment variable '${JSON.stringify(envVar)}' 'isSecret' property is not a boolean`,
+      );
     }
   }
   return true;

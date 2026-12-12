@@ -2,6 +2,7 @@ import type {ValueOf} from '../types/utility.js';
 
 export const SESSION_BUILDER_TABS = {
   CAPS_BUILDER: 'new',
+  ENV_VARS: 'envVars',
   SAVED_CAPS: 'saved',
   ATTACH_TO_SESSION: 'attach',
 } as const;

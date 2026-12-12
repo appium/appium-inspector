@@ -23,10 +23,17 @@ import {VENDOR_MAP} from '../lib/vendor/map.js';
 import {getSetting, loadSessionFileIfOpened, setSetting} from '../polyfills.js';
 import {fetchSessionInformation, formatSeleniumGridSessions} from '../utils/attaching-to-session.js';
 import {isEmpty, omit} from '../utils/common.js';
+import {
+  findEmptyReferencedEnvVars,
+  interpolateCapabilities,
+  normalizeEnvVars,
+  prepareEnvVarsForExport,
+} from '../utils/env-vars.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
 import {addVendorPrefixes, getRandomId} from '../utils/other.js';
+import {SecretMasker} from '../utils/secret-masking.js';
 import {parseSessionFileContents} from '../utils/sessionfile-parsing.js';
 import {sanitizeUrlState} from '../utils/url-state.js';
 import {quitSession, setSessionDetails} from './SessionInspector.js';
@@ -42,6 +49,9 @@ export const GET_SAVED_SESSIONS_DONE = 'GET_SAVED_SESSIONS_DONE';
 export const SET_CAPABILITY_PARAM = 'SET_CAPABILITY_PARAM';
 export const ADD_CAPABILITY = 'ADD_CAPABILITY';
 export const REMOVE_CAPABILITY = 'REMOVE_CAPABILITY';
+export const SET_ENV_VAR_PARAM = 'SET_ENV_VAR_PARAM';
+export const ADD_ENV_VAR = 'ADD_ENV_VAR';
+export const REMOVE_ENV_VAR = 'REMOVE_ENV_VAR';
 export const SWITCHED_TABS = 'SWITCHED_TABS';
 export const SET_CAPS_AND_SERVER = 'SET_CAPS_AND_SERVER';
 export const LOAD_CAPABILITY_TEMPLATE = 'LOAD_CAPABILITY_TEMPLATE';
@@ -189,9 +199,9 @@ export function showError(e, params = {methodName: null, secs: 5, url: null}) {
 /**
  * Change the caps object, along with the server details and then go back to the new session tab
  */
-export function setCapsAndServer(server, serverType, caps, uuid, name) {
+export function setCapsAndServer(server, serverType, caps, uuid, name, envVars) {
   return (dispatch) => {
-    dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name});
+    dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name, envVars});
   };
 }
 
@@ -252,29 +262,62 @@ export function removeCapability(id) {
 }
 
 /**
+ * Push an environment variable to the list
+ */
+export function addEnvVar() {
+  return (dispatch) => {
+    dispatch({type: ADD_ENV_VAR});
+  };
+}
+
+/**
+ * Update a field of an environment variable
+ */
+export function setEnvVarParam(id, name, value) {
+  return (dispatch) => {
+    dispatch({type: SET_ENV_VAR_PARAM, id, name, value});
+  };
+}
+
+/**
+ * Delete an environment variable from the list
+ */
+export function removeEnvVar(id) {
+  return (dispatch) => {
+    dispatch({type: REMOVE_ENV_VAR, id});
+  };
+}
+
+/**
  * Start a new appium session with the given caps
  */
 export function newSession(originalCaps, attachSessId = null) {
   return async (dispatch, getState) => {
-    let session = getState().builder;
+    const session = getState().builder;
 
     // first add vendor prefixes to caps if requested
     let prefixedCaps = originalCaps;
     if (!attachSessId && session.addVendorPrefixes) {
-      const {server, serverType, capsUUID, capsName} = session;
+      const {server, serverType, capsUUID, capsName, envVars} = session;
       prefixedCaps = addVendorPrefixes(originalCaps);
-      setCapsAndServer(server, serverType, prefixedCaps, capsUUID, capsName)(dispatch);
+      setCapsAndServer(server, serverType, prefixedCaps, capsUUID, capsName, envVars)(dispatch);
     }
 
     dispatch({type: NEW_SESSION_REQUESTED});
 
-    let sessionCaps = prefixedCaps ? getCapsObject(prefixedCaps) : {};
-    sessionCaps = addCustomCaps(sessionCaps);
+    const {sessionCaps, interpolatedBeforeVendor, displayTemplateCaps} = prepareSessionCaps(
+      prefixedCaps,
+      session.envVars,
+      attachSessId,
+    );
+    const secretMasker = new SecretMasker(session.envVars);
 
     const vendorProperties = await retrieveVendorProperties({
       server: session.server,
       serverType: session.serverType,
       sessionCaps,
+      secretMasker,
+      displayTemplateCaps,
     });
 
     if (!vendorProperties) {
@@ -283,32 +326,8 @@ export function newSession(originalCaps, attachSessId = null) {
 
     dispatch({type: NEW_SESSION_LOADING});
 
-    // Assemble server options from the vendor properties
-
-    let {host, port, username, accessKey, https, path, headers} = vendorProperties;
-    const protocol = https ? 'https' : 'http';
-
-    // if the server path is '' (or any other kind of falsy) set it to default
-    path = path || DEFAULT_SERVER_PROPS.path;
-    host = host || DEFAULT_SERVER_PROPS.hostname;
-    port = port || DEFAULT_SERVER_PROPS.port;
-
-    const serverUrl = `${protocol}://${host}:${port}${path === '/' ? '' : path}`;
-
-    const serverOpts = {
-      hostname: host,
-      port: parseInt(port, 10),
-      protocol,
-      path,
-      headers,
-      connectionRetryCount: CONN_RETRIES,
-      connectionRetryTimeout: CONN_TIMEOUT,
-      logLevel: DEFAULT_SERVER_PROPS.logLevel,
-    };
-    if (username && accessKey) {
-      serverOpts.user = username;
-      serverOpts.key = accessKey;
-    }
+    const {protocol, host, port, path, username, accessKey, headers, serverUrl, serverOpts} =
+      buildServerConnection(vendorProperties);
 
     // If a newCommandTimeout wasn't provided, set it to 60 * 60 so that sessions don't close on users in short term.
     // I saw sometimes infinite session timeout was not so good for cloud providers.
@@ -319,43 +338,19 @@ export function newSession(originalCaps, attachSessId = null) {
 
     let driver;
     try {
-      if (attachSessId) {
-        // When attaching to a session id, webdriver does not fully populate client information, so
-        // we should supplement by attaching session capabilities that we are attaching to, if they
-        // exist in our cache of running appium sessions. Otherwise (in the case where we are
-        // autostarting and attaching to a new session, retrieve session details via a server call)
-        serverOpts.isMobile = true;
-        const attachedSession = session.runningAppiumSessions.find((session) => session.id === attachSessId);
-        let attachedSessionCaps = {};
-        if (attachedSession) {
-          attachedSessionCaps = attachedSession.capabilities;
-          if (session.serverType === SERVER_TYPES.TESTMUAI) {
-            attachedSessionCaps = unwrapTestMuAICaps(attachedSessionCaps);
-          }
-        } else {
-          try {
-            const detailsUrl = `${serverUrl}/session/${attachSessId}`;
-            const res = await fetchSessionInformation({
-              url: detailsUrl,
-              headers,
-              timeout: CONN_TIMEOUT,
-            });
-            attachedSessionCaps =
-              session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
-          } catch (err) {
-            // rethrow the error as session not running, but first log the original error to console
-            log.error(err);
-            throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
-          }
-        }
-        serverOpts.isIOS = Boolean(attachedSessionCaps.platformName.match(/iOS/i));
-        serverOpts.isAndroid = Boolean(attachedSessionCaps.platformName.match(/Android/i));
-        driver = WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
-      } else {
-        driver = await WDSessionStarter.newSession(serverOpts, sessionCaps);
-      }
+      driver = attachSessId
+        ? await attachToExistingSession({
+            attachSessId,
+            session,
+            serverUrl,
+            headers,
+            serverOpts,
+            secretMasker,
+            displayTemplateCaps,
+          })
+        : await WDSessionStarter.newSession(serverOpts, sessionCaps);
     } catch (err) {
-      showError(err, {secs: 0, url: serverUrl});
+      showError(secretMasker.maskError(err, displayTemplateCaps), {secs: 0, url: serverUrl});
       return false;
     } finally {
       dispatch({type: NEW_SESSION_DONE});
@@ -396,6 +391,8 @@ export function newSession(originalCaps, attachSessId = null) {
       mjpegScreenshotUrl = `${protocol}://${host}:${mjpegScreenshotPort}`;
     }
 
+    const displaySessionCaps = secretMasker.redact(sessionCaps, displayTemplateCaps, interpolatedBeforeVendor);
+
     const action = setSessionDetails({
       serverDetails: {
         username,
@@ -411,7 +408,7 @@ export function newSession(originalCaps, attachSessId = null) {
         mjpegScreenshotUrl,
       },
       driver,
-      sessionCaps,
+      sessionCaps: displaySessionCaps,
       appMode,
       isUsingMjpegMode: mjpegScreenshotUrl !== null,
     });
@@ -425,7 +422,8 @@ export function newSession(originalCaps, attachSessId = null) {
  */
 export function saveSession(sessionParams, checkDuplicateName = false) {
   return async (dispatch) => {
-    const {server, serverType, caps, name, uuid: foundUUID} = sessionParams;
+    const {server, serverType, caps, envVars = [], name, uuid: foundUUID} = sessionParams;
+    const normalizedEnvVars = normalizeEnvVars(envVars);
     const savedSessions = structuredClone(await getSetting(SAVED_SESSIONS)) || [];
     if (checkDuplicateName) {
       const duplicateSessionNameExists = savedSessions.some((session) => session.name === name);
@@ -444,6 +442,7 @@ export function saveSession(sessionParams, checkDuplicateName = false) {
         name,
         uuid,
         caps,
+        envVars: normalizedEnvVars,
         server,
         serverType,
       };
@@ -454,6 +453,7 @@ export function saveSession(sessionParams, checkDuplicateName = false) {
         if (session.uuid === uuid) {
           session.name = name;
           session.caps = caps;
+          session.envVars = normalizedEnvVars;
           session.server = server;
           session.serverType = serverType;
           break;
@@ -462,7 +462,7 @@ export function saveSession(sessionParams, checkDuplicateName = false) {
     }
     await setSetting(SAVED_SESSIONS, savedSessions);
     await getSavedSessions()(dispatch);
-    dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name});
+    dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name, envVars: normalizedEnvVars});
     dispatch({type: SAVE_SESSION_DONE});
   };
 }
@@ -696,11 +696,13 @@ export function exportSavedSession(session) {
       [SERVER_TYPES.ADVANCED]: session.server[SERVER_TYPES.ADVANCED],
     };
     const cleanedCaps = session.caps.map((cap) => omit(cap, 'id'));
+    const cleanedEnvVars = prepareEnvVarsForExport(session.envVars);
     const sessionFileDetails = {
       version: SESSION_FILE_VERSIONS.LATEST,
       name: cleanedName,
       server: cleanedServer,
       caps: cleanedCaps,
+      ...(cleanedEnvVars.length > 0 ? {envVars: cleanedEnvVars} : {}),
     };
     const href = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(sessionFileDetails, null, 2))}`;
     const escapedName = sanitize(cleanedName, {replacement: '_'});
@@ -786,9 +788,9 @@ export function abortDesiredCapsNameEditor() {
 
 export function saveDesiredCapsName() {
   return (dispatch, getState) => {
-    const {server, serverType, caps, capsUUID, desiredCapsName} = getState().builder;
+    const {server, serverType, caps, envVars, capsUUID, desiredCapsName} = getState().builder;
     dispatch({type: SAVE_DESIRED_CAPS_NAME, name: desiredCapsName});
-    saveSession({server, serverType, caps, name: desiredCapsName, uuid: capsUUID}, true)(dispatch);
+    saveSession({server, serverType, caps, envVars, name: desiredCapsName, uuid: capsUUID}, true)(dispatch);
   };
 }
 
@@ -1021,7 +1023,7 @@ function parseAndValidateSessionFileString(sessionFileString) {
 /**
  * @returns {Promise<VendorProperties | false | {}>}
  */
-async function retrieveVendorProperties({server, serverType, sessionCaps}) {
+async function retrieveVendorProperties({server, serverType, sessionCaps, secretMasker, displayTemplateCaps}) {
   //
   // To register a new session vendor:
   // - Implement a new class inherited from BaseVendor in app/common/renderer/lib/vendor/<vendor_name>.ts
@@ -1041,9 +1043,101 @@ async function retrieveVendorProperties({server, serverType, sessionCaps}) {
     const vendor = new VendorClass(server, sessionCaps);
     return await vendor.apply();
   } catch (e) {
-    showError(e);
+    showError(secretMasker ? secretMasker.maskError(e, displayTemplateCaps) : e);
     return false;
   }
+}
+
+function warnAboutEmptyEnvVars(rawSessionCaps, envVars) {
+  const emptyEnvVars = findEmptyReferencedEnvVars(rawSessionCaps, envVars);
+  if (emptyEnvVars.length > 0) {
+    notification.warning({
+      title: i18n.t('emptyEnvVarsWarningTitle'),
+      description: i18n.t('emptyEnvVarsWarning', {varNames: emptyEnvVars.join(', ')}),
+      duration: 10,
+    });
+  }
+}
+
+function prepareSessionCaps(prefixedCaps, envVars, attachSessId) {
+  const rawSessionCaps = prefixedCaps ? getCapsObject(prefixedCaps) : {};
+  if (!attachSessId) {
+    warnAboutEmptyEnvVars(rawSessionCaps, envVars);
+  }
+  const interpolatedBeforeVendor = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars));
+  const displayTemplateCaps = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars, {includeSecrets: false}));
+  const sessionCaps = structuredClone(interpolatedBeforeVendor);
+  return {sessionCaps, interpolatedBeforeVendor, displayTemplateCaps};
+}
+
+function buildServerConnection(vendorProperties) {
+  let {host, port, username, accessKey, https, path, headers} = vendorProperties;
+  const protocol = https ? 'https' : 'http';
+
+  // if the server path is '' (or any other kind of falsy) set it to default
+  path = path || DEFAULT_SERVER_PROPS.path;
+  host = host || DEFAULT_SERVER_PROPS.hostname;
+  port = port || DEFAULT_SERVER_PROPS.port;
+
+  const serverUrl = `${protocol}://${host}:${port}${path === '/' ? '' : path}`;
+
+  const serverOpts = {
+    hostname: host,
+    port: parseInt(port, 10),
+    protocol,
+    path,
+    headers,
+    connectionRetryCount: CONN_RETRIES,
+    connectionRetryTimeout: CONN_TIMEOUT,
+    logLevel: DEFAULT_SERVER_PROPS.logLevel,
+  };
+  if (username && accessKey) {
+    serverOpts.user = username;
+    serverOpts.key = accessKey;
+  }
+
+  return {protocol, host, port, path, username, accessKey, headers, serverUrl, serverOpts};
+}
+
+async function attachToExistingSession({
+  attachSessId,
+  session,
+  serverUrl,
+  headers,
+  serverOpts,
+  secretMasker,
+  displayTemplateCaps,
+}) {
+  // When attaching to a session id, webdriver does not fully populate client information, so
+  // we should supplement by attaching session capabilities that we are attaching to, if they
+  // exist in our cache of running appium sessions. Otherwise (in the case where we are
+  // autostarting and attaching to a new session, retrieve session details via a server call)
+  serverOpts.isMobile = true;
+  const attachedSession = session.runningAppiumSessions.find((s) => s.id === attachSessId);
+  let attachedSessionCaps;
+  if (attachedSession) {
+    attachedSessionCaps = attachedSession.capabilities;
+    if (session.serverType === SERVER_TYPES.TESTMUAI) {
+      attachedSessionCaps = unwrapTestMuAICaps(attachedSessionCaps);
+    }
+  } else {
+    try {
+      const detailsUrl = `${serverUrl}/session/${attachSessId}`;
+      const res = await fetchSessionInformation({
+        url: detailsUrl,
+        headers,
+        timeout: CONN_TIMEOUT,
+      });
+      attachedSessionCaps = session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
+    } catch (err) {
+      // rethrow the error as session not running, but first log the original error to console
+      log.error(secretMasker ? secretMasker.maskError(err, displayTemplateCaps) : err);
+      throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
+    }
+  }
+  serverOpts.isIOS = Boolean(attachedSessionCaps.platformName.match(/iOS/i));
+  serverOpts.isAndroid = Boolean(attachedSessionCaps.platformName.match(/Android/i));
+  return WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
 }
 
 async function fetchAllSessions(baseUrl, headers) {
