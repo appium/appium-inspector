@@ -1,11 +1,11 @@
 import {Alert, Col, Row, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
-import {ALERT} from '../../../../constants/antd-types.js';
-import {DRIVERS} from '../../../../constants/common.js';
-import {ALL_STRATEGIES} from '../../../../constants/locator-strategies.js';
+import {ALERT} from '../../../constants/antd-types.js';
+import {DRIVERS} from '../../../constants/common.js';
+import {ALL_STRATEGIES} from '../../../constants/locator-strategies.js';
 
-import inspectorStyles from '../../SessionInspector.module.css';
+import inspectorStyles from '../SessionInspector.module.css';
 
 /**
  * Info message shown when an ID locator search for a UiAutomator2 session returns no results,

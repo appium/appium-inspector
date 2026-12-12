@@ -40,7 +40,7 @@ const Inspector = () => {
     runKeepAliveLoop,
     setSessionTime,
     storeSessionSettings,
-    showLocatorSearchModal,
+    showLocatorSearch,
     isRecording,
     startRecording,
     pauseRecording,
@@ -93,7 +93,7 @@ const Inspector = () => {
   return (
     <InspectorShortcuts
       applyClientMethod={applyClientMethod}
-      showLocatorSearchModal={showLocatorSearchModal}
+      showLocatorSearch={showLocatorSearch}
       isRecording={isRecording}
       startRecording={startRecording}
       pauseRecording={pauseRecording}

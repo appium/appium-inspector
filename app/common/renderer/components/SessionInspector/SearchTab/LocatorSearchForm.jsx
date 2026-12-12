@@ -1,29 +1,15 @@
 import {Button, Input, Row, Space, Table} from 'antd';
 import {useTranslation} from 'react-i18next';
 
-import {BUTTON} from '../../../../constants/antd-types.js';
-import {
-  DRIVER_STRATEGIES,
-  DEFAULT_STRATEGIES,
-  RENDERED_STRATEGIES,
-  W3C_STRATEGIES,
-} from '../../../../constants/locator-strategies.js';
-import {NATIVE_APP} from '../../../../constants/session-inspector.js';
+import {BUTTON} from '../../../constants/antd-types.js';
+import {RENDERED_STRATEGIES} from '../../../constants/locator-strategies.js';
+import {getLocatorSearchStrategies} from '../../../utils/locator-search.js';
 
-import inspectorStyles from '../../SessionInspector.module.css';
+import inspectorStyles from '../SessionInspector.module.css';
 import styles from './LocatorSearch.module.css';
 
-const locatorStrategies = (automationName, currentContext) => {
-  let supportedStrategies;
-  if (currentContext && currentContext !== NATIVE_APP) {
-    supportedStrategies = Object.values(W3C_STRATEGIES);
-  } else if (automationName in DRIVER_STRATEGIES) {
-    supportedStrategies = Object.keys(DRIVER_STRATEGIES[automationName]);
-  } else {
-    supportedStrategies = Object.keys(DEFAULT_STRATEGIES);
-  }
-  return supportedStrategies.map((s) => [s, RENDERED_STRATEGIES[s]]);
-};
+const locatorStrategies = (automationName, currentContext) =>
+  getLocatorSearchStrategies(automationName, currentContext).map((s) => [s, RENDERED_STRATEGIES[s]]);
 
 /**
  * Locator strategy selector for locator search.
@@ -33,13 +19,16 @@ const LocatorSearchFormStrategySelector = ({
   currentContext,
   locatorSearchStrategy,
   setLocatorSearchStrategy,
+  disabled,
 }) => (
-  <Row justify="center">
+  <Row className={styles.locatorStrategies}>
     {locatorStrategies(automationName, currentContext).map(([strategyValue, strategyName]) => (
       <Button
         type={strategyValue === locatorSearchStrategy ? BUTTON.PRIMARY : BUTTON.DEFAULT}
         className={styles.locatorStrategyBtn}
         onClick={() => setLocatorSearchStrategy(strategyValue)}
+        disabled={disabled}
+        aria-pressed={strategyValue === locatorSearchStrategy}
         key={strategyValue}
       >
         {strategyName}
@@ -51,8 +40,11 @@ const LocatorSearchFormStrategySelector = ({
 /**
  * Selector input field for locator search.
  */
-const LocatorSearchFormValueInputField = ({locatorSearchValue, setLocatorSearchValue}) => (
+const LocatorSearchFormValueInputField = ({locatorSearchValue, setLocatorSearchValue, inputRef, disabled}) => (
   <Input.TextArea
+    ref={inputRef}
+    id="locator-search-selector"
+    disabled={disabled}
     className={styles.locatorSelectorTextArea}
     onChange={(e) => setLocatorSearchValue(e.target.value)}
     value={locatorSearchValue}
@@ -70,6 +62,7 @@ const LocatorSearchFormHistoryTable = ({
   locatorSearchValue,
   setLocatorSearchStrategy,
   setLocatorSearchValue,
+  disabled,
 }) => {
   const selectedKey = JSON.stringify([locatorSearchStrategy, locatorSearchValue]);
   const columns = [
@@ -91,6 +84,9 @@ const LocatorSearchFormHistoryTable = ({
         showHeader={false}
         onRow={(row) => ({
           onClick: () => {
+            if (disabled) {
+              return;
+            }
             setLocatorSearchStrategy(row.strategy);
             setLocatorSearchValue(row.selector);
           },
@@ -118,6 +114,8 @@ const LocatorSearchForm = ({
   currentContext,
   searchHistory,
   showSearchHistory,
+  inputRef,
+  disabled,
 }) => {
   const {t} = useTranslation();
 
@@ -129,11 +127,14 @@ const LocatorSearchForm = ({
         currentContext={currentContext}
         locatorSearchStrategy={locatorSearchStrategy}
         setLocatorSearchStrategy={setLocatorSearchStrategy}
+        disabled={disabled}
       />
-      {t('selector')}
+      <label htmlFor="locator-search-selector">{t('selector')}</label>
       <LocatorSearchFormValueInputField
         locatorSearchValue={locatorSearchValue}
         setLocatorSearchValue={setLocatorSearchValue}
+        inputRef={inputRef}
+        disabled={disabled}
       />
       {showSearchHistory && (
         <>
@@ -144,6 +145,7 @@ const LocatorSearchForm = ({
             locatorSearchValue={locatorSearchValue}
             setLocatorSearchStrategy={setLocatorSearchStrategy}
             setLocatorSearchValue={setLocatorSearchValue}
+            disabled={disabled}
           />
         </>
       )}

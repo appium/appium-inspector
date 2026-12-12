@@ -150,37 +150,34 @@ the latest data. It can also be triggered using the _Ctrl+Shift+R_ keyboard shor
 
 ![Search Button](./assets/images/header/search-button.png)
 
-This button opens a new modal window, which can be used to search for elements within the current
-application XML source. The modal can also be opened using the _Ctrl+Shift+F_ keyboard shortcut.
+Click this button or press _Ctrl+Shift+F_ to open the **Search** tab and focus the selector
+field. You can also select the tab directly. The [Screenshot panel](./screenshot.md) stays
+interactive while you work with a query or its results.
 
-Searching requires providing the element details:
+Choose a locator strategy, enter a selector, and click **Search**. The available strategies
+depend on the current driver and context.
 
-![Element Search Window](./assets/images/header/search-inputs.png)
+![Locator strategies and selector field in the Search tab](./assets/images/header/search-inputs.png)
 
-There is a choice of multiple locator strategies that can be used during search. Different drivers
-support different locator strategies, and the Inspector will try to hide strategies that are not
-supported by the current driver.
-
-It is also possible to specify the search details using the search history. The Inspector saves up
-to 20 most recent search queries across sessions, and the full list can be toggled using the
-history button in the bottom left corner:
+Inspector saves the 20 most recent searches across sessions. Click the history button below
+the selector to show or hide searches supported by the current driver and context.
 
 ![Element Search History](./assets/images/header/search-history.png)
 
-Clicking on any recorded entry changes the current locator strategy and selector to those of the
-selected entry. A separate button can also be used to clear the history.
+Select a history entry to reuse its strategy and selector. **Clear Search History** removes
+all saved searches, including those hidden in the current context.
 
-Once the locator strategy and selector string are specified, clicking the search button starts the
-element lookup, after which the results screen is shown. If one or more elements are found, the
-Inspector will list the element count, time taken, and a list of selectable element IDs:
+If the search finds any elements, the results below the form show how many matched, how long
+the search took, and the ID of each match.
 
 ![Element Search Results](./assets/images/header/search-results.png)
 
-Selecting any element enables the element action items:
+Select an ID to highlight the element on the screenshot and enable the actions below.
+If a screenshot is unavailable, you can still search, tap and send or clear text.
 
 | Item | Description |
 | --- | --- |
-| ![Reveal Element in Source](./assets/images/header/search-reveal-element.png) | Attempt to select the element in the application source. Note that this may not work if the element ID has changed. |
+| ![Reveal Element in Source](./assets/images/header/search-reveal-element.png) | Switch to the [Source tab](./source.md) and select the element if Inspector can still match its ID. This requires the Source tab and element bounds to be available. |
 | ![Tap Element](./assets/images/header/search-tap-element.png) | Tap the element |
 | ![Send or Clear Element Text](./assets/images/header/search-send-clear-element-text.png) | Enter text to send to the element, or clear its text |
 

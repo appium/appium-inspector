@@ -18,7 +18,6 @@ import {
   GET_SAVED_GESTURES_REQUESTED,
   HIDE_GESTURE_ACTION,
   HIDE_GESTURE_EDITOR,
-  HIDE_LOCATOR_SEARCH_MODAL,
   HIDE_PROMPT_KEEP_ALIVE,
   METHOD_CALL_DONE,
   METHOD_CALL_REQUESTED,
@@ -68,7 +67,6 @@ import {
   SET_USER_WAIT_TIMEOUT,
   SHOW_GESTURE_ACTION,
   SHOW_GESTURE_EDITOR,
-  SHOW_LOCATOR_SEARCH_MODAL,
   START_RECORDING,
   STORE_SESSION_SETTINGS,
   TOGGLE_SHOW_ATTRIBUTES,
@@ -79,10 +77,12 @@ import {
 import {SCREENSHOT_INTERACTION_MODE} from '../constants/screenshot.js';
 import {APP_MODE, CLIENT_FRAMEWORKS, INSPECTOR_TABS, NATIVE_APP} from '../constants/session-inspector.js';
 import {omit} from '../utils/common.js';
+import {getLocatorSearchStrategies} from '../utils/locator-search.js';
 
 const INITIAL_STATE = {
   savedGestures: [],
   driver: null,
+  currentContext: NATIVE_APP,
   keepAliveInterval: null,
   showKeepAlivePrompt: false,
   userWaitTimeout: null,
@@ -98,7 +98,8 @@ const INITIAL_STATE = {
   featureCaps: {},
   sessionSettings: {},
   isGestureEditorVisible: false,
-  isLocatorSearchModalVisible: false,
+  locatorSearchFocus: 0,
+  locatorSearchRequestId: 0,
   showCentroids: false,
   locatorSearchStrategy: 'id',
   locatorSearchValue: '',
@@ -119,14 +120,32 @@ const INITIAL_STATE = {
 
 let nextState;
 
+function resetLocatorSearch(state, context = state.currentContext) {
+  const strategies = getLocatorSearchStrategies(state.featureCaps.automationName, context);
+  return {
+    locatedElements: null,
+    locatedElementsExecutionTime: null,
+    locatedElement: null,
+    searchedForElementBounds: null,
+    isSearchingForElements: false,
+    isFindingLocatedElementInSource: false,
+    locatorSearchRequestId: state.locatorSearchRequestId + 1,
+    locatorSearchStrategy: strategies.includes(state.locatorSearchStrategy)
+      ? state.locatorSearchStrategy
+      : strategies[0],
+  };
+}
+
 export default function inspector(state = INITIAL_STATE, action) {
   switch (action.type) {
-    case SET_SOURCE_AND_SCREENSHOT:
+    case SET_SOURCE_AND_SCREENSHOT: {
+      const currentContext = action.currentContext || NATIVE_APP;
       return {
         ...state,
+        ...(currentContext !== state.currentContext ? resetLocatorSearch(state, currentContext) : {}),
         contexts: action.contexts,
         contextsError: action.contextsError,
-        currentContext: action.currentContext || NATIVE_APP,
+        currentContext,
         currentContextError: action.currentContextError,
         sourceJSON: action.sourceJSON,
         sourceXML: action.sourceXML,
@@ -137,10 +156,12 @@ export default function inspector(state = INITIAL_STATE, action) {
         windowSizeError: action.windowSizeError,
         findElementsExecutionTimes: [],
       };
+    }
 
     case QUIT_SESSION_REQUESTED:
       return {
         ...state,
+        ...resetLocatorSearch(state),
         methodCallInProgress: true,
         isQuittingSession: true,
       };
@@ -153,6 +174,7 @@ export default function inspector(state = INITIAL_STATE, action) {
     case SESSION_DONE:
       return {
         ...state,
+        ...resetLocatorSearch(state),
         isSessionDone: true,
         methodCallInProgress: false,
       };
@@ -280,6 +302,9 @@ export default function inspector(state = INITIAL_STATE, action) {
     case SET_SESSION_DETAILS: {
       return {
         ...state,
+        ...(state.driver !== action.driver
+          ? {...resetLocatorSearch({...state, featureCaps: action.featureCaps}, NATIVE_APP), currentContext: NATIVE_APP}
+          : {}),
         serverDetails: action.serverDetails,
         driver: action.driver,
         sessionCaps: action.sessionCaps,
@@ -295,36 +320,30 @@ export default function inspector(state = INITIAL_STATE, action) {
         sessionSettings: {...state.sessionSettings, ...action.sessionSettings},
       };
 
-    case SHOW_LOCATOR_SEARCH_MODAL:
-      return {
-        ...state,
-        isLocatorSearchModalVisible: true,
-      };
-
-    case HIDE_LOCATOR_SEARCH_MODAL:
-      return {
-        ...state,
-        isLocatorSearchModalVisible: false,
-      };
-
     case SET_LOCATOR_SEARCH_STRATEGY:
+      if (state.locatorSearchStrategy === action.locatorSearchStrategy) {
+        return state;
+      }
       return {
         ...state,
+        ...resetLocatorSearch(state),
         locatorSearchStrategy: action.locatorSearchStrategy,
       };
 
     case SET_LOCATOR_SEARCH_VALUE:
+      if (state.locatorSearchValue === action.locatorSearchValue) {
+        return state;
+      }
       return {
         ...state,
+        ...resetLocatorSearch(state),
         locatorSearchValue: action.locatorSearchValue,
       };
 
     case SEARCHING_FOR_ELEMENTS:
       return {
         ...state,
-        locatedElements: null,
-        locatedElementsExecutionTime: null,
-        locatedElement: null,
+        ...resetLocatorSearch(state),
         isSearchingForElements: true,
       };
 
@@ -370,8 +389,7 @@ export default function inspector(state = INITIAL_STATE, action) {
     case CLEAR_SEARCH_RESULTS:
       return {
         ...state,
-        locatedElements: null,
-        isFindingLocatedElementInSource: false,
+        ...resetLocatorSearch(state),
       };
 
     case SET_MJPEG_STATE:
@@ -442,11 +460,15 @@ export default function inspector(state = INITIAL_STATE, action) {
       return {
         ...state,
         selectedInspectorTab: action.interaction,
+        locatorSearchFocus: state.locatorSearchFocus + (action.interaction === INSPECTOR_TABS.SEARCH ? 1 : 0),
       };
 
     case SET_APP_MODE:
       return {
         ...state,
+        ...(state.appMode !== action.mode
+          ? resetLocatorSearch(state, action.mode === APP_MODE.NATIVE ? NATIVE_APP : state.currentContext)
+          : {}),
         appMode: action.mode,
       };
 
@@ -459,6 +481,7 @@ export default function inspector(state = INITIAL_STATE, action) {
     case SET_CONTEXT:
       return {
         ...state,
+        ...(state.currentContext !== action.context ? resetLocatorSearch(state, action.context) : {}),
         currentContext: action.context,
       };
 

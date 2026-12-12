@@ -1,4 +1,5 @@
 import {RENDER_CENTROID_AS, SCREENSHOT_INTERACTION_MODE} from '../../../../constants/screenshot.js';
+import {INSPECTOR_TABS} from '../../../../constants/session-inspector.js';
 import {parseCoordinates} from '../../../../utils/other.js';
 import ElementCentroid from './ElementCentroid.jsx';
 import ElementRect from './ElementRect.jsx';
@@ -164,7 +165,7 @@ const ElementOverlays = (props) => {
     screenshotInteractionMode,
     scaleRatio,
     showCentroids,
-    isLocatorSearchModalVisible,
+    selectedInspectorTab,
   } = props;
 
   // In 'Tap By Element' mode, clicking a highlighter immediately taps that element
@@ -178,36 +179,33 @@ const ElementOverlays = (props) => {
   const highlighterRects = [];
   const highlighterCentroids = [];
 
-  // Don't show highlighter rects when Search Elements modal is open
-  if (!isLocatorSearchModalVisible) {
-    const elements = getElements(sourceJSON, scaleRatio);
+  const elements = getElements(sourceJSON, scaleRatio);
 
-    for (const elem of elements) {
-      if (showCentroids) {
-        highlighterCentroids.push(
-          <ElementCentroid
-            centroidType={elem.type}
-            elementProperties={elem.properties}
-            element={elem.element}
-            key={elem.properties.path}
-            {...props}
-            onElementInteract={onElementInteract}
-          />,
-        );
-      }
-      // only render rectangles for elements with non-zero height and width
-      if (!elem.properties.width || !elem.properties.height) {
-        continue;
-      }
-      highlighterRects.push(
-        <ElementRect
-          elemProperties={elem.properties}
+  for (const elem of elements) {
+    if (showCentroids) {
+      highlighterCentroids.push(
+        <ElementCentroid
+          centroidType={elem.type}
+          elementProperties={elem.properties}
+          element={elem.element}
           key={elem.properties.path}
-          selectedElementPath={selectedElementPath}
+          {...props}
           onElementInteract={onElementInteract}
         />,
       );
     }
+    // only render rectangles for elements with non-zero height and width
+    if (!elem.properties.width || !elem.properties.height) {
+      continue;
+    }
+    highlighterRects.push(
+      <ElementRect
+        elemProperties={elem.properties}
+        key={elem.properties.path}
+        selectedElementPath={selectedElementPath}
+        onElementInteract={onElementInteract}
+      />,
+    );
   }
 
   return (
@@ -215,7 +213,7 @@ const ElementOverlays = (props) => {
       {highlighterRects}
       {showCentroids && highlighterCentroids}
       {/* If the user selected an element that they searched for, highlight that element */}
-      {isLocatorSearchModalVisible && searchedForElementBounds && (
+      {selectedInspectorTab === INSPECTOR_TABS.SEARCH && searchedForElementBounds && (
         <FoundElementRect searchedForElementBounds={searchedForElementBounds} scaleRatio={scaleRatio} />
       )}
     </>

@@ -3,7 +3,7 @@ import sanitize from 'sanitize-filename';
 import {PREFER_SOURCE_FIRST, SAVED_CLIENT_FRAMEWORK, SET_SAVED_GESTURES} from '../../shared/setting-defs.js';
 import {COMMAND_EXECUTE_SCRIPT, COMMAND_UPDATE_SETTINGS} from '../constants/commands.js';
 import {DRIVERS} from '../constants/common.js';
-import {APP_MODE, NATIVE_APP, UNKNOWN_ERROR} from '../constants/session-inspector.js';
+import {APP_MODE, INSPECTOR_TABS, NATIVE_APP, UNKNOWN_ERROR} from '../constants/session-inspector.js';
 import i18n from '../i18next.js';
 import InspectorDriver from '../lib/appium/inspector-driver.js';
 import {CLIENT_FRAMEWORK_MAP} from '../lib/client-frameworks/map.js';
@@ -47,8 +47,6 @@ export const SET_CLIENT_FRAMEWORK = 'SET_CLIENT_FRAMEWORK';
 export const RECORD_ACTION = 'RECORD_ACTION';
 export const SET_SHOW_BOILERPLATE = 'SET_SHOW_BOILERPLATE';
 
-export const SHOW_LOCATOR_SEARCH_MODAL = 'SHOW_LOCATOR_SEARCH_MODAL';
-export const HIDE_LOCATOR_SEARCH_MODAL = 'HIDE_LOCATOR_SEARCH_MODAL';
 export const SET_LOCATOR_SEARCH_STRATEGY = 'SET_LOCATOR_SEARCH_STRATEGY';
 export const SET_LOCATOR_SEARCH_VALUE = 'SET_LOCATOR_SEARCH_VALUE';
 export const SEARCHING_FOR_ELEMENTS = 'SEARCHING_FOR_ELEMENTS';
@@ -230,6 +228,10 @@ export function applyClientMethod(params) {
       getState().inspector.isRecording;
     dispatch({type: METHOD_CALL_REQUESTED});
     const callAction = callClientMethod(params);
+    const response = await callAction(dispatch, getState);
+    if (!response) {
+      return;
+    }
     const {
       contexts,
       contextsError,
@@ -246,7 +248,7 @@ export function applyClientMethod(params) {
       variableIndex,
       strategy,
       selector,
-    } = await callAction(dispatch, getState);
+    } = response;
 
     // TODO: Implement recorder code for gestures
     if (isRecording) {
@@ -438,16 +440,8 @@ export function storeSessionSettings(updatedSessionSettings = null) {
   };
 }
 
-export function showLocatorSearchModal() {
-  return (dispatch) => {
-    dispatch({type: SHOW_LOCATOR_SEARCH_MODAL});
-  };
-}
-
-export function hideLocatorSearchModal() {
-  return (dispatch) => {
-    dispatch({type: HIDE_LOCATOR_SEARCH_MODAL});
-  };
+export function showLocatorSearch() {
+  return selectInspectorTab(INSPECTOR_TABS.SEARCH);
 }
 
 export function setLocatorSearchValue(locatorSearchValue) {
@@ -470,22 +464,45 @@ export function setContext(context) {
 
 export function searchForElement(strategy, selector) {
   return async (dispatch, getState) => {
-    const isRecording = getState().inspector.isRecording;
+    if (getState().inspector.isQuittingSession) {
+      return;
+    }
     dispatch({type: SEARCHING_FOR_ELEMENTS});
+    const searchState = getState().inspector;
+    const isActive = () => isCurrentLocatorSearch(getState().inspector, searchState);
     try {
-      const callAction = callClientMethod({strategy, selector, fetchArray: true});
-      let {elements, variableName, executionTime} = await callAction(dispatch, getState);
-      if (isRecording) {
+      const callAction = callClientMethod({strategy, selector, fetchArray: true}, isActive);
+      const response = await callAction(dispatch, getState);
+      if (!isActive()) {
+        return;
+      }
+      if (!response) {
+        dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED});
+        return;
+      }
+      const {elements, variableName, executionTime} = response;
+      if (searchState.isRecording) {
         const findAction = findAndAssign(strategy, selector, variableName, true);
         findAction(dispatch, getState);
       }
-      elements = elements.map((el) => el.id);
-      dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED, elements, executionTime});
+      dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED, elements: elements.map((el) => el.id), executionTime});
     } catch (error) {
+      if (!isActive()) {
+        return;
+      }
       dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED});
       showError(error, {methodName: 10});
     }
   };
+}
+
+function isCurrentLocatorSearch(state, searchState) {
+  return (
+    state.driver === searchState.driver &&
+    state.currentContext === searchState.currentContext &&
+    state.appMode === searchState.appMode &&
+    state.locatorSearchRequestId === searchState.locatorSearchRequestId
+  );
 }
 
 /**
@@ -534,15 +551,25 @@ export function selectLocatedElement(elementId) {
   return async (dispatch, getState) => {
     dispatch({type: SELECT_LOCATED_ELEMENT, elementId});
     dispatch({type: CLEAR_SEARCHED_FOR_ELEMENT_BOUNDS});
+    const searchState = getState().inspector;
+    const isActive = () =>
+      isCurrentLocatorSearch(getState().inspector, searchState) && getState().inspector.locatedElement === elementId;
     if (elementId) {
       try {
-        const action = callClientMethod({
-          elementId,
-          methodName: 'getElementRect',
-          skipRefresh: true,
-          skipRecord: true,
-        });
-        const {commandRes} = await action(dispatch, getState);
+        const action = callClientMethod(
+          {
+            elementId,
+            methodName: 'getElementRect',
+            skipRefresh: true,
+            skipRecord: true,
+          },
+          isActive,
+        );
+        const response = await action(dispatch, getState);
+        if (!isActive() || !response) {
+          return;
+        }
+        const {commandRes} = response;
         dispatch({
           type: SET_SEARCHED_FOR_ELEMENT_BOUNDS,
           location: {x: commandRes.x, y: commandRes.y},
@@ -617,27 +644,34 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
 
   // If findPathsMatchingBounds found multiple items,
   // use Appium findElement to filter further by element ID
-  async function filterFoundPaths(foundPaths, dispatch, getState) {
+  async function filterFoundPaths(foundPaths, dispatch, getState, isActive) {
     if (!foundPaths) {
       return null;
     }
     if (foundPaths.length === 1) {
       return foundPaths[0];
     } else if (foundPaths.length !== 0 && foundPaths.length <= UPPER_FILTER_LIMIT) {
-      return await findElementWithMatchingId(foundPaths, dispatch, getState);
+      return await findElementWithMatchingId(foundPaths, dispatch, getState, isActive);
     }
     return null;
   }
 
   // For each provided path, get its xpath and call Appium findElement
   // Return the path of the element whose ID matches the expected ID
-  async function findElementWithMatchingId(foundPaths, dispatch, getState) {
+  async function findElementWithMatchingId(foundPaths, dispatch, getState, isActive) {
     const sourceDoc = xmlToDOM(sourceXML);
     for (const path of foundPaths) {
+      if (!isActive()) {
+        return null;
+      }
       const domNode = findDOMNodeByPath(path, sourceDoc);
       const xpath = getOptimalXPath(sourceDoc, domNode);
-      const action = callClientMethod({strategy: 'xpath', selector: xpath});
-      const {el} = await action(dispatch, getState);
+      const action = callClientMethod({strategy: 'xpath', selector: xpath}, isActive);
+      const response = await action(dispatch, getState);
+      if (!isActive() || !response) {
+        return null;
+      }
+      const {el} = response;
       if (el && el.elementId === id) {
         return path;
       }
@@ -647,15 +681,24 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
 
   return async (dispatch, getState) => {
     dispatch({type: FINDING_ELEMENT_IN_SOURCE});
+    const searchState = getState().inspector;
+    const isActive = () =>
+      isCurrentLocatorSearch(getState().inspector, searchState) && getState().inspector.locatedElement === id;
     const foundPaths = findPathsMatchingBounds();
-    const foundPath = await filterFoundPaths(foundPaths, dispatch, getState);
+    const foundPath = await filterFoundPaths(foundPaths, dispatch, getState, isActive);
+    if (!isActive()) {
+      return;
+    }
     if (foundPath) {
+      selectInspectorTab(INSPECTOR_TABS.SOURCE)(dispatch);
       const action = selectElement(foundPath);
       await action(dispatch, getState);
     } else {
       showError(new Error(i18n.t('findingElementInSourceFailed')), {secs: 8});
     }
-    dispatch({type: FINDING_ELEMENT_IN_SOURCE_COMPLETED});
+    if (isActive()) {
+      dispatch({type: FINDING_ELEMENT_IN_SOURCE_COMPLETED});
+    }
   };
 }
 
@@ -869,12 +912,15 @@ export function keepSessionAlive() {
   };
 }
 
-export function callClientMethod(params) {
+export function callClientMethod(params, isActive = () => true) {
   return async (dispatch, getState) => {
     const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart} = getState().inspector;
     params.appMode = appMode;
     params.autoSessionRestart = autoSessionRestart;
     params.preferSourceFirst = await getSetting(PREFER_SOURCE_FIRST);
+    if (!isActive()) {
+      return;
+    }
 
     // don't retrieve screenshot if we're already using the mjpeg stream
     if (isUsingMjpegMode) {
@@ -895,6 +941,9 @@ export function callClientMethod(params) {
       res.elementId = res.id;
       return res;
     } catch (error) {
+      if (!isActive()) {
+        return;
+      }
       log.error(error);
       if (getState().inspector.autoSessionRestart) {
         const restartSes = restartSession(error, params);

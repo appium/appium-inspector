@@ -3,7 +3,6 @@ import {Button, Space, Tooltip} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {BUTTON} from '../../../constants/antd-types.js';
-import LocatorSearchModal from './LocatorSearch/LocatorSearchModal.jsx';
 
 /**
  * Button for toggling automatic source/screenshot refresh.
@@ -55,26 +54,23 @@ const ManualRefreshButton = ({applyClientMethod}) => {
 };
 
 /**
- * Button to open the locator search modal.
+ * Button to open and focus the locator Search tab.
  */
 const SearchForElementButton = (props) => {
-  const {showLocatorSearchModal} = props;
+  const {showLocatorSearch} = props;
   const {t} = useTranslation();
   const searchLabel = t('Search for element');
 
   return (
-    <>
-      <Tooltip title={`${searchLabel} (Ctrl+Shift+F)`}>
-        <Button
-          aria-label={searchLabel}
-          aria-keyshortcuts="Control+Shift+F"
-          id="searchForElement"
-          icon={<IconSearch size={18} />}
-          onClick={showLocatorSearchModal}
-        />
-      </Tooltip>
-      <LocatorSearchModal {...props} />
-    </>
+    <Tooltip title={`${searchLabel} (Ctrl+Shift+F)`}>
+      <Button
+        aria-label={searchLabel}
+        aria-keyshortcuts="Control+Shift+F"
+        id="searchForElement"
+        icon={<IconSearch size={18} />}
+        onClick={showLocatorSearch}
+      />
+    </Tooltip>
   );
 };
 

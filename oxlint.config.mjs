@@ -62,5 +62,12 @@ export default defineConfig({
         'vitest/warn-todo': 'error',
       },
     },
+    {
+      files: ['**/*.tsx'],
+      plugins: ['react'],
+      rules: {
+        'react/jsx-filename-extension': ['error', {allow: 'as-needed', extensions: ['.tsx']}],
+      },
+    },
   ],
 });

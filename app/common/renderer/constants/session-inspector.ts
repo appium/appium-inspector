@@ -18,6 +18,7 @@ export const SESSION_EXPIRED = 'Session Expired';
 
 export const INSPECTOR_TABS = {
   SOURCE: 'source',
+  SEARCH: 'search',
   COMMANDS: 'commands',
   GESTURES: 'gestures',
   RECORDER: 'recorder',

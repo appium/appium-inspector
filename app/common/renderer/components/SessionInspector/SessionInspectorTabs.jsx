@@ -8,6 +8,7 @@ import Commands from './CommandsTab/Commands.jsx';
 import GestureEditor from './GesturesTab/GestureEditor/GestureEditor.jsx';
 import SavedGestures from './GesturesTab/SavedGestures.jsx';
 import Recorder from './RecorderTab/Recorder.jsx';
+import LocatorSearch from './SearchTab/LocatorSearch.js';
 import SessionInfo from './SessionInfoTab/SessionInfo.jsx';
 import SourceTab from './SourceTab/SourceTab.jsx';
 
@@ -55,6 +56,11 @@ const SessionInspectorTabs = (props) => {
       key: INSPECTOR_TABS.SOURCE,
       disabled: !showScreenshot,
       children: <SourceTab {...props} tabWidth={tabWidth} />,
+    },
+    {
+      label: t('Search'),
+      key: INSPECTOR_TABS.SEARCH,
+      children: <LocatorSearch {...props} />,
     },
     {
       label: t('Commands'),

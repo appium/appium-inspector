@@ -3,7 +3,7 @@ import {Badge, Button, Input, Row, Space, Spin, Table, Tooltip} from 'antd';
 import {useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 
-import inspectorStyles from '../../SessionInspector.module.css';
+import inspectorStyles from '../SessionInspector.module.css';
 import styles from './LocatorSearch.module.css';
 
 /**
@@ -60,6 +60,7 @@ const LocatorSearchResultsTable = ({locatedElements, locatedElement, selectLocat
  */
 const LocatorSearchResultsElementActions = ({
   locatedElement,
+  showScreenshot,
   findLocatedElementInSource,
   sourceJSON,
   sourceXML,
@@ -76,11 +77,11 @@ const LocatorSearchResultsElementActions = ({
 
   return (
     <Row justify="center">
-      <Space orientation="horizontal" size="small">
+      <div className={styles.searchResultsElementActions}>
         <Tooltip title={findAndSelectLabel} placement="bottom">
           <Button
             aria-label={findAndSelectLabel}
-            disabled={!locatedElement}
+            disabled={!locatedElement || !showScreenshot || !searchedForElementBounds || !sourceJSON?.children?.length}
             icon={<IconListSearch size={18} />}
             onClick={() => findLocatedElementInSource(sourceJSON, sourceXML, searchedForElementBounds, locatedElement)}
           />
@@ -130,7 +131,7 @@ const LocatorSearchResultsElementActions = ({
             />
           </Tooltip>
         </Space.Compact>
-      </Space>
+      </div>
     </Row>
   );
 };
@@ -142,6 +143,7 @@ const LocatorSearchFoundResults = (props) => {
   const {
     locatedElements,
     locatedElementsExecutionTime,
+    showScreenshot,
     applyClientMethod,
     selectLocatedElement,
     locatedElement,
@@ -166,6 +168,7 @@ const LocatorSearchFoundResults = (props) => {
         />
         <LocatorSearchResultsElementActions
           locatedElement={locatedElement}
+          showScreenshot={showScreenshot}
           findLocatedElementInSource={findLocatedElementInSource}
           sourceJSON={sourceJSON}
           sourceXML={sourceXML}

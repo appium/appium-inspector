@@ -10,7 +10,7 @@ import styles from './SessionInspector.module.css';
 const InspectorShortcuts = ({
   children,
   applyClientMethod,
-  showLocatorSearchModal,
+  showLocatorSearch,
   isRecording,
   startRecording,
   pauseRecording,
@@ -18,13 +18,13 @@ const InspectorShortcuts = ({
   useEffect(() => {
     const actions = {
       KeyR: () => applyClientMethod({methodName: 'getPageSource'}),
-      KeyF: showLocatorSearchModal,
+      KeyF: showLocatorSearch,
       KeyV: isRecording ? pauseRecording : startRecording,
     };
     const onKeyDown = (event) => handleInspectorShortcut(event, actions);
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [applyClientMethod, showLocatorSearchModal, isRecording, startRecording, pauseRecording]);
+  }, [applyClientMethod, showLocatorSearch, isRecording, startRecording, pauseRecording]);
 
   return <div className={styles.inspectorContainer}>{children}</div>;
 };

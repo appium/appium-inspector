@@ -9,6 +9,7 @@ const FoundElementRect = ({searchedForElementBounds, scaleRatio}) => {
 
   const highlighterClass = `${styles.highlighterBox} ${styles.inspectedElementBox}`;
   const highlighterStyle = {
+    pointerEvents: 'none',
     left: location.x / scaleRatio,
     top: location.y / scaleRatio,
     width: size.width / scaleRatio,
