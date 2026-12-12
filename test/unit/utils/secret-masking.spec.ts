@@ -43,6 +43,7 @@ describe('utils/secret-masking.ts', function () {
         'appium:app': 'https://${PUBLIC}.example.com/v1/${LONG}/and/${SHORT}',
         'appium:modifiedByServer': 'prefix-${LONG}-and-${SHORT}',
         'appium:deviceOrder': '${DEVICE_ORDER}',
+        'appium:details': 'order=${DEVICE_ORDER}',
       };
       const serverResponse = {
         capabilities: {
@@ -50,6 +51,7 @@ describe('utils/secret-masking.ts', function () {
           app: 'https://staging.example.com/v1/sec+ret.$&/and/sec',
           'appium:modifiedByServer': 'prefix-sec+ret.$&-and-sec-extra-1',
           deviceOrder: '1',
+          details: 'order=1, version=15.1',
           extraInfo: 'contains sec+ret.$& as substring without placeholder context',
         },
       };
@@ -61,6 +63,7 @@ describe('utils/secret-masking.ts', function () {
           app: 'https://staging.example.com/v1/${LONG}/and/${SHORT}',
           'appium:modifiedByServer': 'prefix-${LONG}-and-${SHORT}-extra-1',
           deviceOrder: '${DEVICE_ORDER}',
+          details: 'order=${DEVICE_ORDER}, version=15.1',
           extraInfo: 'contains sec+ret.$& as substring without placeholder context',
         },
       });
@@ -143,6 +146,11 @@ describe('utils/secret-masking.ts', function () {
       });
       // Original error must not be mutated
       expect(err.message).toContain('s3cr3t$pass');
+    });
+
+    it('does not replace a secret again inside a restored placeholder', function () {
+      const masker = new SecretMasker([{name: 'TOKEN', value: 'TOKEN', isSecret: true}]);
+      expect(masker.maskText('key=TOKEN', {key: 'key=${TOKEN}'})).toBe('key=${TOKEN}');
     });
 
     it('should handle short 1-2 char secrets on token boundaries without mangling numbers like 15.1 or v1', function () {

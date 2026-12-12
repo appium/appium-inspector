@@ -15,22 +15,16 @@ const SHORT_SECRET_MAX_LENGTH = 2;
  * for server capability responses, vendor-mutated capabilities, and free-text error messages.
  */
 export class SecretMasker {
-  private readonly valueToPlaceholder: Map<string, string>;
-  private readonly secretByName: Map<string, string>;
-  private readonly allEnvMap: Map<string, string>;
-  private readonly nonSecretEnvMap: Map<string, string>;
+  private readonly valueToPlaceholder = new Map<string, string>();
+  private readonly secretByName = new Map<string, string>();
+  private readonly allEnvMap = new Map<string, string>();
+  private readonly nonSecretEnvMap = new Map<string, string>();
 
   /**
    * @param envVars environment variable entries (first non-empty value wins for duplicate names)
    */
   constructor(envVars: readonly EnvVarInput[] = []) {
-    const effectiveVars = collectEffectiveEnvVars(envVars);
-    this.valueToPlaceholder = new Map();
-    this.secretByName = new Map();
-    this.allEnvMap = new Map();
-    this.nonSecretEnvMap = new Map();
-
-    for (const [name, {value, isSecret}] of effectiveVars) {
+    for (const [name, {value, isSecret}] of collectEffectiveEnvVars(envVars)) {
       if (value === '') {
         continue;
       }
@@ -109,64 +103,31 @@ export class SecretMasker {
       return text;
     }
 
-    let result = text;
-    let candidateSecrets = this.valueToPlaceholder;
+    if (!isPlainObject(templateCaps)) {
+      return replaceLongestFirst(text, this.valueToPlaceholder);
+    }
 
-    if (isPlainObject(templateCaps)) {
-      const resolvedToRedacted = new Map<string, string>();
-      const referencedSecrets = new Map<string, string>();
-
-      mapStringValues(templateCaps, (tpl) => {
-        const secretsInTpl = this.collectReferencedSecrets(tpl);
-        if (secretsInTpl.size > 0) {
-          for (const [val, placeholder] of secretsInTpl) {
-            if (!referencedSecrets.has(val)) {
-              referencedSecrets.set(val, placeholder);
-            }
-          }
-          const resolved = interpolateEnvVarsInString(tpl, this.allEnvMap);
-          const redacted = interpolateEnvVarsInString(tpl, this.nonSecretEnvMap);
-          if (resolved !== redacted && resolved.length > SHORT_SECRET_MAX_LENGTH && !resolvedToRedacted.has(resolved)) {
-            resolvedToRedacted.set(resolved, redacted);
+    const resolvedToRedacted = new Map<string, string>();
+    const referencedSecrets = new Map<string, string>();
+    mapStringValues(templateCaps, (tpl) => {
+      const secrets = this.collectReferencedSecrets(tpl);
+      if (secrets.size) {
+        for (const [value, placeholder] of secrets) {
+          if (!referencedSecrets.has(value)) {
+            referencedSecrets.set(value, placeholder);
           }
         }
-        return tpl;
-      });
-
-      if (resolvedToRedacted.size > 0) {
-        result = replaceLongestFirst(result, resolvedToRedacted);
+        const resolved = interpolateEnvVarsInString(tpl, this.allEnvMap);
+        const redacted = interpolateEnvVarsInString(tpl, this.nonSecretEnvMap);
+        if (resolved !== redacted && resolved.length > SHORT_SECRET_MAX_LENGTH && !resolvedToRedacted.has(resolved)) {
+          resolvedToRedacted.set(resolved, redacted);
+        }
       }
-      candidateSecrets = referencedSecrets;
-    }
+      return tpl;
+    });
 
-    if (candidateSecrets.size === 0) {
-      return result;
-    }
-
-    const longSecrets = new Map<string, string>();
-    const shortSecrets = new Map<string, string>();
-    for (const [val, placeholder] of candidateSecrets) {
-      if (val.length <= SHORT_SECRET_MAX_LENGTH) {
-        shortSecrets.set(val, placeholder);
-      } else {
-        longSecrets.set(val, placeholder);
-      }
-    }
-
-    if (longSecrets.size > 0) {
-      result = replaceLongestFirst(result, longSecrets);
-    }
-    if (shortSecrets.size > 0) {
-      const pattern = [...shortSecrets.keys()]
-        .sort((a, b) => b.length - a.length)
-        .map(escapeRegExp)
-        .join('|');
-      result = result.replace(
-        new RegExp(`(?<![A-Za-z0-9.])(?:${pattern})(?![A-Za-z0-9.])`, 'g'),
-        (matched) => shortSecrets.get(matched) ?? matched,
-      );
-    }
-    return result;
+    // Match complete capabilities and individual values in one pass, without re-masking placeholders.
+    return replaceLongestFirst(text, new Map([...referencedSecrets, ...resolvedToRedacted]));
   }
 
   /**
@@ -333,9 +294,16 @@ function escapeRegExp(value: string): string {
 }
 
 function replaceLongestFirst(value: string, replacements: ReadonlyMap<string, string>): string {
+  if (!replacements.size) {
+    return value;
+  }
   const pattern = [...replacements.keys()]
     .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
+    .map((secret) => {
+      const literal = escapeRegExp(secret);
+      // Match short secrets as whole tokens so a value like "17" leaves "17.4" intact.
+      return secret.length <= SHORT_SECRET_MAX_LENGTH ? `(?<![A-Za-z0-9.])${literal}(?![A-Za-z0-9.])` : literal;
+    })
     .join('|');
   return value.replace(new RegExp(pattern, 'g'), (matched) => replacements.get(matched) ?? matched);
 }

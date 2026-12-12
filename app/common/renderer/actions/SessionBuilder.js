@@ -294,44 +294,31 @@ export function removeEnvVar(id) {
 export function newSession(originalCaps, attachSessId = null) {
   return async (dispatch, getState) => {
     const session = getState().builder;
+    const {server, serverType, envVars} = session;
 
-    // first add vendor prefixes to caps if requested
     let prefixedCaps = originalCaps;
     if (!attachSessId && session.addVendorPrefixes) {
-      const {server, serverType, capsUUID, capsName, envVars} = session;
+      const {capsUUID, capsName} = session;
       prefixedCaps = addVendorPrefixes(originalCaps);
       setCapsAndServer(server, serverType, prefixedCaps, capsUUID, capsName, envVars)(dispatch);
     }
 
     dispatch({type: NEW_SESSION_REQUESTED});
 
-    const {sessionCaps, interpolatedBeforeVendor, displayTemplateCaps} = prepareSessionCaps(
-      prefixedCaps,
-      session.envVars,
-      attachSessId,
-    );
-    const secretMasker = new SecretMasker(session.envVars);
-
-    const vendorProperties = await retrieveVendorProperties({
-      server: session.server,
-      serverType: session.serverType,
-      sessionCaps,
-      secretMasker,
-      displayTemplateCaps,
-    });
-
+    const {sessionCaps, beforeVendor, templateCaps} = prepareSessionCaps(prefixedCaps, envVars, attachSessId);
+    const secretMasker = new SecretMasker(envVars);
+    const maskError = (err) => secretMasker.maskError(err, templateCaps);
+    const vendorProperties = await retrieveVendorProperties({server, serverType, sessionCaps, maskError});
     if (!vendorProperties) {
       return false;
     }
 
     dispatch({type: NEW_SESSION_LOADING});
 
-    const {protocol, host, port, path, username, accessKey, headers, serverUrl, serverOpts} =
-      buildServerConnection(vendorProperties);
+    const {serverOpts, serverDetails} = buildServerConnection(vendorProperties);
+    const {serverUrl, serverUrlParts} = serverDetails;
 
-    // If a newCommandTimeout wasn't provided, set it to 60 * 60 so that sessions don't close on users in short term.
-    // I saw sometimes infinite session timeout was not so good for cloud providers.
-    // So, let me define this value as NEW_COMMAND_TIMEOUT_SEC by default.
+    // Keep idle sessions open without requesting an unlimited timeout from cloud providers.
     if (sessionCaps[CAPS_NEW_COMMAND] === undefined) {
       sessionCaps[CAPS_NEW_COMMAND] = NEW_COMMAND_TIMEOUT_SEC;
     }
@@ -339,76 +326,28 @@ export function newSession(originalCaps, attachSessId = null) {
     let driver;
     try {
       driver = attachSessId
-        ? await attachToExistingSession({
-            attachSessId,
-            session,
-            serverUrl,
-            headers,
-            serverOpts,
-            secretMasker,
-            displayTemplateCaps,
-          })
+        ? await attachToExistingSession({attachSessId, session, serverDetails, serverOpts, maskError})
         : await WDSessionStarter.newSession(serverOpts, sessionCaps);
     } catch (err) {
-      showError(secretMasker.maskError(err, displayTemplateCaps), {secs: 0, url: serverUrl});
+      showError(maskError(err), {secs: 0, url: serverUrl});
       return false;
     } finally {
       dispatch({type: NEW_SESSION_DONE});
       // Save the current server settings
-      await setSetting(SESSION_SERVER_PARAMS, session.server);
+      await setSetting(SESSION_SERVER_PARAMS, server);
     }
 
-    // The homepage arg in ChromeDriver is not working with Appium. iOS can have a default url, but
-    // we want to keep the process equal to prevent complexity so we launch a default url here to make
-    // sure we don't start with an empty page which will not show proper HTML in the inspector
-    // When attaching to an existing session, sessionCaps doesn't carry browserName,
-    // so read it from driver.capabilities (populated from the running session after attach).
-    const {browserName = ''} = attachSessId ? driver.capabilities : sessionCaps;
-    let appMode = APP_MODE.NATIVE;
-
-    if (browserName.trim() !== '') {
-      appMode = APP_MODE.WEB_HYBRID;
-      // Don't hijack the page when attaching to an existing session.
-      if (!attachSessId) {
-        try {
-          await driver.navigateTo('https://appium.io');
-        } catch {}
-      }
-    }
-
-    let mjpegScreenshotUrl = driver.capabilities[`appium:${MJPEG_CAP}`] || driver.capabilities[MJPEG_CAP] || null;
-
-    let mjpegScreenshotPort =
-      driver.capabilities[`appium:${MJPEG_PORT_CAP}`] || driver.capabilities[MJPEG_PORT_CAP] || null;
-
-    if (session.serverType === SERVER_TYPES.FIREFLINKDEVICEFARM) {
-      mjpegScreenshotUrl = null;
-      mjpegScreenshotPort = null;
-    }
-
-    // Build mjpegScreenshotUrl if mjpegServerPort in session capabilities
-    if (!mjpegScreenshotUrl && mjpegScreenshotPort) {
-      mjpegScreenshotUrl = `${protocol}://${host}:${mjpegScreenshotPort}`;
-    }
-
-    const displaySessionCaps = secretMasker.redact(sessionCaps, displayTemplateCaps, interpolatedBeforeVendor);
-
-    const action = setSessionDetails({
-      serverDetails: {
-        username,
-        accessKey,
-        headers,
-        serverUrl,
-        serverUrlParts: {
-          protocol,
-          host,
-          port,
-          path,
-        },
-        mjpegScreenshotUrl,
-      },
+    const {appMode, mjpegScreenshotUrl} = await resolveSessionMode(
       driver,
-      sessionCaps: displaySessionCaps,
+      sessionCaps,
+      attachSessId,
+      serverType,
+      serverUrlParts,
+    );
+    const action = setSessionDetails({
+      serverDetails: {...serverDetails, mjpegScreenshotUrl},
+      driver,
+      sessionCaps: secretMasker.redact(sessionCaps, templateCaps, beforeVendor),
       appMode,
       isUsingMjpegMode: mjpegScreenshotUrl !== null,
     });
@@ -1023,7 +962,7 @@ function parseAndValidateSessionFileString(sessionFileString) {
 /**
  * @returns {Promise<VendorProperties | false | {}>}
  */
-async function retrieveVendorProperties({server, serverType, sessionCaps, secretMasker, displayTemplateCaps}) {
+async function retrieveVendorProperties({server, serverType, sessionCaps, maskError}) {
   //
   // To register a new session vendor:
   // - Implement a new class inherited from BaseVendor in app/common/renderer/lib/vendor/<vendor_name>.ts
@@ -1043,7 +982,7 @@ async function retrieveVendorProperties({server, serverType, sessionCaps, secret
     const vendor = new VendorClass(server, sessionCaps);
     return await vendor.apply();
   } catch (e) {
-    showError(secretMasker ? secretMasker.maskError(e, displayTemplateCaps) : e);
+    showError(maskError ? maskError(e) : e);
     return false;
   }
 }
@@ -1064,10 +1003,10 @@ function prepareSessionCaps(prefixedCaps, envVars, attachSessId) {
   if (!attachSessId) {
     warnAboutEmptyEnvVars(rawSessionCaps, envVars);
   }
-  const interpolatedBeforeVendor = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars));
-  const displayTemplateCaps = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars, {includeSecrets: false}));
-  const sessionCaps = structuredClone(interpolatedBeforeVendor);
-  return {sessionCaps, interpolatedBeforeVendor, displayTemplateCaps};
+  const beforeVendor = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars));
+  const templateCaps = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars, {includeSecrets: false}));
+  const sessionCaps = structuredClone(beforeVendor);
+  return {sessionCaps, beforeVendor, templateCaps};
 }
 
 function buildServerConnection(vendorProperties) {
@@ -1096,22 +1035,13 @@ function buildServerConnection(vendorProperties) {
     serverOpts.key = accessKey;
   }
 
-  return {protocol, host, port, path, username, accessKey, headers, serverUrl, serverOpts};
+  const serverDetails = {username, accessKey, headers, serverUrl, serverUrlParts: {protocol, host, port, path}};
+  return {serverOpts, serverDetails};
 }
 
-async function attachToExistingSession({
-  attachSessId,
-  session,
-  serverUrl,
-  headers,
-  serverOpts,
-  secretMasker,
-  displayTemplateCaps,
-}) {
-  // When attaching to a session id, webdriver does not fully populate client information, so
-  // we should supplement by attaching session capabilities that we are attaching to, if they
-  // exist in our cache of running appium sessions. Otherwise (in the case where we are
-  // autostarting and attaching to a new session, retrieve session details via a server call)
+async function attachToExistingSession({attachSessId, session, serverDetails, serverOpts, maskError}) {
+  // WebDriver does not populate the client's capabilities when attaching.
+  const {serverUrl, headers} = serverDetails;
   serverOpts.isMobile = true;
   const attachedSession = session.runningAppiumSessions.find((s) => s.id === attachSessId);
   let attachedSessionCaps;
@@ -1131,13 +1061,33 @@ async function attachToExistingSession({
       attachedSessionCaps = session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
     } catch (err) {
       // rethrow the error as session not running, but first log the original error to console
-      log.error(secretMasker ? secretMasker.maskError(err, displayTemplateCaps) : err);
+      log.error(maskError(err));
       throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
     }
   }
   serverOpts.isIOS = Boolean(attachedSessionCaps.platformName.match(/iOS/i));
   serverOpts.isAndroid = Boolean(attachedSessionCaps.platformName.match(/Android/i));
   return WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
+}
+
+async function resolveSessionMode(driver, sessionCaps, attachSessId, serverType, {protocol, host}) {
+  // Attached sessions only expose the browser name through the running driver.
+  const {browserName = ''} = attachSessId ? driver.capabilities : sessionCaps;
+  const appMode = browserName.trim() ? APP_MODE.WEB_HYBRID : APP_MODE.NATIVE;
+  if (appMode === APP_MODE.WEB_HYBRID && !attachSessId) {
+    // Start with inspectable HTML if possible, without navigating an existing session.
+    try {
+      await driver.navigateTo('https://appium.io');
+    } catch {}
+  }
+
+  if (serverType === SERVER_TYPES.FIREFLINKDEVICEFARM) {
+    return {appMode, mjpegScreenshotUrl: null};
+  }
+  const {capabilities} = driver;
+  const url = capabilities[`appium:${MJPEG_CAP}`] || capabilities[MJPEG_CAP];
+  const port = capabilities[`appium:${MJPEG_PORT_CAP}`] || capabilities[MJPEG_PORT_CAP];
+  return {appMode, mjpegScreenshotUrl: url || (port ? `${protocol}://${host}:${port}` : null)};
 }
 
 async function fetchAllSessions(baseUrl, headers) {

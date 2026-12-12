@@ -2,6 +2,8 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import {APP_MODE} from '../../../app/common/renderer/constants/session-inspector.js';
+
 const {
   savedSettings,
   wdNewSession,
@@ -62,7 +64,7 @@ vi.mock('../../../app/common/renderer/utils/file-handling.js', () => ({
   readTextFromUploadedFiles: readTextFromUploadedFilesMock,
 }));
 
-function createStoreHarness(actions, builderReducer, inspectorReducer) {
+function createStoreHarness(builderReducer, inspectorReducer) {
   let builderState = builderReducer(undefined, {type: '@@INIT'});
   let inspectorState = inspectorReducer(undefined, {type: '@@INIT'});
 
@@ -87,6 +89,7 @@ describe('SessionBuilder environment variables', function () {
   let builderReducer;
   let inspectorReducer;
   let EnvironmentVariables;
+  let store;
 
   beforeAll(async () => {
     actions = await import('../../../app/common/renderer/actions/SessionBuilder.js');
@@ -100,25 +103,12 @@ describe('SessionBuilder environment variables', function () {
 
   beforeEach(() => {
     savedSettings.clear();
-    wdNewSession.mockReset();
-    wdAttachToSession.mockReset();
-    downloadFileMock.mockReset();
-    readTextFromUploadedFilesMock.mockReset();
-    loadSessionFileIfOpenedMock.mockReset();
+    vi.resetAllMocks();
+    store = createStoreHarness(builderReducer, inspectorReducer);
     loadSessionFileIfOpenedMock.mockResolvedValue(null);
-    logMock.debug.mockReset();
-    logMock.error.mockReset();
-    logMock.info.mockReset();
-    logMock.warn.mockReset();
-    notificationMock.error.mockReset();
-    notificationMock.info.mockReset();
-    notificationMock.success.mockReset();
-    notificationMock.warning.mockReset();
   });
 
   it('adds, updates, and removes environment variables while marking session dirty', function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
-
     store.run(actions.addEnvVar());
     expect(store.getBuilder().envVars).toHaveLength(1);
     expect(store.getBuilder().envVars[0]).toMatchObject({name: '', value: '', isSecret: true});
@@ -142,7 +132,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('persists per-session environment variables across save, rename, and switching saved sessions', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     const server = store.getBuilder().server;
     const iosCaps = [
       {id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
@@ -217,7 +206,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('interpolates capabilities for WebDriver while keeping placeholders in builder state and omitting secrets from sessionDetails', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     wdNewSession.mockResolvedValue({capabilities: {platformName: 'iOS'}});
 
     const caps = [
@@ -268,8 +256,25 @@ describe('SessionBuilder environment variables', function () {
     });
   });
 
+  it('opens the start page only for new web sessions and keeps the attached MJPEG URL', async function () {
+    const navigateTo = vi.fn();
+    const capabilities = {platformName: 'iOS', browserName: 'Safari', 'appium:mjpegServerPort': 9100};
+    wdNewSession.mockResolvedValue({capabilities, navigateTo});
+    const caps = [{name: 'browserName', type: 'text', value: 'Safari', enabled: true}];
+    expect(await store.run(actions.newSession(caps))).toBe(true);
+    expect(navigateTo).toHaveBeenCalledWith('https://appium.io');
+    expect(store.getInspector().serverDetails.mjpegScreenshotUrl).toMatch(/:9100$/);
+
+    const url = 'https://example.org/stream';
+    store.dispatch({type: actions.GET_SESSIONS_DONE, sessions: [{id: 'running', capabilities}]});
+    wdAttachToSession.mockResolvedValue({capabilities: {...capabilities, mjpegScreenshotUrl: url}, navigateTo});
+    expect(await store.run(actions.newSession(null, 'running'))).toBe(true);
+    expect(navigateTo).toHaveBeenCalledTimes(1);
+    expect(store.getInspector().appMode).toBe(APP_MODE.WEB_HYBRID);
+    expect(store.getInspector().serverDetails.mjpegScreenshotUrl).toBe(url);
+  });
+
   it('keeps placeholders and warns when starting a session referencing empty environment variables', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     wdNewSession.mockResolvedValue({capabilities: {platformName: 'iOS'}});
 
     const caps = [
@@ -297,7 +302,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('masks secret values in error notifications and logs when newSession fails', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     const serverErr = Object.assign(
       new Error('Could not download https://user:super-secret-pass@builds.example.com/v1/app.apk on iOS 15.1 (401)'),
       {
@@ -344,7 +348,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('drops blank-name environment variable rows on saveSession', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     await store.run(
       actions.saveSession({
         server: store.getBuilder().server,
@@ -366,7 +369,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('preserves vendor-mutated capabilities in displaySessionCaps while keeping secret placeholders redacted', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     wdNewSession.mockResolvedValue({capabilities: {platformName: 'Android'}});
 
     // 1. Astrofarm injects top-level `appium:uiautomator2ServerInstallTimeout: 200000`
@@ -421,31 +423,24 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('masks secret environment variable values in session capability responses without mangling unrelated values', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     const envVars = [
       {id: 'e1', name: 'XCODE_ORG_ID', value: 'SECRET_TEAM_ID', isSecret: true},
       {id: 'e2', name: 'DEVICE_ORDER', value: '1', isSecret: true},
       {id: 'e3', name: 'APP_TOKEN', value: 'tok-999', isSecret: true},
       {id: 'e4', name: 'APP_ENV', value: 'staging', isSecret: false},
+      {id: 'e5', name: 'IOS_MAJOR', value: '17', isSecret: true},
     ];
+    const returnedCaps = {
+      platformName: 'iOS',
+      platformVersion: '17.4',
+      'appium:deviceOrder': '1',
+      'appium:xcodeOrgId': 'SECRET_TEAM_ID',
+      app: 'https://staging.example.com/v1/tok-999/app.ipa',
+    };
     const mockDriver = {
       capabilities: {platformName: 'iOS'},
-      getAppiumSessionCapabilities: vi.fn().mockResolvedValue({
-        capabilities: {
-          platformName: 'iOS',
-          platformVersion: '15.1',
-          'appium:deviceOrder': '1',
-          'appium:xcodeOrgId': 'SECRET_TEAM_ID',
-          app: 'https://staging.example.com/v1/tok-999/app.ipa',
-        },
-      }),
-      getSession: vi.fn().mockResolvedValue({
-        platformName: 'iOS',
-        platformVersion: '15.1',
-        'appium:deviceOrder': '1',
-        'appium:xcodeOrgId': 'SECRET_TEAM_ID',
-        app: 'https://staging.example.com/v1/tok-999/app.ipa',
-      }),
+      getAppiumSessionCapabilities: vi.fn().mockResolvedValue({capabilities: returnedCaps}),
+      getSession: vi.fn().mockResolvedValue(returnedCaps),
       status: vi.fn().mockResolvedValue({
         build: {version: 'SECRET_TEAM_ID'},
       }),
@@ -453,6 +448,7 @@ describe('SessionBuilder environment variables', function () {
     wdNewSession.mockResolvedValue(mockDriver);
 
     const requestCaps = [
+      {id: 'version', type: 'text', name: 'appium:platformVersion', value: '${IOS_MAJOR}', enabled: true},
       {id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
       {id: 'c2', type: 'text', name: 'appium:xcodeOrgId', value: '${XCODE_ORG_ID}', enabled: true},
       {id: 'c3', type: 'text', name: 'appium:deviceOrder', value: '${DEVICE_ORDER}', enabled: true},
@@ -469,7 +465,7 @@ describe('SessionBuilder environment variables', function () {
 
     const expectedMaskedCaps = {
       platformName: 'iOS',
-      platformVersion: '15.1',
+      platformVersion: '17.4',
       'appium:deviceOrder': '${DEVICE_ORDER}',
       'appium:xcodeOrgId': '${XCODE_ORG_ID}',
       app: 'https://staging.example.com/v1/${APP_TOKEN}/app.ipa',
@@ -508,7 +504,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('strips secret values on export and restores envVars on session file import', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     const server = store.getBuilder().server;
 
     await store.run(
@@ -553,7 +548,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('omits envVars from exported file when session has none', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     await store.run(
       actions.exportSavedSession({
         name: 'Plain Session',
@@ -570,7 +564,6 @@ describe('SessionBuilder environment variables', function () {
   });
 
   it('loads envVars when opening a session file via initFromSessionFile', async function () {
-    const store = createStoreHarness(actions, builderReducer, inspectorReducer);
     loadSessionFileIfOpenedMock.mockResolvedValue(
       JSON.stringify({
         version: 2,
