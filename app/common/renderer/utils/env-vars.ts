@@ -2,8 +2,6 @@ import type {EnvVar} from '../types/session.js';
 import {isPlainObject, omit} from './common.js';
 import {getRandomId} from './other.js';
 
-export type {EnvVar};
-
 /** Matches `${VAR_NAME}` placeholders without nested braces. */
 export const ENV_VAR_PATTERN = /\$\{([^{}]+)\}/g;
 
@@ -32,8 +30,18 @@ export interface InterpolateOptions {
   includeSecrets?: boolean;
 }
 
+/** Options controlling environment variable normalization. */
+export interface NormalizeEnvVarsOptions {
+  /**
+   * When `true`, clears `value` to `""` on every secret entry (`isSecret !== false`).
+   * Used when importing or opening external `.appiumsession` files so untrusted files
+   * cannot smuggle hidden capability values behind masked secret fields.
+   */
+  clearSecretValues?: boolean;
+}
+
 /** Resolved effective value and secret flag for a single environment variable name. */
-export interface EffectiveEnvVar {
+interface EffectiveEnvVar {
   value: string;
   isSecret: boolean;
 }
@@ -43,21 +51,28 @@ export interface EffectiveEnvVar {
  * and explicit string/boolean fields. Entries with empty or whitespace-only names are dropped.
  *
  * @param envVars raw environment variable entries (e.g. from settings, session files, or UI state)
+ * @param options normalization options (`clearSecretValues` clears values of secret entries)
  * @returns normalized environment variable entries with non-empty names
  */
-export function normalizeEnvVars(envVars: unknown = []): NormalizedEnvVar[] {
+export function normalizeEnvVars(
+  envVars: unknown = [],
+  {clearSecretValues = false}: NormalizeEnvVarsOptions = {},
+): NormalizedEnvVar[] {
   if (!Array.isArray(envVars)) {
     return [];
   }
   return envVars
     .filter((envVar): envVar is Record<string, unknown> => isPlainObject(envVar))
     .filter((envVar) => typeof envVar.name === 'string' && envVar.name.trim().length > 0)
-    .map((envVar) => ({
-      id: typeof envVar.id === 'string' && envVar.id.length > 0 ? envVar.id : getRandomId(),
-      name: envVar.name as string,
-      value: stringifyEnvVarValue(envVar.value),
-      isSecret: typeof envVar.isSecret === 'boolean' ? envVar.isSecret : true,
-    }));
+    .map((envVar) => {
+      const isSecret = typeof envVar.isSecret === 'boolean' ? envVar.isSecret : true;
+      return {
+        id: typeof envVar.id === 'string' && envVar.id.length > 0 ? envVar.id : getRandomId(),
+        name: envVar.name as string,
+        value: clearSecretValues && isSecret ? '' : stringifyEnvVarValue(envVar.value),
+        isSecret,
+      };
+    });
 }
 
 /**
@@ -101,7 +116,7 @@ export function collectEffectiveEnvVars(envVars: readonly EnvVarInput[] = []): M
  * @param options interpolation options (`includeSecrets` controls whether secret values are included)
  * @returns map from trimmed variable name to non-empty string value
  */
-export function buildEnvVarMap(
+function buildEnvVarMap(
   envVars: readonly EnvVarInput[] = [],
   {includeSecrets = true}: InterpolateOptions = {},
 ): Map<string, string> {

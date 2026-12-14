@@ -325,9 +325,10 @@ export function newSession(originalCaps, attachSessId = null) {
 
     let driver;
     try {
+      const newSessionOpts = secretMasker.hasSecrets ? {...serverOpts, logLevel: 'silent'} : serverOpts;
       driver = attachSessId
         ? await attachToExistingSession({attachSessId, session, serverDetails, serverOpts, maskError})
-        : await WDSessionStarter.newSession(serverOpts, sessionCaps);
+        : await WDSessionStarter.newSession(newSessionOpts, sessionCaps);
     } catch (err) {
       showError(maskError(err), {secs: 0, url: serverUrl});
       return false;
@@ -348,6 +349,7 @@ export function newSession(originalCaps, attachSessId = null) {
       serverDetails: {...serverDetails, mjpegScreenshotUrl},
       driver,
       sessionCaps: secretMasker.redact(sessionCaps, templateCaps, beforeVendor),
+      secretMasker,
       appMode,
       isUsingMjpegMode: mjpegScreenshotUrl !== null,
     });
@@ -611,7 +613,11 @@ export function importSessionFiles(fileList) {
     }
 
     for (const parsedSession of parsedSessions) {
-      await saveSession(parsedSession)(dispatch);
+      const sanitizedSession = {
+        ...parsedSession,
+        envVars: normalizeEnvVars(parsedSession.envVars, {clearSecretValues: true}),
+      };
+      await saveSession(sanitizedSession)(dispatch);
     }
     dispatch({type: SESSION_UPLOAD_DONE});
 

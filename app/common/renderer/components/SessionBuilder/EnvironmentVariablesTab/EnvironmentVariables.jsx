@@ -1,9 +1,10 @@
-import {IconPlus, IconTrash} from '@tabler/icons-react';
-import {Button, Checkbox, Col, Form, Input, Popconfirm, Row, Space, Tooltip} from 'antd';
+import {IconPlus} from '@tabler/icons-react';
+import {Button, Col, Form, Row, Tooltip} from 'antd';
 import {useEffect, useMemo, useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {findDuplicateEnvVarNames} from '../../../utils/env-vars.js';
+import EnvVarRow from './EnvVarRow.jsx';
 
 import builderStyles from '../SessionBuilder.module.css';
 import styles from './EnvironmentVariables.module.css';
@@ -22,8 +23,6 @@ const getNameTooltipMsg = (name, duplicateNames, t) => {
 const EnvironmentVariables = ({envVars = [], addEnvVar, removeEnvVar, setEnvVarParam}) => {
   const {t} = useTranslation();
   const addLabel = t('Add');
-  const deleteLabel = t('Delete');
-  const secretLabel = t('Secret');
 
   const latestEnvVarNameRef = useRef(null);
   const previousCountRef = useRef(envVars.length);
@@ -55,66 +54,18 @@ const EnvironmentVariables = ({envVars = [], addEnvVar, removeEnvVar, setEnvVarP
       {envVars.map((envVar, index) => {
         const isLast = index === envVars.length - 1;
         const trimmedName = typeof envVar.name === 'string' ? envVar.name.trim() : '';
-        const isDuplicate = Boolean(trimmedName && duplicateNames.has(trimmedName));
-        const nameTooltip = getNameTooltipMsg(envVar.name, duplicateNames, t);
-        const ValueInput = envVar.isSecret ? Input.Password : Input;
-
         return (
-          <Row gutter={8} key={envVar.id}>
-            <Col span={7}>
-              <Form.Item>
-                <Tooltip title={nameTooltip} open={Boolean(nameTooltip)}>
-                  <Input
-                    id={`envVarName_${envVar.id}`}
-                    placeholder={t('Name')}
-                    value={envVar.name}
-                    status={isDuplicate ? 'error' : ''}
-                    onChange={(e) => setEnvVarParam(envVar.id, 'name', e.target.value)}
-                    ref={isLast ? latestEnvVarNameRef : null}
-                    className={styles.envVarBoxFont}
-                  />
-                </Tooltip>
-              </Form.Item>
-            </Col>
-            <Col flex="1">
-              <Form.Item>
-                <ValueInput
-                  id={`envVarValue_${envVar.id}`}
-                  placeholder={t('Value')}
-                  value={envVar.value}
-                  onChange={(e) => setEnvVarParam(envVar.id, 'value', e.target.value)}
-                  onPressEnter={() => handlePressEnter(isLast, envVar.name)}
-                  className={styles.envVarBoxFont}
-                />
-              </Form.Item>
-            </Col>
-            <Col>
-              <Form.Item>
-                <Space>
-                  <Tooltip title={t('secretEnvVarTooltip')} placement="right">
-                    <Checkbox
-                      aria-label={secretLabel}
-                      checked={Boolean(envVar.isSecret)}
-                      onChange={(e) => setEnvVarParam(envVar.id, 'isSecret', e.target.checked)}
-                    >
-                      {secretLabel}
-                    </Checkbox>
-                  </Tooltip>
-                  <Tooltip title={deleteLabel} placement="right">
-                    <Popconfirm
-                      zIndex={4}
-                      title={t('confirmDeletion')}
-                      okText={t('OK')}
-                      cancelText={t('Cancel')}
-                      onConfirm={() => removeEnvVar(envVar.id)}
-                    >
-                      <Button aria-label={deleteLabel} icon={<IconTrash size={18} />} />
-                    </Popconfirm>
-                  </Tooltip>
-                </Space>
-              </Form.Item>
-            </Col>
-          </Row>
+          <EnvVarRow
+            key={envVar.id}
+            envVar={envVar}
+            isLast={isLast}
+            isDuplicate={Boolean(trimmedName && duplicateNames.has(trimmedName))}
+            nameTooltip={getNameTooltipMsg(envVar.name, duplicateNames, t)}
+            nameRef={isLast ? latestEnvVarNameRef : null}
+            setEnvVarParam={setEnvVarParam}
+            removeEnvVar={removeEnvVar}
+            onPressEnter={handlePressEnter}
+          />
         );
       })}
       <Row gutter={8}>

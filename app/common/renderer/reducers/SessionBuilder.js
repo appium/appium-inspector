@@ -439,7 +439,7 @@ export default function builder(state = INITIAL_STATE, action) {
           enabled: true,
           ...cap,
         })),
-        envVars: normalizeEnvVars(action.sessionJSON.envVars || []),
+        envVars: normalizeEnvVars(action.sessionJSON.envVars || [], {clearSecretValues: true}),
         // reset capsName since we now have an unnamed session
         capsName: null,
         server: {

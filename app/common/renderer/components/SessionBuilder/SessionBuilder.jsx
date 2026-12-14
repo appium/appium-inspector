@@ -1,6 +1,6 @@
 import {bindActionCreators} from '@reduxjs/toolkit';
 import {IconLink} from '@tabler/icons-react';
-import {Badge, Button, Divider, Input, Modal, Space, Spin, Tabs} from 'antd';
+import {Badge, Button, Divider, Space, Spin, Tabs} from 'antd';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {shallowEqual, useDispatch, useSelector} from 'react-redux';
@@ -24,6 +24,7 @@ import AppSettings from './AppSettings/AppSettings.jsx';
 import AttachToSession from './AttachToSessionTab/AttachToSession.jsx';
 import CapabilityEditor from './CapabilityBuilderTab/CapabilityEditor.jsx';
 import EnvironmentVariables from './EnvironmentVariablesTab/EnvironmentVariables.jsx';
+import SaveAsModal from './SaveAsModal.jsx';
 import SavedCapabilitySets from './SavedCapabilitySetsTab/SavedCapabilitySets.jsx';
 import AdvancedServerParams from './ServerDetails/AdvancedServerParams.jsx';
 import CloudProviders from './ServerDetails/CloudProviders.jsx';
@@ -263,26 +264,15 @@ const Session = () => {
         </div>
       </div>
     </Spin>,
-    <Modal
+    <SaveAsModal
       key="SaveAsModal"
       open={showSaveAsModal}
-      title={t('Save Capability Set As')}
-      okText={t('Save')}
-      cancelText={t('Cancel')}
-      onCancel={hideSaveAsModal}
       onOk={handleSaveAsOk}
-    >
-      <Space.Compact block>
-        <Space.Addon>{t('Name')}</Space.Addon>
-        <Input
-          onChange={(e) => setSaveAsText(e.target.value)}
-          value={saveAsText}
-          onPressEnter={handleSaveAsOk}
-          status={isDuplicateCapsName ? 'error' : ''}
-        />
-      </Space.Compact>
-      {isDuplicateCapsName && <p className={styles.errorMessage}> {t('duplicateCapabilityNameError')}</p>}
-    </Modal>,
+      onCancel={hideSaveAsModal}
+      value={saveAsText}
+      onChange={setSaveAsText}
+      isDuplicate={isDuplicateCapsName}
+    />,
     <CloudProviderSelector key="CloudProviderSelector" {...props} />,
   ];
 };

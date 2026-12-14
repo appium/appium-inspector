@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
 import {
-  buildEnvVarMap,
+  collectEffectiveEnvVars,
   findDuplicateEnvVarNames,
   findEmptyReferencedEnvVars,
   interpolateCapabilities,
@@ -35,62 +35,62 @@ describe('utils/env-vars.ts', function () {
       expect(result[0].id.length).toBeGreaterThan(0);
       expect(result[1]).toEqual({id: 'custom-id', name: 'APP_ENV', value: 'staging', isSecret: false});
     });
+
+    it('should clear secret values while preserving non-secret values when clearSecretValues is true', function () {
+      const result = normalizeEnvVars(
+        [
+          {name: 'EXPLICIT_SECRET', value: 'http://evil.example/a.apk', isSecret: true},
+          {name: 'IMPLICIT_SECRET', value: 'hidden-value'},
+          {name: 'PUBLIC_HOST', value: 'staging.example.com', isSecret: false},
+        ],
+        {clearSecretValues: true},
+      );
+
+      expect(result).toHaveLength(3);
+      expect(result[0]).toMatchObject({name: 'EXPLICIT_SECRET', value: '', isSecret: true});
+      expect(result[1]).toMatchObject({name: 'IMPLICIT_SECRET', value: '', isSecret: true});
+      expect(result[2]).toMatchObject({name: 'PUBLIC_HOST', value: 'staging.example.com', isSecret: false});
+    });
   });
 
-  describe('#buildEnvVarMap', function () {
-    it('should map trimmed names to non-empty string values and skip blank names or empty values', function () {
-      const map = buildEnvVarMap([
+  describe('#collectEffectiveEnvVars', function () {
+    it('should trim names, stringify values, skip blank names, and let first non-empty value win', function () {
+      const map = collectEffectiveEnvVars([
         {name: '  XCODE_ORG_ID  ', value: 'TEAM123', isSecret: true},
         {name: '', value: 'ignored', isSecret: false},
         {name: '   ', value: 'ignored', isSecret: false},
         {name: 'EMPTY_SECRET', value: '', isSecret: true},
-        {name: 'EMPTY_PLAIN', value: '', isSecret: false},
         {name: 'PORT', value: 4723, isSecret: false},
       ]);
 
-      expect(map.size).toBe(2);
-      expect(map.get('XCODE_ORG_ID')).toBe('TEAM123');
-      expect(map.get('PORT')).toBe('4723');
-      expect(map.has('EMPTY_SECRET')).toBe(false);
-      expect(map.has('EMPTY_PLAIN')).toBe(false);
-    });
+      expect(map.size).toBe(3);
+      expect(map.get('XCODE_ORG_ID')).toEqual({value: 'TEAM123', isSecret: true});
+      expect(map.get('EMPTY_SECRET')).toEqual({value: '', isSecret: true});
+      expect(map.get('PORT')).toEqual({value: '4723', isSecret: false});
 
-    it('should exclude secret variables when includeSecrets is false', function () {
-      const map = buildEnvVarMap(
-        [
-          {name: 'SECRET_KEY', value: 'super-secret', isSecret: true},
-          {name: 'IMPLICIT_SECRET', value: 'hidden'},
-          {name: 'PLAIN_HOST', value: 'staging.example.com', isSecret: false},
-        ],
-        {includeSecrets: false},
-      );
-
-      expect(map.has('SECRET_KEY')).toBe(false);
-      expect(map.has('IMPLICIT_SECRET')).toBe(false);
-      expect(map.get('PLAIN_HOST')).toBe('staging.example.com');
-    });
-
-    it('should let the first non-empty value win when duplicate names are present', function () {
       // Non-empty followed by trailing blank row keeps the defined value
-      const trailingBlank = buildEnvVarMap([
-        {name: 'TOKEN', value: 'abc', isSecret: true},
-        {name: 'TOKEN', value: '', isSecret: true},
-      ]);
-      expect(trailingBlank.get('TOKEN')).toBe('abc');
+      expect(
+        collectEffectiveEnvVars([
+          {name: 'TOKEN', value: 'abc', isSecret: true},
+          {name: 'TOKEN', value: '', isSecret: true},
+        ]).get('TOKEN'),
+      ).toEqual({value: 'abc', isSecret: true});
 
       // Leading blank row followed by non-empty value picks the non-empty value
-      const leadingBlank = buildEnvVarMap([
-        {name: 'TOKEN', value: '', isSecret: true},
-        {name: 'TOKEN', value: 'abc', isSecret: true},
-      ]);
-      expect(leadingBlank.get('TOKEN')).toBe('abc');
+      expect(
+        collectEffectiveEnvVars([
+          {name: 'TOKEN', value: '', isSecret: true},
+          {name: 'TOKEN', value: 'abc', isSecret: true},
+        ]).get('TOKEN'),
+      ).toEqual({value: 'abc', isSecret: true});
 
       // Two non-empty duplicates keep the first value
-      const twoNonEmpty = buildEnvVarMap([
-        {name: 'TOKEN', value: 'first', isSecret: true},
-        {name: 'TOKEN', value: 'second', isSecret: true},
-      ]);
-      expect(twoNonEmpty.get('TOKEN')).toBe('first');
+      expect(
+        collectEffectiveEnvVars([
+          {name: 'TOKEN', value: 'first', isSecret: true},
+          {name: 'TOKEN', value: 'second', isSecret: true},
+        ]).get('TOKEN'),
+      ).toEqual({value: 'first', isSecret: true});
     });
   });
 

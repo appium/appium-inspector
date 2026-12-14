@@ -145,19 +145,21 @@ export function areSessionEnvVarsValid(sessionJSON: Record<string, unknown>): bo
   if (!Array.isArray(sessionJSON.envVars)) {
     return logValidationError("'envVars' property is not an array");
   }
-  for (const envVar of sessionJSON.envVars) {
+  for (const [index, envVar] of sessionJSON.envVars.entries()) {
     if (!isPlainObject(envVar)) {
-      return logValidationError(`environment variable '${JSON.stringify(envVar)}' is not an object`);
+      return logValidationError(`environment variable at index ${index} is not an object`);
     }
+    const label =
+      typeof envVar.name === 'string' && envVar.name.trim().length > 0
+        ? `'${envVar.name}' (index ${index})`
+        : `at index ${index}`;
     for (const prop of ['name', 'value']) {
       if (!(prop in envVar) || typeof envVar[prop] !== 'string') {
-        return logValidationError(`environment variable '${JSON.stringify(envVar)}' must have string '${prop}'`);
+        return logValidationError(`environment variable ${label} must have string '${prop}'`);
       }
     }
     if ('isSecret' in envVar && typeof envVar.isSecret !== 'boolean') {
-      return logValidationError(
-        `environment variable '${JSON.stringify(envVar)}' 'isSecret' property is not a boolean`,
-      );
+      return logValidationError(`environment variable ${label} 'isSecret' property is not a boolean`);
     }
   }
   return true;

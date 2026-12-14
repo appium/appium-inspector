@@ -8,7 +8,13 @@ import {
 } from './env-vars.js';
 
 const APPIUM_PREFIX = 'appium:';
+const APPIUM_OPTIONS_CAP = 'appium:options';
 const SHORT_SECRET_MAX_LENGTH = 2;
+
+interface ReplacementRule {
+  replacement: string;
+  useTokenBoundary: boolean;
+}
 
 /**
  * Encapsulates secret environment variable lookup maps and provides consistent masking
@@ -50,10 +56,11 @@ export class SecretMasker {
    * without mutating the input.
    *
    * Strings corresponding to a field in `templateCaps` that referenced `${SECRET}` placeholders
-   * (including across `appium:` prefix differences and the `{capabilities}` wrapper returned by
-   * `getAppiumSessionCapabilities`) have those secret occurrences restored or masked. All other
-   * strings only use exact whole-value matching so short/common secrets (e.g. `DEVICE_ORDER=1`)
-   * cannot mangle unrelated values like `platformVersion: "15.1"`.
+   * (including across `appium:` prefix differences, keys promoted out of `appium:options`, and
+   * the `{capabilities}` wrapper returned by `getAppiumSessionCapabilities`) have those secret
+   * occurrences restored or masked. All other strings only use exact whole-value matching so
+   * short/common secrets (e.g. `DEVICE_ORDER=1`) cannot mangle unrelated values like
+   * `platformVersion: "15.1"`.
    *
    * @param value server response or capability structure to mask
    * @param templateCaps display-safe capability template containing original `${SECRET}` placeholders
@@ -75,24 +82,25 @@ export class SecretMasker {
    *
    * @param finalCaps capabilities object after vendor plugins have mutated it
    * @param templateCaps capabilities object with non-secrets interpolated and secret `${VAR}` placeholders kept
-   * @param interpolatedBeforeVendor fully interpolated capabilities object captured before vendor mutation
+   * @param beforeVendor fully interpolated capabilities object captured before vendor mutation
    * @returns display-safe capabilities object
    */
-  redact<T>(finalCaps: T, templateCaps: unknown, interpolatedBeforeVendor: unknown): T {
+  redact<T>(finalCaps: T, templateCaps: unknown, beforeVendor: unknown): T {
     if (!isPlainObject(finalCaps)) {
       return finalCaps;
     }
-    return this.walkNode(finalCaps, templateCaps, interpolatedBeforeVendor, false) as T;
+    return this.walkNode(finalCaps, templateCaps, beforeVendor, false) as T;
   }
 
   /**
-   * Masks secret values inside a free-text error message.
+   * Masks secret values inside a free-text error message, including JSON-escaped and
+   * URI-encoded forms that appear in serialized request payloads and URLs.
    *
    * When `templateCaps` is supplied, full interpolated strings from placeholder-bearing
    * capabilities (e.g. `https://user:secret@host/app.apk`) are first replaced with their
    * redacted template forms, and then any remaining referenced secret values are masked
-   * (requiring non-alphanumeric/dot boundaries for 1-2 character secrets to avoid mangling
-   * numbers like `404` or `15.1`).
+   * (requiring non-alphanumeric / non-decimal boundaries for 1-2 character secrets to avoid
+   * mangling numbers like `404` or `15.1` while still masking trailing punctuation like `12.`).
    *
    * @param text free-text error message or log string
    * @param templateCaps optional capability template indicating which secrets were referenced
@@ -103,31 +111,32 @@ export class SecretMasker {
       return text;
     }
 
+    const rules = new Map<string, ReplacementRule>();
     if (!isPlainObject(templateCaps)) {
-      return replaceLongestFirst(text, this.valueToPlaceholder);
+      for (const [value, placeholder] of this.valueToPlaceholder) {
+        addEncodedVariants(rules, value, placeholder);
+      }
+      return replaceLongestFirst(text, rules);
     }
 
-    const resolvedToRedacted = new Map<string, string>();
-    const referencedSecrets = new Map<string, string>();
+    const resolvedRules = new Map<string, ReplacementRule>();
     mapStringValues(templateCaps, (tpl) => {
       const secrets = this.collectReferencedSecrets(tpl);
       if (secrets.size) {
         for (const [value, placeholder] of secrets) {
-          if (!referencedSecrets.has(value)) {
-            referencedSecrets.set(value, placeholder);
-          }
+          addEncodedVariants(rules, value, placeholder);
         }
         const resolved = interpolateEnvVarsInString(tpl, this.allEnvMap);
         const redacted = interpolateEnvVarsInString(tpl, this.nonSecretEnvMap);
-        if (resolved !== redacted && resolved.length > SHORT_SECRET_MAX_LENGTH && !resolvedToRedacted.has(resolved)) {
-          resolvedToRedacted.set(resolved, redacted);
+        if (resolved !== redacted && resolved.length > SHORT_SECRET_MAX_LENGTH) {
+          addEncodedVariants(resolvedRules, resolved, redacted, true);
         }
       }
       return tpl;
     });
 
     // Match complete capabilities and individual values in one pass, without re-masking placeholders.
-    return replaceLongestFirst(text, new Map([...referencedSecrets, ...resolvedToRedacted]));
+    return replaceLongestFirst(text, new Map([...rules, ...resolvedRules]));
   }
 
   /**
@@ -203,7 +212,14 @@ export class SecretMasker {
         if (value === expectedResolved) {
           return interpolateEnvVarsInString(templateVal, this.nonSecretEnvMap);
         }
-        return replaceLongestFirst(value, referencedSecrets);
+        const rules = new Map<string, ReplacementRule>();
+        for (const [secretVal, placeholder] of referencedSecrets) {
+          rules.set(secretVal, {
+            replacement: placeholder,
+            useTokenBoundary: secretVal.length <= SHORT_SECRET_MAX_LENGTH,
+          });
+        }
+        return replaceLongestFirst(value, rules);
       }
     }
     return this.valueToPlaceholder.get(value) ?? value;
@@ -255,60 +271,48 @@ export class SecretMasker {
   }
 }
 
-/**
- * Convenience wrapper around `new SecretMasker(envVars).mask(value, templateCaps)`.
- *
- * @param value server response or capability structure to mask
- * @param envVars environment variable entries
- * @param templateCaps optional display-safe capability template containing `${SECRET}` placeholders
- * @returns cloned value with secrets masked
- */
-export function maskSecretValues<T>(
-  value: T,
-  envVars: readonly EnvVarInput[] = [],
-  templateCaps?: Record<string, unknown>,
-): T {
-  return new SecretMasker(envVars).mask(value, templateCaps);
-}
-
-/**
- * Convenience wrapper around `new SecretMasker(envVars).redact(finalCaps, templateCaps, interpolatedBeforeVendor)`.
- *
- * @param finalCaps capabilities object after vendor plugins have mutated it
- * @param templateCaps capabilities object with non-secrets interpolated and secret `${VAR}` placeholders kept
- * @param interpolatedBeforeVendor fully interpolated capabilities object captured before vendor mutation
- * @param envVars environment variable entries
- * @returns display-safe capabilities object
- */
-export function redactSessionCaps<T>(
-  finalCaps: T,
-  templateCaps: unknown,
-  interpolatedBeforeVendor: unknown,
-  envVars: readonly EnvVarInput[] = [],
-): T {
-  return new SecretMasker(envVars).redact(finalCaps, templateCaps, interpolatedBeforeVendor);
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function replaceLongestFirst(value: string, replacements: ReadonlyMap<string, string>): string {
+function addEncodedVariants(
+  rules: Map<string, ReplacementRule>,
+  raw: string,
+  replacement: string,
+  escapeJsonReplacement = false,
+): void {
+  const useTokenBoundary = raw.length <= SHORT_SECRET_MAX_LENGTH;
+  if (!rules.has(raw)) {
+    rules.set(raw, {replacement, useTokenBoundary});
+  }
+  const jsonEscaped = JSON.stringify(raw).slice(1, -1);
+  if (jsonEscaped !== raw && !rules.has(jsonEscaped)) {
+    const jsonReplacement = escapeJsonReplacement ? JSON.stringify(replacement).slice(1, -1) : replacement;
+    rules.set(jsonEscaped, {replacement: jsonReplacement, useTokenBoundary});
+  }
+  const uriEncoded = encodeURIComponent(raw);
+  if (uriEncoded !== raw && !rules.has(uriEncoded)) {
+    rules.set(uriEncoded, {replacement, useTokenBoundary});
+  }
+}
+
+function replaceLongestFirst(value: string, replacements: ReadonlyMap<string, ReplacementRule>): string {
   if (!replacements.size) {
     return value;
   }
-  const pattern = [...replacements.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((secret) => {
+  const pattern = [...replacements.entries()]
+    .sort(([a], [b]) => b.length - a.length)
+    .map(([secret, {useTokenBoundary}]) => {
       const literal = escapeRegExp(secret);
-      // Match short secrets as whole tokens so a value like "17" leaves "17.4" intact.
-      return secret.length <= SHORT_SECRET_MAX_LENGTH ? `(?<![A-Za-z0-9.])${literal}(?![A-Za-z0-9.])` : literal;
+      // Match short secrets as whole tokens while allowing sentence-ending periods (e.g. "PIN 12.")
+      // and avoiding version numbers or decimals (e.g. "15.1", "17.4", "v1").
+      return useTokenBoundary ? `(?<![A-Za-z0-9])(?<![A-Za-z0-9]\\.)${literal}(?!\\.?[A-Za-z0-9])` : literal;
     })
     .join('|');
-  return value.replace(new RegExp(pattern, 'g'), (matched) => replacements.get(matched) ?? matched);
+  return value.replace(new RegExp(pattern, 'g'), (matched) => replacements.get(matched)?.replacement ?? matched);
 }
 
-function findMatchingTemplateValue(templateObj: Record<string, unknown>, key: string): unknown {
+function lookupTemplateKey(templateObj: Record<string, unknown>, key: string): unknown {
   if (Object.hasOwn(templateObj, key)) {
     return templateObj[key];
   }
@@ -322,6 +326,18 @@ function findMatchingTemplateValue(templateObj: Record<string, unknown>, key: st
     if (Object.hasOwn(templateObj, prefixed)) {
       return templateObj[prefixed];
     }
+  }
+  return undefined;
+}
+
+function findMatchingTemplateValue(templateObj: Record<string, unknown>, key: string): unknown {
+  const direct = lookupTemplateKey(templateObj, key);
+  if (direct !== undefined) {
+    return direct;
+  }
+  const appiumOptions = templateObj[APPIUM_OPTIONS_CAP];
+  if (isPlainObject(appiumOptions)) {
+    return lookupTemplateKey(appiumOptions, key);
   }
   return undefined;
 }

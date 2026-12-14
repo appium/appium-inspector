@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 
-import {maskSecretValues, redactSessionCaps, SecretMasker} from '../../../app/common/renderer/utils/secret-masking.js';
+import {SecretMasker} from '../../../app/common/renderer/utils/secret-masking.js';
 
 describe('utils/secret-masking.ts', function () {
-  describe('SecretMasker#mask / maskSecretValues', function () {
+  describe('SecretMasker#mask', function () {
     it('should use whole-value masking without template context so short or common secrets do not mangle unrelated values', function () {
       const envVars = [
         {name: 'DEVICE_ORDER', value: '1', isSecret: true},
@@ -20,7 +20,7 @@ describe('utils/secret-masking.ts', function () {
         nested: {list: ['1', '15.1', 42, true]},
       };
 
-      const masked = maskSecretValues(serverCaps, envVars);
+      const masked = new SecretMasker(envVars).mask(serverCaps);
       expect(masked).toEqual({
         platformName: '${PLATFORM}',
         platformVersion: '15.1',
@@ -56,7 +56,7 @@ describe('utils/secret-masking.ts', function () {
         },
       };
 
-      const masked = maskSecretValues(serverResponse, envVars, templateCaps);
+      const masked = new SecretMasker(envVars).mask(serverResponse, templateCaps);
       expect(masked).toEqual({
         capabilities: {
           platformVersion: '15.1',
@@ -68,9 +68,41 @@ describe('utils/secret-masking.ts', function () {
         },
       });
     });
+
+    it('should match server-promoted top-level capabilities against template entries inside appium:options', function () {
+      const envVars = [
+        {name: 'TOKEN', value: 's3cr3t-tok', isSecret: true},
+        {name: 'DEVICE_ORDER', value: '1', isSecret: true},
+      ];
+      const templateCaps = {
+        platformName: 'Android',
+        'appium:options': {
+          app: 'https://user:${TOKEN}@host.example/a.apk',
+          deviceOrder: 'order=${DEVICE_ORDER}',
+        },
+      };
+      const serverResponse = {
+        capabilities: {
+          platformName: 'Android',
+          platformVersion: '15.1',
+          app: 'https://user:s3cr3t-tok@host.example/a.apk',
+          'appium:deviceOrder': 'order=1, version=15.1',
+        },
+      };
+
+      const masked = new SecretMasker(envVars).mask(serverResponse, templateCaps);
+      expect(masked).toEqual({
+        capabilities: {
+          platformName: 'Android',
+          platformVersion: '15.1',
+          app: 'https://user:${TOKEN}@host.example/a.apk',
+          'appium:deviceOrder': 'order=${DEVICE_ORDER}, version=15.1',
+        },
+      });
+    });
   });
 
-  describe('SecretMasker#redact / redactSessionCaps', function () {
+  describe('SecretMasker#redact', function () {
     it('should retain vendor-added caps without mangling them with short secrets while restoring secret placeholders', function () {
       const envVars = [
         {name: 'SAUCE_TOKEN', value: 'tok-xyz', isSecret: true},
@@ -97,7 +129,7 @@ describe('utils/secret-masking.ts', function () {
         'appium:uiautomator2ServerInstallTimeout': 200000,
       };
 
-      expect(redactSessionCaps(finalCaps, templateCaps, beforeVendor, envVars)).toEqual({
+      expect(new SecretMasker(envVars).redact(finalCaps, templateCaps, beforeVendor)).toEqual({
         platformName: 'Android',
         'sauce:options': {
           build: '42',
@@ -153,13 +185,50 @@ describe('utils/secret-masking.ts', function () {
       expect(masker.maskText('key=TOKEN', {key: 'key=${TOKEN}'})).toBe('key=${TOKEN}');
     });
 
-    it('should handle short 1-2 char secrets on token boundaries without mangling numbers like 15.1 or v1', function () {
-      const masker = new SecretMasker([{name: 'PIN', value: '1', isSecret: true}]);
-      const templateCaps = {'appium:pin': '${PIN}'};
-
-      expect(masker.maskText('Failed on iOS 15.1 at v1/app with pin=1', templateCaps)).toBe(
+    it('should handle short 1-2 char secrets on token boundaries including sentence-ending periods', function () {
+      const pin1Masker = new SecretMasker([{name: 'PIN', value: '1', isSecret: true}]);
+      expect(pin1Masker.maskText('Failed on iOS 15.1 at v1/app with pin=1', {'appium:pin': '${PIN}'})).toBe(
         'Failed on iOS 15.1 at v1/app with pin=${PIN}',
       );
+
+      const pin12Masker = new SecretMasker([{name: 'PIN', value: '12', isSecret: true}]);
+      expect(pin12Masker.maskText('Invalid PIN 12.', {'appium:pin': '${PIN}'})).toBe('Invalid PIN ${PIN}.');
+      expect(pin12Masker.maskText('code 12. and 12, and v12 and 12.5 and 15.12 and foo.12 and 12.foo')).toBe(
+        'code ${PIN}. and ${PIN}, and v12 and 12.5 and 15.12 and foo.12 and 12.foo',
+      );
+    });
+
+    it('should mask JSON-escaped and URI-encoded secrets containing quotes, backslashes, and newlines', function () {
+      const secretPass = 'pa"ss\\word\nline2\tend';
+      const masker = new SecretMasker([{name: 'PASS', value: secretPass, isSecret: true}]);
+      const templateCaps = {
+        'appium:password': '${PASS}',
+        'appium:app': 'https://user:${PASS}@builds.example.com/app.apk',
+      };
+
+      const wdPayload = JSON.stringify({
+        capabilities: {
+          alwaysMatch: {
+            'appium:password': secretPass,
+            'appium:app': `https://user:${secretPass}@builds.example.com/app.apk`,
+          },
+        },
+      });
+      const uriEncodedPass = encodeURIComponent(secretPass);
+      const err = new Error(
+        `Failed to create session with method "POST" and args "${wdPayload}" (url https://user:${uriEncodedPass}@builds.example.com/app.apk)`,
+      );
+      err.stack = `Error: ${err.message}\n    at startWebDriverSession`;
+
+      const masked = masker.maskError(err, templateCaps);
+      expect(masked.message).not.toContain('pa\\"ss');
+      expect(masked.message).not.toContain('line2');
+      expect(masked.message).not.toContain(uriEncodedPass);
+      expect(masked.message).toContain('"appium:password":"${PASS}"');
+      expect(masked.message).toContain('"appium:app":"https://user:${PASS}@builds.example.com/app.apk"');
+      expect(masked.message).toContain('(url https://user:${PASS}@builds.example.com/app.apk)');
+      expect(masked.stack).not.toContain('pa\\"ss');
+      expect(masked.stack).not.toContain(uriEncodedPass);
     });
   });
 });

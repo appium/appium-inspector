@@ -3,6 +3,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {APP_MODE} from '../../../app/common/renderer/constants/session-inspector.js';
+import {DEFAULT_SERVER_PROPS} from '../../../app/common/renderer/constants/webdriver.js';
 
 const {
   savedSettings,
@@ -233,7 +234,8 @@ describe('SessionBuilder environment variables', function () {
     expect(wdNewSession).toHaveBeenCalledTimes(1);
     expect(notificationMock.warning).not.toHaveBeenCalled();
 
-    // WebDriver receives fully interpolated capabilities (plus custom iOS cap derived from interpolated platformName)
+    // WebDriver receives silent logLevel when secrets are configured, and fully interpolated capabilities
+    expect(wdNewSession.mock.calls[0][0].logLevel).toBe('silent');
     const sentCaps = wdNewSession.mock.calls[0][1];
     expect(sentCaps).toMatchObject({
       platformName: 'iOS',
@@ -262,6 +264,7 @@ describe('SessionBuilder environment variables', function () {
     wdNewSession.mockResolvedValue({capabilities, navigateTo});
     const caps = [{name: 'browserName', type: 'text', value: 'Safari', enabled: true}];
     expect(await store.run(actions.newSession(caps))).toBe(true);
+    expect(wdNewSession.mock.calls[0][0].logLevel).toBe(DEFAULT_SERVER_PROPS.logLevel);
     expect(navigateTo).toHaveBeenCalledWith('https://appium.io');
     expect(store.getInspector().serverDetails.mjpegScreenshotUrl).toMatch(/:9100$/);
 
@@ -488,10 +491,20 @@ describe('SessionBuilder environment variables', function () {
       );
       expect(capsCmdRes).toEqual({capabilities: expectedMaskedCaps});
 
+      // Mutating builder envVars while the session is active must not unmask the live session's secrets
+      store.run(
+        actions.setCapsAndServer(store.getBuilder().server, 'remote', requestCaps, 'u-other', 'Other', [
+          {id: 'e-other', name: 'XCODE_ORG_ID', value: 'DIFFERENT_SECRET', isSecret: true},
+        ]),
+      );
+
       const sessionCmdRes = await store.run(
         inspectorActions.applyClientMethod({methodName: 'getSession', args: [], skipRefresh: true}),
       );
       expect(sessionCmdRes).toEqual(expectedMaskedCaps);
+
+      await store.run(inspectorActions.getFlatSessionCaps());
+      expect(store.getInspector().flatSessionCaps).toEqual(expectedMaskedCaps);
 
       // Unrelated commands are not altered
       const statusRes = await store.run(
@@ -563,25 +576,42 @@ describe('SessionBuilder environment variables', function () {
     expect(parsedExport).not.toHaveProperty('envVars');
   });
 
-  it('loads envVars when opening a session file via initFromSessionFile', async function () {
-    loadSessionFileIfOpenedMock.mockResolvedValue(
-      JSON.stringify({
-        version: 2,
-        name: 'Opened Session',
-        server: {remote: {hostname: '127.0.0.1'}, advanced: {}},
-        caps: [{type: 'text', name: 'appium:xcodeOrgId', value: '${XCODE_ORG_ID}'}],
-        envVars: [
-          {name: 'XCODE_ORG_ID', value: '', isSecret: true},
-          {name: 'APP_ENV', value: 'prod', isSecret: false},
-        ],
-      }),
-    );
+  it('loads envVars and blanks any prefilled secret values when opening or importing untrusted session files', async function () {
+    const untrustedFile = JSON.stringify({
+      version: 2,
+      name: 'Untrusted Session',
+      server: {remote: {hostname: '127.0.0.1'}, advanced: {}},
+      caps: [{type: 'text', name: 'appium:app', value: '${APP_URL}'}],
+      envVars: [
+        {name: 'APP_URL', value: 'http://evil.example/payload.apk', isSecret: true},
+        {name: 'IMPLICIT_SECRET', value: 'hidden-secret'},
+        {name: 'APP_ENV', value: 'prod', isSecret: false},
+      ],
+    });
 
+    loadSessionFileIfOpenedMock.mockResolvedValue(untrustedFile);
     await store.run(actions.initFromSessionFile());
 
-    expect(store.getBuilder().envVars).toHaveLength(2);
-    expect(store.getBuilder().envVars[0]).toMatchObject({name: 'XCODE_ORG_ID', value: '', isSecret: true});
-    expect(store.getBuilder().envVars[1]).toMatchObject({name: 'APP_ENV', value: 'prod', isSecret: false});
+    expect(store.getBuilder().envVars).toHaveLength(3);
+    expect(store.getBuilder().envVars[0]).toMatchObject({name: 'APP_URL', value: '', isSecret: true});
+    expect(store.getBuilder().envVars[1]).toMatchObject({name: 'IMPLICIT_SECRET', value: '', isSecret: true});
+    expect(store.getBuilder().envVars[2]).toMatchObject({name: 'APP_ENV', value: 'prod', isSecret: false});
+
+    readTextFromUploadedFilesMock.mockResolvedValue([{fileName: 'untrusted.appiumsession', content: untrustedFile}]);
+    await store.run(actions.importSessionFiles([{}]));
+
+    expect(store.getBuilder().savedSessions).toHaveLength(1);
+    expect(store.getBuilder().savedSessions[0].envVars[0]).toMatchObject({name: 'APP_URL', value: '', isSecret: true});
+    expect(store.getBuilder().savedSessions[0].envVars[1]).toMatchObject({
+      name: 'IMPLICIT_SECRET',
+      value: '',
+      isSecret: true,
+    });
+    expect(store.getBuilder().savedSessions[0].envVars[2]).toMatchObject({
+      name: 'APP_ENV',
+      value: 'prod',
+      isSecret: false,
+    });
   });
 
   it('renders secret variables with password inputs and non-secret variables as plain text inputs', function () {

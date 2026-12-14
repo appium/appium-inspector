@@ -1,10 +1,11 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {
   DEFAULT_SESSION_NAME,
   SAUCE_DATA_CENTERS,
   SESSION_FILE_VERSIONS,
 } from '../../../app/common/renderer/constants/session-builder.js';
+import {log} from '../../../app/common/renderer/utils/logger.js';
 import {
   migrateSessionJSON,
   parseSessionFileContents,
@@ -180,6 +181,37 @@ describe('utils/sessionfile-parsing.ts', function () {
     ])('should return null if envVars %s', (_desc, newEnvVarsProp) => {
       const session = {...versionProp, ...nameProp, ...serverProp, ...capsProp, ...newEnvVarsProp};
       expect(validateSessionJSON(session)).toBeNull();
+    });
+
+    it('should not log envVar secret values when validation fails', function () {
+      const errorSpy = vi.spyOn(log, 'error').mockImplementation(() => {});
+      try {
+        const badTypeSession = {
+          ...versionProp,
+          ...nameProp,
+          ...serverProp,
+          ...capsProp,
+          envVars: [{name: 'API_KEY', value: 'super-secret-value', isSecret: 'true'}],
+        };
+        expect(validateSessionJSON(badTypeSession)).toBeNull();
+        expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("'API_KEY' (index 0)"));
+        expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("'isSecret'"));
+        expect(errorSpy.mock.calls[0][0]).not.toContain('super-secret-value');
+
+        errorSpy.mockClear();
+        const badValueSession = {
+          ...versionProp,
+          ...nameProp,
+          ...serverProp,
+          ...capsProp,
+          envVars: [{name: 'PIN', value: 987654, isSecret: true}],
+        };
+        expect(validateSessionJSON(badValueSession)).toBeNull();
+        expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("'PIN' (index 0)"));
+        expect(errorSpy.mock.calls[0][0]).not.toContain('987654');
+      } finally {
+        errorSpy.mockRestore();
+      }
     });
   });
 

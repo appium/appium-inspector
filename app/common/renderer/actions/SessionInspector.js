@@ -16,7 +16,6 @@ import {getOptimalXPath} from '../utils/locator-generation/xpath.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
 import {getRandomId} from '../utils/other.js';
-import {maskSecretValues} from '../utils/secret-masking.js';
 import {findDOMNodeByPath, findJSONElementByPath, xmlToDOM, xmlToJSON} from '../utils/source-parsing.js';
 import {newSession, showError} from './SessionBuilder.js';
 
@@ -288,8 +287,8 @@ export function applyClientMethod(params) {
     }
     window.dispatchEvent(new Event('resize'));
     if (SESSION_CAPS_METHODS.has(params.methodName)) {
-      const state = getState();
-      return maskSecretValues(commandRes, state.builder?.envVars, state.inspector?.sessionCaps);
+      const {secretMasker, sessionCaps} = getState().inspector ?? {};
+      return secretMasker ? secretMasker.mask(commandRes, sessionCaps) : commandRes;
     }
     return commandRes;
   };
@@ -406,7 +405,14 @@ export function toggleShowBoilerplate() {
   };
 }
 
-export function setSessionDetails({serverDetails, driver, sessionCaps, appMode, isUsingMjpegMode}) {
+export function setSessionDetails({
+  serverDetails,
+  driver,
+  sessionCaps,
+  secretMasker = null,
+  appMode,
+  isUsingMjpegMode,
+}) {
   return (dispatch) => {
     // Extract several capabilities from the finalised set of caps
     // that may be relevant for enabling specific Inspector features
@@ -423,6 +429,7 @@ export function setSessionDetails({serverDetails, driver, sessionCaps, appMode, 
       serverDetails,
       driver,
       sessionCaps,
+      secretMasker,
       featureCaps,
       appMode,
       isUsingMjpegMode,
