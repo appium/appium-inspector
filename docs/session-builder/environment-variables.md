@@ -20,8 +20,9 @@ only apply to string values (including `text` capabilities and string fields ins
 capabilities) and always resolve to strings; `number` and `boolean` capability types do not accept
 placeholders, and text capabilities are not automatically converted to numbers or booleans.
 Placeholders that do not match any defined variable, or that reference a variable with an empty
-value, are left unchanged; if a referenced variable is empty, the Inspector shows a warning
-notification when starting the session.
+value, are left unchanged; when starting a session, the Inspector shows a warning notification for
+referenced variables with empty values and an info notification for unmatched placeholders (to help
+catch typos while still allowing literal `${...}` strings).
 
 ## Secret Variables
 

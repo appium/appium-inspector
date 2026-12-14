@@ -357,5 +357,7 @@
   "duplicateEnvVarNameError": "A variable with the same name already exists",
   "secretEnvVarTooltip": "Mask value in the UI, session info, commands, and error messages, and omit it from exported session files and generated code (values are still stored locally in plain text with saved sessions)",
   "emptyEnvVarsWarningTitle": "Empty Environment Variables",
-  "emptyEnvVarsWarning": "The following referenced environment variables have empty values and were not substituted: {{varNames}}"
+  "emptyEnvVarsWarning": "The following referenced environment variables have empty values and were not substituted: {{varNames}}",
+  "unresolvedEnvVarsInfoTitle": "Unresolved Environment Variables",
+  "unresolvedEnvVarsInfo": "The following placeholders do not match any defined environment variable and were sent as-is: {{varNames}}"
 }

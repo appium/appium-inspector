@@ -24,7 +24,7 @@ import {getSetting, loadSessionFileIfOpened, setSetting} from '../polyfills.js';
 import {fetchSessionInformation, formatSeleniumGridSessions} from '../utils/attaching-to-session.js';
 import {isEmpty, omit} from '../utils/common.js';
 import {
-  findEmptyReferencedEnvVars,
+  findUnresolvedEnvVars,
   interpolateCapabilities,
   normalizeEnvVars,
   prepareEnvVarsForExport,
@@ -993,12 +993,19 @@ async function retrieveVendorProperties({server, serverType, sessionCaps, maskEr
   }
 }
 
-function warnAboutEmptyEnvVars(rawSessionCaps, envVars) {
-  const emptyEnvVars = findEmptyReferencedEnvVars(rawSessionCaps, envVars);
-  if (emptyEnvVars.length > 0) {
+function notifyAboutUnresolvedEnvVars(rawSessionCaps, envVars) {
+  const {empty, missing} = findUnresolvedEnvVars(rawSessionCaps, envVars);
+  if (empty.length > 0) {
     notification.warning({
       title: i18n.t('emptyEnvVarsWarningTitle'),
-      description: i18n.t('emptyEnvVarsWarning', {varNames: emptyEnvVars.join(', ')}),
+      description: i18n.t('emptyEnvVarsWarning', {varNames: empty.join(', ')}),
+      duration: 10,
+    });
+  }
+  if (missing.length > 0) {
+    notification.info({
+      title: i18n.t('unresolvedEnvVarsInfoTitle'),
+      description: i18n.t('unresolvedEnvVarsInfo', {varNames: missing.join(', ')}),
       duration: 10,
     });
   }
@@ -1007,7 +1014,7 @@ function warnAboutEmptyEnvVars(rawSessionCaps, envVars) {
 function prepareSessionCaps(prefixedCaps, envVars, attachSessId) {
   const rawSessionCaps = prefixedCaps ? getCapsObject(prefixedCaps) : {};
   if (!attachSessId) {
-    warnAboutEmptyEnvVars(rawSessionCaps, envVars);
+    notifyAboutUnresolvedEnvVars(rawSessionCaps, envVars);
   }
   const beforeVendor = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars));
   const templateCaps = addCustomCaps(interpolateCapabilities(rawSessionCaps, envVars, {includeSecrets: false}));

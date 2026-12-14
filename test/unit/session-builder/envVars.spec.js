@@ -302,6 +302,30 @@ describe('SessionBuilder environment variables', function () {
       }),
     );
     expect(notificationMock.warning.mock.calls[0][0].description).not.toContain('UNUSED_EMPTY');
+    expect(notificationMock.info).not.toHaveBeenCalled();
+  });
+
+  it('keeps placeholders and shows an info notification when starting a session with undefined placeholder names', async function () {
+    wdNewSession.mockResolvedValue({capabilities: {platformName: 'iOS'}});
+
+    const caps = [
+      {id: 'c1', type: 'text', name: 'platformName', value: 'iOS', enabled: true},
+      {id: 'c2', type: 'text', name: 'appium:xcodeOrgId', value: '${XCODE_ORG}', enabled: true},
+    ];
+    const envVars = [{id: 'e1', name: 'XCODE_ORG_ID', value: 'TEAM123', isSecret: true}];
+
+    store.run(actions.setCapsAndServer(store.getBuilder().server, 'remote', caps, 'u-typo', 'Typo iOS', envVars));
+    expect(await store.run(actions.newSession(structuredClone(store.getBuilder().caps)))).toBe(true);
+
+    expect(wdNewSession.mock.calls[0][1]['appium:xcodeOrgId']).toBe('${XCODE_ORG}');
+    expect(notificationMock.warning).not.toHaveBeenCalled();
+    expect(notificationMock.info).toHaveBeenCalledTimes(1);
+    expect(notificationMock.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'unresolvedEnvVarsInfoTitle',
+        description: expect.stringContaining('XCODE_ORG'),
+      }),
+    );
   });
 
   it('masks secret values in error notifications and logs when newSession fails', async function () {

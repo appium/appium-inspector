@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {
   collectEffectiveEnvVars,
   findDuplicateEnvVarNames,
-  findEmptyReferencedEnvVars,
+  findUnresolvedEnvVars,
   interpolateCapabilities,
   interpolateEnvVarsInString,
   mapStringValues,
@@ -201,8 +201,8 @@ describe('utils/env-vars.ts', function () {
     });
   });
 
-  describe('#findEmptyReferencedEnvVars', function () {
-    it('should return unique names of defined empty variables referenced in caps', function () {
+  describe('#findUnresolvedEnvVars', function () {
+    it('should return unique names of defined empty variables and missing placeholders in first-seen order', function () {
       const envVars = [
         {name: 'XCODE_ORG_ID', value: '', isSecret: true},
         {name: 'API_TOKEN', value: '', isSecret: true},
@@ -212,12 +212,15 @@ describe('utils/env-vars.ts', function () {
       const caps = {
         'appium:xcodeOrgId': '${XCODE_ORG_ID}',
         'appium:nested': {
-          url: 'https://example.com?token=${API_TOKEN}&org=${ XCODE_ORG_ID }',
-          tags: ['${FILLED}', '${UNDECLARED}', 123],
+          url: 'https://example.com?token=${API_TOKEN}&org=${ XCODE_ORG_ID }&typo=${XCODE_ORG}',
+          tags: ['${FILLED}', '${UNDECLARED}', '${XCODE_ORG}', '${   }', 123],
         },
       };
 
-      expect(findEmptyReferencedEnvVars(caps, envVars)).toEqual(['XCODE_ORG_ID', 'API_TOKEN']);
+      expect(findUnresolvedEnvVars(caps, envVars)).toEqual({
+        empty: ['XCODE_ORG_ID', 'API_TOKEN'],
+        missing: ['XCODE_ORG', 'UNDECLARED'],
+      });
     });
 
     it('should respect first non-empty wins semantics for duplicate variable names', function () {
@@ -231,12 +234,12 @@ describe('utils/env-vars.ts', function () {
         {name: 'C', value: '', isSecret: true},
       ];
 
-      expect(findEmptyReferencedEnvVars(caps, envVars)).toEqual(['C']);
+      expect(findUnresolvedEnvVars(caps, envVars)).toEqual({empty: ['C'], missing: []});
     });
 
-    it('should return an empty array for non-object caps or when no empty variables are referenced', function () {
-      expect(findEmptyReferencedEnvVars(null, [{name: 'A', value: ''}])).toEqual([]);
-      expect(findEmptyReferencedEnvVars({platformName: 'iOS'}, [{name: 'A', value: ''}])).toEqual([]);
+    it('should return empty lists for non-object caps or when all referenced variables resolve', function () {
+      expect(findUnresolvedEnvVars(null, [{name: 'A', value: ''}])).toEqual({empty: [], missing: []});
+      expect(findUnresolvedEnvVars({platformName: 'iOS'}, [{name: 'A', value: ''}])).toEqual({empty: [], missing: []});
     });
   });
 

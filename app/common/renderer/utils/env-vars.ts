@@ -40,6 +40,14 @@ export interface NormalizeEnvVarsOptions {
   clearSecretValues?: boolean;
 }
 
+/** Names of capability placeholders that could not be resolved before starting a session. */
+export interface UnresolvedEnvVars {
+  /** Defined variables whose effective value is empty (`""`). */
+  empty: string[];
+  /** Placeholder names that do not match any defined variable. */
+  missing: string[];
+}
+
 /** Resolved effective value and secret flag for a single environment variable name. */
 interface EffectiveEnvVar {
   value: string;
@@ -107,34 +115,6 @@ export function collectEffectiveEnvVars(envVars: readonly EnvVarInput[] = []): M
 }
 
 /**
- * Builds a lookup map of trimmed variable names to their non-empty string values.
- * Empty values are skipped so placeholders (e.g. cleared secrets from imported
- * `.appiumsession` files) stay visible instead of silently resolving to `""`.
- * Using a `Map` avoids prototype property collisions (e.g. `toString`, `__proto__`).
- *
- * @param envVars environment variable entries
- * @param options interpolation options (`includeSecrets` controls whether secret values are included)
- * @returns map from trimmed variable name to non-empty string value
- */
-function buildEnvVarMap(
-  envVars: readonly EnvVarInput[] = [],
-  {includeSecrets = true}: InterpolateOptions = {},
-): Map<string, string> {
-  const envMap = new Map<string, string>();
-  const effectiveVars = collectEffectiveEnvVars(envVars);
-  for (const [name, {value, isSecret}] of effectiveVars) {
-    if (!includeSecrets && isSecret) {
-      continue;
-    }
-    if (value === '') {
-      continue;
-    }
-    envMap.set(name, value);
-  }
-  return envMap;
-}
-
-/**
  * Replaces `${VAR_NAME}` placeholders in a single string using a pre-built lookup map.
  * Unmatched placeholders are kept verbatim, and substituted values are not re-evaluated.
  *
@@ -199,37 +179,37 @@ export function interpolateCapabilities<T>(
 }
 
 /**
- * Returns the unique trimmed names of defined environment variables whose effective
- * value is empty (`""`) and that are referenced via `${VAR_NAME}` in `caps`.
+ * Finds unique trimmed variable names referenced via `${VAR_NAME}` in `caps` that cannot be
+ * substituted: `empty` lists defined variables with an empty value, and `missing` lists
+ * placeholder names that do not match any defined variable.
  *
  * @param caps raw capabilities object to inspect for `${VAR_NAME}` placeholders
  * @param envVars environment variable entries
- * @returns unique variable names in first-seen order
+ * @returns unique `empty` and `missing` variable names in first-seen order
  */
-export function findEmptyReferencedEnvVars(caps: unknown, envVars: readonly EnvVarInput[] = []): string[] {
+export function findUnresolvedEnvVars(caps: unknown, envVars: readonly EnvVarInput[] = []): UnresolvedEnvVars {
   if (!isPlainObject(caps)) {
-    return [];
+    return {empty: [], missing: []};
   }
-  const emptyVarNames = new Set<string>();
-  for (const [name, {value}] of collectEffectiveEnvVars(envVars)) {
-    if (value === '') {
-      emptyVarNames.add(name);
-    }
-  }
-  if (emptyVarNames.size === 0) {
-    return [];
-  }
-  const referenced = new Set<string>();
+  const effectiveVars = collectEffectiveEnvVars(envVars);
+  const empty = new Set<string>();
+  const missing = new Set<string>();
   mapStringValues(caps, (str) => {
     for (const match of str.matchAll(ENV_VAR_PATTERN)) {
       const trimmedName = match[1].trim();
-      if (emptyVarNames.has(trimmedName)) {
-        referenced.add(trimmedName);
+      if (!trimmedName) {
+        continue;
+      }
+      const entry = effectiveVars.get(trimmedName);
+      if (!entry) {
+        missing.add(trimmedName);
+      } else if (entry.value === '') {
+        empty.add(trimmedName);
       }
     }
     return str;
   });
-  return [...referenced];
+  return {empty: [...empty], missing: [...missing]};
 }
 
 /**
@@ -285,6 +265,24 @@ export function findDuplicateEnvVarNames(envVars: readonly EnvVarInput[] = []): 
     }
   }
   return duplicates;
+}
+
+function buildEnvVarMap(
+  envVars: readonly EnvVarInput[] = [],
+  {includeSecrets = true}: InterpolateOptions = {},
+): Map<string, string> {
+  const envMap = new Map<string, string>();
+  const effectiveVars = collectEffectiveEnvVars(envVars);
+  for (const [name, {value, isSecret}] of effectiveVars) {
+    if (!includeSecrets && isSecret) {
+      continue;
+    }
+    if (value === '') {
+      continue;
+    }
+    envMap.set(name, value);
+  }
+  return envMap;
 }
 
 function stringifyEnvVarValue(value: unknown): string {
