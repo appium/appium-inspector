@@ -109,7 +109,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.ROBOTQA]: {
-    name: 'Robot QA',
+    name: 'RobotQA',
     tab: ServerTabRobotQA,
     logos: {
       light: RobotQALogo,
