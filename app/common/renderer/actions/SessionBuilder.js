@@ -283,32 +283,7 @@ export function newSession(originalCaps, attachSessId = null) {
 
     dispatch({type: NEW_SESSION_LOADING});
 
-    // Assemble server options from the vendor properties
-
-    let {host, port, username, accessKey, https, path, headers} = vendorProperties;
-    const protocol = https ? 'https' : 'http';
-
-    // if the server path is '' (or any other kind of falsy) set it to default
-    path = path || DEFAULT_SERVER_PROPS.path;
-    host = host || DEFAULT_SERVER_PROPS.hostname;
-    port = port || DEFAULT_SERVER_PROPS.port;
-
-    const serverUrl = `${protocol}://${host}:${port}${path === '/' ? '' : path}`;
-
-    const serverOpts = {
-      hostname: host,
-      port: parseInt(port, 10),
-      protocol,
-      path,
-      headers,
-      connectionRetryCount: CONN_RETRIES,
-      connectionRetryTimeout: CONN_TIMEOUT,
-      logLevel: DEFAULT_SERVER_PROPS.logLevel,
-    };
-    if (username && accessKey) {
-      serverOpts.user = username;
-      serverOpts.key = accessKey;
-    }
+    const {serverOpts, serverDetails} = buildServerConnection(vendorProperties);
 
     // If a newCommandTimeout wasn't provided, set it to 60 * 60 so that sessions don't close on users in short term.
     // I saw sometimes infinite session timeout was not so good for cloud providers.
@@ -319,43 +294,11 @@ export function newSession(originalCaps, attachSessId = null) {
 
     let driver;
     try {
-      if (attachSessId) {
-        // When attaching to a session id, webdriver does not fully populate client information, so
-        // we should supplement by attaching session capabilities that we are attaching to, if they
-        // exist in our cache of running appium sessions. Otherwise (in the case where we are
-        // autostarting and attaching to a new session, retrieve session details via a server call)
-        serverOpts.isMobile = true;
-        const attachedSession = session.runningAppiumSessions.find((session) => session.id === attachSessId);
-        let attachedSessionCaps = {};
-        if (attachedSession) {
-          attachedSessionCaps = attachedSession.capabilities;
-          if (session.serverType === SERVER_TYPES.TESTMUAI) {
-            attachedSessionCaps = unwrapTestMuAICaps(attachedSessionCaps);
-          }
-        } else {
-          try {
-            const detailsUrl = `${serverUrl}/session/${attachSessId}`;
-            const res = await fetchSessionInformation({
-              url: detailsUrl,
-              headers,
-              timeout: CONN_TIMEOUT,
-            });
-            attachedSessionCaps =
-              session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
-          } catch (err) {
-            // rethrow the error as session not running, but first log the original error to console
-            log.error(err);
-            throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
-          }
-        }
-        serverOpts.isIOS = Boolean(attachedSessionCaps.platformName.match(/iOS/i));
-        serverOpts.isAndroid = Boolean(attachedSessionCaps.platformName.match(/Android/i));
-        driver = WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
-      } else {
-        driver = await WDSessionStarter.newSession(serverOpts, sessionCaps);
-      }
+      driver = attachSessId
+        ? await attachToRunningSession(attachSessId, session, serverOpts, serverDetails)
+        : await WDSessionStarter.newSession(serverOpts, sessionCaps);
     } catch (err) {
-      showError(err, {secs: 0, url: serverUrl});
+      showError(err, {secs: 0, url: serverDetails.serverUrl});
       return false;
     } finally {
       dispatch({type: NEW_SESSION_DONE});
@@ -363,53 +306,11 @@ export function newSession(originalCaps, attachSessId = null) {
       await setSetting(SESSION_SERVER_PARAMS, session.server);
     }
 
-    // The homepage arg in ChromeDriver is not working with Appium. iOS can have a default url, but
-    // we want to keep the process equal to prevent complexity so we launch a default url here to make
-    // sure we don't start with an empty page which will not show proper HTML in the inspector
-    // When attaching to an existing session, sessionCaps doesn't carry browserName,
-    // so read it from driver.capabilities (populated from the running session after attach).
-    const {browserName = ''} = attachSessId ? driver.capabilities : sessionCaps;
-    let appMode = APP_MODE.NATIVE;
-
-    if (browserName.trim() !== '') {
-      appMode = APP_MODE.WEB_HYBRID;
-      // Don't hijack the page when attaching to an existing session.
-      if (!attachSessId) {
-        try {
-          await driver.navigateTo('https://appium.io');
-        } catch {}
-      }
-    }
-
-    let mjpegScreenshotUrl = driver.capabilities[`appium:${MJPEG_CAP}`] || driver.capabilities[MJPEG_CAP] || null;
-
-    let mjpegScreenshotPort =
-      driver.capabilities[`appium:${MJPEG_PORT_CAP}`] || driver.capabilities[MJPEG_PORT_CAP] || null;
-
-    if (session.serverType === SERVER_TYPES.FIREFLINKDEVICEFARM) {
-      mjpegScreenshotUrl = null;
-      mjpegScreenshotPort = null;
-    }
-
-    // Build mjpegScreenshotUrl if mjpegServerPort in session capabilities
-    if (!mjpegScreenshotUrl && mjpegScreenshotPort) {
-      mjpegScreenshotUrl = `${protocol}://${host}:${mjpegScreenshotPort}`;
-    }
+    const appMode = await getAppMode(driver, sessionCaps, attachSessId);
+    const mjpegScreenshotUrl = getMjpegScreenshotUrl(driver, session.serverType, serverDetails.serverUrlParts);
 
     const action = setSessionDetails({
-      serverDetails: {
-        username,
-        accessKey,
-        headers,
-        serverUrl,
-        serverUrlParts: {
-          protocol,
-          host,
-          port,
-          path,
-        },
-        mjpegScreenshotUrl,
-      },
+      serverDetails: {...serverDetails, mjpegScreenshotUrl},
       driver,
       sessionCaps,
       appMode,
@@ -1044,6 +945,135 @@ async function retrieveVendorProperties({server, serverType, sessionCaps}) {
     showError(e);
     return false;
   }
+}
+
+/**
+ * Assemble server options from the vendor properties
+ *
+ * @returns {{serverOpts: object, serverDetails: object}}
+ */
+function buildServerConnection(vendorProperties) {
+  let {host, port, username, accessKey, https, path, headers} = vendorProperties;
+  const protocol = https ? 'https' : 'http';
+
+  // if the server path is '' (or any other kind of falsy) set it to default
+  path = path || DEFAULT_SERVER_PROPS.path;
+  host = host || DEFAULT_SERVER_PROPS.hostname;
+  port = port || DEFAULT_SERVER_PROPS.port;
+
+  const serverUrl = `${protocol}://${host}:${port}${path === '/' ? '' : path}`;
+
+  const serverOpts = {
+    hostname: host,
+    port: parseInt(port, 10),
+    protocol,
+    path,
+    headers,
+    connectionRetryCount: CONN_RETRIES,
+    connectionRetryTimeout: CONN_TIMEOUT,
+    logLevel: DEFAULT_SERVER_PROPS.logLevel,
+  };
+  if (username && accessKey) {
+    serverOpts.user = username;
+    serverOpts.key = accessKey;
+  }
+
+  const serverDetails = {
+    username,
+    accessKey,
+    headers,
+    serverUrl,
+    serverUrlParts: {
+      protocol,
+      host,
+      port,
+      path,
+    },
+  };
+  return {serverOpts, serverDetails};
+}
+
+/**
+ * Attach to an already running session
+ */
+async function attachToRunningSession(attachSessId, session, serverOpts, {serverUrl, headers}) {
+  // When attaching to a session id, webdriver does not fully populate client information, so
+  // we should supplement by attaching session capabilities that we are attaching to, if they
+  // exist in our cache of running appium sessions. Otherwise (in the case where we are
+  // autostarting and attaching to a new session, retrieve session details via a server call)
+  serverOpts.isMobile = true;
+  const attachedSession = session.runningAppiumSessions.find((session) => session.id === attachSessId);
+  let attachedSessionCaps;
+  if (attachedSession) {
+    attachedSessionCaps = attachedSession.capabilities;
+    if (session.serverType === SERVER_TYPES.TESTMUAI) {
+      attachedSessionCaps = unwrapTestMuAICaps(attachedSessionCaps);
+    }
+  } else {
+    try {
+      const detailsUrl = `${serverUrl}/session/${attachSessId}`;
+      const res = await fetchSessionInformation({
+        url: detailsUrl,
+        headers,
+        timeout: CONN_TIMEOUT,
+      });
+      attachedSessionCaps = session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
+    } catch (err) {
+      // rethrow the error as session not running, but first log the original error to console
+      log.error(err);
+      throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
+    }
+  }
+  serverOpts.isIOS = Boolean(attachedSessionCaps.platformName.match(/iOS/i));
+  serverOpts.isAndroid = Boolean(attachedSessionCaps.platformName.match(/Android/i));
+  return WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
+}
+
+/**
+ * Detect whether the session is native or web/hybrid, and open a default page for new web sessions
+ */
+async function getAppMode(driver, sessionCaps, attachSessId) {
+  // The homepage arg in ChromeDriver is not working with Appium. iOS can have a default url, but
+  // we want to keep the process equal to prevent complexity so we launch a default url here to make
+  // sure we don't start with an empty page which will not show proper HTML in the inspector
+  // When attaching to an existing session, sessionCaps doesn't carry browserName,
+  // so read it from driver.capabilities (populated from the running session after attach).
+  const {browserName = ''} = attachSessId ? driver.capabilities : sessionCaps;
+  let appMode = APP_MODE.NATIVE;
+
+  if (browserName.trim() !== '') {
+    appMode = APP_MODE.WEB_HYBRID;
+    // Don't hijack the page when attaching to an existing session.
+    if (!attachSessId) {
+      try {
+        await driver.navigateTo('https://appium.io');
+      } catch {}
+    }
+  }
+  return appMode;
+}
+
+/**
+ * Get the MJPEG screenshot URL from the session capabilities, if there is one
+ *
+ * @returns {string | null}
+ */
+function getMjpegScreenshotUrl(driver, serverType, {protocol, host}) {
+  let mjpegScreenshotUrl = driver.capabilities[`appium:${MJPEG_CAP}`] || driver.capabilities[MJPEG_CAP] || null;
+
+  let mjpegScreenshotPort =
+    driver.capabilities[`appium:${MJPEG_PORT_CAP}`] || driver.capabilities[MJPEG_PORT_CAP] || null;
+
+  if (serverType === SERVER_TYPES.FIREFLINKDEVICEFARM) {
+    mjpegScreenshotUrl = null;
+    mjpegScreenshotPort = null;
+  }
+
+  // Build mjpegScreenshotUrl if mjpegServerPort in session capabilities
+  if (!mjpegScreenshotUrl && mjpegScreenshotPort) {
+    mjpegScreenshotUrl = `${protocol}://${host}:${mjpegScreenshotPort}`;
+  }
+  return mjpegScreenshotUrl;
 }
 
 async function fetchAllSessions(baseUrl, headers) {
