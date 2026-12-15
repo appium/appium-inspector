@@ -306,7 +306,16 @@ export function newSession(originalCaps, attachSessId = null) {
       await setSetting(SESSION_SERVER_PARAMS, session.server);
     }
 
-    const appMode = await getAppMode(driver, sessionCaps, attachSessId);
+    const appMode = getAppMode(driver, sessionCaps, attachSessId);
+    if (appMode === APP_MODE.WEB_HYBRID && !attachSessId) {
+      // The homepage arg in ChromeDriver is not working with Appium. iOS can have a default url, but
+      // we want to keep the process equal to prevent complexity so we launch a default url here to make
+      // sure we don't start with an empty page which will not show proper HTML in the inspector
+      // Don't hijack the page when attaching to an existing session.
+      try {
+        await driver.navigateTo('https://appium.io');
+      } catch {}
+    }
     const mjpegScreenshotUrl = getMjpegScreenshotUrl(driver, session.serverType, serverDetails.serverUrlParts);
 
     const action = setSessionDetails({
@@ -1030,27 +1039,13 @@ async function attachToRunningSession(attachSessId, session, serverOpts, {server
 }
 
 /**
- * Detect whether the session is native or web/hybrid, and open a default page for new web sessions
+ * Detect whether the session is native or web/hybrid
  */
-async function getAppMode(driver, sessionCaps, attachSessId) {
-  // The homepage arg in ChromeDriver is not working with Appium. iOS can have a default url, but
-  // we want to keep the process equal to prevent complexity so we launch a default url here to make
-  // sure we don't start with an empty page which will not show proper HTML in the inspector
+function getAppMode(driver, sessionCaps, attachSessId) {
   // When attaching to an existing session, sessionCaps doesn't carry browserName,
   // so read it from driver.capabilities (populated from the running session after attach).
   const {browserName = ''} = attachSessId ? driver.capabilities : sessionCaps;
-  let appMode = APP_MODE.NATIVE;
-
-  if (browserName.trim() !== '') {
-    appMode = APP_MODE.WEB_HYBRID;
-    // Don't hijack the page when attaching to an existing session.
-    if (!attachSessId) {
-      try {
-        await driver.navigateTo('https://appium.io');
-      } catch {}
-    }
-  }
-  return appMode;
+  return browserName.trim() !== '' ? APP_MODE.WEB_HYBRID : APP_MODE.NATIVE;
 }
 
 /**
