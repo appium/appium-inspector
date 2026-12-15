@@ -96,7 +96,7 @@
     "@appium/tsconfig": "2.0.0",
     "@appium/types": "3.1.0",
     "@tomjs/electron-devtools-installer": "4.0.1",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
