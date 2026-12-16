@@ -24,8 +24,10 @@ import type WDSessionDriver from './session-driver.js';
 const W3C_ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
 const JWP_ELEMENT_KEY = 'ELEMENT';
 
+type ElementKey = typeof W3C_ELEMENT_KEY | typeof JWP_ELEMENT_KEY;
+
 /** Element reference as returned by the find element commands, keyed by the W3C or JWP element key */
-export type ElementResponse = Record<string, string>;
+export type ElementResponse = Partial<Record<ElementKey, string>>;
 
 type ElementCommandName = (typeof ELEMENT_CMDS)[number];
 

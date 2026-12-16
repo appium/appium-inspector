@@ -66,6 +66,7 @@
     "@reduxjs/toolkit": "2.16.0",
     "@tabler/icons-react": "3.55.0",
     "@wdio/protocols": "10.2.0",
+    "@wdio/types": "10.2.0",
     "@xmldom/xmldom": "0.9.12",
     "antd": "6.7.2",
     "cheerio": "1.2.0",

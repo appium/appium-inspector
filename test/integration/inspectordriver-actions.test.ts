@@ -135,8 +135,6 @@ describe('InspectorDriver actions', function () {
       expect(settings.first).toBe(100);
       expect(settings.second).toBe(200);
     });
-  });
-  describe('.executeMethod with an unknown element', function () {
     it('should throw a session expired error', async function () {
       await expect(
         inspectorDriver.executeMethod({elementId: 'unknown-id', methodName: 'elementClick'}),

@@ -16,6 +16,7 @@ import type {
   ContextUpdate,
   ExecuteMethodParams,
   ExecuteMethodResult,
+  FetchElementNotFoundResult,
   FetchElementResult,
   FetchElementsResult,
   InspectorRunParams,
@@ -32,8 +33,6 @@ import {parseHtmlSource, setHtmlElementAttributes} from '../../utils/webview.js'
 import type WDSessionDriver from './session-driver.js';
 
 const {TAP, SWIPE, GESTURE} = SCREENSHOT_INTERACTION_MODE;
-const POINTER_METHODS: string[] = [TAP, SWIPE, GESTURE];
-const ANDROID_DRIVERS: string[] = [DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO];
 
 // Selector for the Android webview - includes the correct top and bottom boundaries
 const ANDROID_WEBVIEW_SELECTOR = 'android.webkit.WebView';
@@ -101,16 +100,16 @@ export default class InspectorDriver {
 
   async run(params: InspectorRunParams): Promise<InspectorRunResult> {
     const {
-      methodName, // Optional. Name of method being provided
-      strategy, // Optional. Element locator strategy
-      selector, // Optional. Element fetch selector
-      fetchArray = false, // Optional. Are we fetching an array of elements or just one?
-      elementId, // Optional. Element being operated on
-      args = [], // Optional. Arguments passed to method
-      skipRefresh = false, // Optional. Do we want the updated source and screenshot?
-      skipScreenshot = false, // Optional. Do we want to skip getting screenshot alone?
-      preferSourceFirst = false, // Optional. Do we request the source before the other refresh requests?
-      appMode = APP_MODE.NATIVE, // Optional. Whether we're in a native or hybrid mode
+      methodName,
+      strategy,
+      selector,
+      fetchArray = false,
+      elementId,
+      args = [],
+      skipRefresh = false,
+      skipScreenshot = false,
+      preferSourceFirst = false,
+      appMode = APP_MODE.NATIVE,
     } = params;
 
     if (methodName === 'deleteSession') {
@@ -204,7 +203,7 @@ export default class InspectorDriver {
       res = await elMethod.apply(cachedEl.el, args ?? []);
     } else {
       // Specially handle the tap and swipe method
-      if (POINTER_METHODS.includes(methodName)) {
+      if (([TAP, SWIPE, GESTURE] as string[]).includes(methodName)) {
         const pointerActions = (args as Record<string, unknown[]>[])[0];
         const actions = Object.keys(pointerActions).map((key) => ({
           type: 'pointer' as const,
@@ -302,7 +301,13 @@ export default class InspectorDriver {
     };
   }
 
-  async fetchElement({strategy, selector}: {strategy: string; selector: string}): Promise<FetchElementResult> {
+  async fetchElement({
+    strategy,
+    selector,
+  }: {
+    strategy: string;
+    selector: string;
+  }): Promise<FetchElementResult | FetchElementNotFoundResult> {
     const start = Date.now();
     let element;
     try {
@@ -589,7 +594,7 @@ export default class InspectorDriver {
     let webviewTopOffset: number | undefined;
     let webviewLeftOffset: number | undefined;
 
-    if (automationName && ANDROID_DRIVERS.includes(automationName)) {
+    if (automationName && ([DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO] as string[]).includes(automationName)) {
       // on Android, find the root webview element and use its X and Y startpoints
       const webview = await this.fetchElement({
         strategy: 'class name',

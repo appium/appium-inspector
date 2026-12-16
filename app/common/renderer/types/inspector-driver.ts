@@ -41,16 +41,10 @@ export interface AndroidWebviewContext {
   [key: string]: unknown;
 }
 
-/** Parameters of `InspectorDriver.run` */
-export interface InspectorRunParams {
+/** Parameters of `InspectorDriver.executeMethod` */
+export interface ExecuteMethodParams {
   /** Name of the method being executed */
-  methodName?: string;
-  /** Element locator strategy */
-  strategy?: string;
-  /** Element fetch selector */
-  selector?: string;
-  /** Whether to fetch an array of elements or just one */
-  fetchArray?: boolean;
+  methodName: string;
   /** Element being operated on */
   elementId?: string;
   /** Arguments passed to the method */
@@ -65,37 +59,45 @@ export interface InspectorRunParams {
   appMode?: AppMode;
 }
 
-/** Parameters of `InspectorDriver.executeMethod` */
-export interface ExecuteMethodParams {
-  elementId?: string;
-  methodName: string;
-  args?: unknown[];
-  skipRefresh?: boolean;
-  skipScreenshot?: boolean;
-  preferSourceFirst?: boolean;
-  appMode?: AppMode;
+/** Parameters of `InspectorDriver.run`, which either executes a method or finds elements */
+export interface InspectorRunParams extends Partial<ExecuteMethodParams> {
+  /** Element locator strategy */
+  strategy?: string;
+  /** Element fetch selector */
+  selector?: string;
+  /** Whether to fetch an array of elements or just one */
+  fetchArray?: boolean;
+}
+
+/** How an element or elements were found */
+interface ElementLocator {
+  strategy: string;
+  selector: string;
+}
+
+/** The variable name and type of the element(s) in the generated code */
+interface ElementVariable {
+  variableName?: string;
+  variableType: string;
 }
 
 /** An element found by the driver, with the info needed to refer to it in the generated code */
-export interface CachedElement {
+export interface CachedElement extends ElementLocator, ElementVariable {
   el: WDSessionElement;
-  variableName?: string;
   variableIndex?: number;
-  variableType: string;
   id: string;
-  strategy: string;
-  selector: string;
 }
 
-/** Result of finding a single element (empty if the element was not found) */
-export type FetchElementResult = Partial<CachedElement> & {executionTime?: number};
+/** Result of finding a single element */
+export type FetchElementResult = CachedElement & {executionTime: number};
+
+/** Result of finding a single element that does not exist */
+export type FetchElementNotFoundResult = Record<string, never>;
 
 /** Result of finding multiple elements */
-export interface FetchElementsResult {
+export interface FetchElementsResult extends ElementLocator, ElementVariable {
   variableName: string;
   variableType: 'array';
-  strategy: string;
-  selector: string;
   elements: CachedElement[];
   executionTime: number;
 }
@@ -141,4 +143,9 @@ export interface DeleteSessionResult {
 }
 
 /** Result of `InspectorDriver.run` */
-export type InspectorRunResult = DeleteSessionResult | ExecuteMethodResult | FetchElementResult | FetchElementsResult;
+export type InspectorRunResult =
+  | DeleteSessionResult
+  | ExecuteMethodResult
+  | FetchElementResult
+  | FetchElementNotFoundResult
+  | FetchElementsResult;
