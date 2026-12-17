@@ -35,10 +35,17 @@ describe('utils/gesturefile-parsing.ts', function () {
       expect(validateGestureJSON(gesture)).toBeNull();
     });
 
+    // the gesture editor saves a cleared description as is
     it.each([
-      ['is missing', {}],
       ['is empty', {description: ''}],
       ['only contains whitespace', {description: '   '}],
+    ])('should work if description %s', (_desc, newDescProp) => {
+      const gesture = {...nameProp, ...actionsProp, ...newDescProp};
+      expect(validateGestureJSON(gesture)).toEqual(gesture);
+    });
+
+    it.each([
+      ['is missing', {}],
       ['is not a string', {description: 123}],
     ])('should return null if description %s', (_desc, newDescProp) => {
       const gesture = {...nameProp, ...actionsProp, ...newDescProp};

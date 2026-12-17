@@ -30,7 +30,8 @@ export function validateGestureJSON(gestureJSON: unknown): Gesture | null {
   if (
     !isPlainObject(gestureJSON) ||
     !objectHasStringProperty(gestureJSON, 'name') ||
-    !objectHasStringProperty(gestureJSON, 'description') ||
+    // the gesture editor saves a cleared description as is, so it may be empty
+    !objectHasStringProperty(gestureJSON, 'description', '', true) ||
     !areGestureActionsValid(gestureJSON)
   ) {
     return null;
@@ -125,14 +126,20 @@ function arePointerPropertiesValid(tickJSON: Record<string, unknown>, propsArray
  * @param object The object to check
  * @param propName The property name to check
  * @param prefix Optional prefix for error messages
- * @returns True if the property exists and is a non-empty string, otherwise false
+ * @param allowEmpty Whether an empty or whitespace-only string is also valid
+ * @returns True if the property exists and is a non-empty string (or any string if `allowEmpty`), otherwise false
  */
-function objectHasStringProperty(object: Record<string, unknown>, propName: string, prefix = ''): boolean {
+function objectHasStringProperty(
+  object: Record<string, unknown>,
+  propName: string,
+  prefix = '',
+  allowEmpty = false,
+): boolean {
   const value = object[propName];
   if (!(propName in object && typeof value === 'string')) {
     return logValidationError(`${prefix}'${propName}' property is missing or not a string`);
   }
-  if (value.trim().length === 0) {
+  if (!allowEmpty && value.trim().length === 0) {
     return logValidationError(`${prefix}'${propName}' property is empty or only whitespace`);
   }
   return true;

@@ -16,7 +16,9 @@
  * limitations under the License.
  */
 
+import type {Capabilities, Options} from '@wdio/types';
 import webdriver from 'webdriver';
+import type {AttachOptions} from 'webdriver';
 
 import {DEFAULT_SERVER_PROPS} from '../../constants/webdriver.js';
 import WDSessionDriver from './session-driver.js';
@@ -27,13 +29,20 @@ import WDSessionDriver from './session-driver.js';
  * with additional safeguards for session parameters
  */
 export default class WDSessionStarter {
-  static async newSession(serverOpts, capabilities = {}) {
+  static async newSession(
+    serverOpts: Partial<Options.WebDriver>,
+    capabilities: Capabilities.RequestedStandaloneCapabilities = {},
+  ): Promise<WDSessionDriver> {
     const safeServerOpts = {...DEFAULT_SERVER_PROPS, ...serverOpts, capabilities};
     const sessionClient = await webdriver.newSession(safeServerOpts);
     return new WDSessionDriver(sessionClient);
   }
 
-  static attachToSession(sessionId, serverOpts, capabilities = {}) {
+  static attachToSession(
+    sessionId: string,
+    serverOpts: Partial<Options.WebDriver>,
+    capabilities: AttachOptions['capabilities'] = {},
+  ): WDSessionDriver {
     if (!sessionId) {
       throw new Error("Can't attach to a session without a session id");
     }
