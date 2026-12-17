@@ -1,5 +1,5 @@
-import type {LanguageCode} from '../../shared/i18next.config.js';
-import type {SettingKey, Settings, Theme} from '../../shared/setting-defs.js';
+import type {LanguageCode} from './i18next.config.js';
+import type {SettingKey, Settings, Theme} from './setting-defs.js';
 
 type MaybePromise<T> = T | Promise<T>;
 

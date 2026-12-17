@@ -1,4 +1,4 @@
-import type {LocalPolyfills, SettingsStorage} from '../../common/renderer/types/polyfills.js';
+import type {LocalPolyfills, SettingsStorage} from '../../common/shared/polyfills.js';
 import type {SettingKey, Settings} from '../../common/shared/setting-defs.js';
 
 const localesPath = './locales'; // relative path works for both dev and production

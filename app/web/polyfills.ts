@@ -1,4 +1,4 @@
-import type {LocalPolyfills, SettingsStorage} from '../common/renderer/types/polyfills.js';
+import type {LocalPolyfills, SettingsStorage} from '../common/shared/polyfills.js';
 import type {SettingKey, Settings} from '../common/shared/setting-defs.js';
 
 // Adjust locales path depending on Vite base (web vs plugin)
