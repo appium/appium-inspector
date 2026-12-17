@@ -69,37 +69,41 @@ export interface InspectorRunParams extends Partial<ExecuteMethodParams> {
   fetchArray?: boolean;
 }
 
-/** How an element or elements were found */
+/** How the element(s) were found */
 interface ElementLocator {
   strategy: string;
   selector: string;
 }
 
-/** The variable name and type of the element(s) in the generated code */
-interface ElementVariable {
-  variableName?: string;
+/** How long finding the element(s) took */
+interface FindDuration {
+  executionTime: number;
+}
+
+/** A single element found by the driver */
+export interface FoundElement extends ElementLocator {
+  el: WDSessionElement;
+  id: string;
   variableType: string;
 }
 
-/** An element found by the driver, with the info needed to refer to it in the generated code */
-export interface CachedElement extends ElementLocator, ElementVariable {
-  el: WDSessionElement;
+/** A found element in the cache, with the info needed to refer to it in the generated code */
+export interface CachedElement extends FoundElement {
+  variableName?: string;
   variableIndex?: number;
-  id: string;
 }
 
 /** Result of finding a single element */
-export type FetchElementResult = CachedElement & {executionTime: number};
+export interface FetchElementResult extends FoundElement, FindDuration {}
 
 /** Result of finding a single element that does not exist */
 export type FetchElementNotFoundResult = Record<string, never>;
 
 /** Result of finding multiple elements */
-export interface FetchElementsResult extends ElementLocator, ElementVariable {
+export interface FetchElementsResult extends ElementLocator, FindDuration {
   variableName: string;
   variableType: 'array';
   elements: CachedElement[];
-  executionTime: number;
 }
 
 /** Results of retrieving the window size. On failure, only the error is set. */

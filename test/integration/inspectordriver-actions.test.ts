@@ -47,14 +47,15 @@ describe('InspectorDriver actions', function () {
       expect(res).toEqual({});
     });
     it('should fetchElement and cache it', async function () {
-      const {id, variableName, variableType, strategy, selector} = await inspectorDriver.fetchElement({
+      const res = await inspectorDriver.fetchElement({
         strategy: 'xpath',
         selector: '//MockListItem',
       });
+      const {id, variableType, strategy, selector} = res;
       expect(id).toBeTruthy();
       expect(strategy).toBe('xpath');
       expect(selector).toBe('//MockListItem');
-      expect(variableName).toBeUndefined(); // Shouldn't have a variable name until a method is performed on it
+      expect(res).not.toHaveProperty('variableName'); // Shouldn't have a variable name until a method is performed on it
       expect(variableType).toBe('string');
       expect(inspectorDriver.elementCache[id as string]).toBeTruthy();
       expect(inspectorDriver.elementCache[id as string].variableName).toBeUndefined();
@@ -84,11 +85,12 @@ describe('InspectorDriver actions', function () {
   });
   describe('.executeMethod', function () {
     it('should be able to call the elementClick method on a single element', async function () {
-      const {id, variableName, variableType} = await inspectorDriver.fetchElement({
+      const fetchRes = await inspectorDriver.fetchElement({
         strategy: 'xpath',
         selector: '//MockListItem',
       });
-      expect(variableName).toBeUndefined(); // Shouldn't have a cached variable name until a method is performed on it
+      const {id, variableType} = fetchRes;
+      expect(fetchRes).not.toHaveProperty('variableName'); // Shouldn't have a cached variable name until a method is performed on it
       const {
         source,
         screenshot,

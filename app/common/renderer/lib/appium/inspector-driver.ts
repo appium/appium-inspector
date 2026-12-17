@@ -19,6 +19,7 @@ import type {
   FetchElementNotFoundResult,
   FetchElementResult,
   FetchElementsResult,
+  FoundElement,
   InspectorRunParams,
   InspectorRunResult,
   RefreshUpdate,
@@ -324,7 +325,7 @@ export default class InspectorDriver {
     const id = element.elementId;
 
     // Cache this ID along with its variable name, variable type and strategy/selector
-    const elementData: CachedElement = {
+    const elementData: FoundElement = {
       el: element,
       variableType: 'string',
       strategy,
