@@ -25,4 +25,7 @@ class ElectronSettings implements SettingsStorage {
 
 const settings = new ElectronSettings();
 
+// Compile-time check that this module satisfies the '#local-polyfills' contract
+void ({loadSessionFileIfOpened, localesPath, openLink, setTheme, settings, updateLanguage} satisfies LocalPolyfills);
+
 export {loadSessionFileIfOpened, localesPath, openLink, setTheme, settings, updateLanguage};

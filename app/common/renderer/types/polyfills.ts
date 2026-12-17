@@ -6,6 +6,7 @@ type MaybePromise<T> = T | Promise<T>;
 /** Persistent settings storage: localStorage (web) or electron-settings (Electron) */
 export interface SettingsStorage {
   has: (key: SettingKey) => MaybePromise<boolean>;
+  /** Only meaningful when `has(key)` is true */
   get: <K extends SettingKey>(key: K) => MaybePromise<Settings[K]>;
   set: <K extends SettingKey>(key: K, val: Settings[K]) => MaybePromise<void>;
 }
@@ -23,13 +24,13 @@ export interface LocalPolyfills {
 
 /** The API exposed to the Electron renderer by the preload script */
 export interface ElectronIPC {
-  hasSetting: SettingsStorage['has'];
-  getSetting: SettingsStorage['get'];
-  setSetting: SettingsStorage['set'];
+  hasSetting: (key: SettingKey) => Promise<boolean>;
+  getSetting: <K extends SettingKey>(key: K) => Promise<Settings[K]>;
+  setSetting: <K extends SettingKey>(key: K, val: Settings[K]) => Promise<void>;
   openLink: LocalPolyfills['openLink'];
   setTheme: LocalPolyfills['setTheme'];
   updateLanguage: LocalPolyfills['updateLanguage'];
-  loadSessionFileIfOpened: LocalPolyfills['loadSessionFileIfOpened'];
+  loadSessionFileIfOpened: () => Promise<string | null>;
 }
 
 declare global {

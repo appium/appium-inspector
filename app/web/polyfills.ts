@@ -17,7 +17,7 @@ const loadSessionFileIfOpened: LocalPolyfills['loadSessionFileIfOpened'] = () =>
 
 class BrowserSettings implements SettingsStorage {
   has(key: SettingKey) {
-    return this.get(key) !== null;
+    return localStorage.getItem(key) !== null;
   }
 
   set<K extends SettingKey>(key: K, val: Settings[K]) {
@@ -25,10 +25,13 @@ class BrowserSettings implements SettingsStorage {
   }
 
   get<K extends SettingKey>(key: K): Settings[K] {
-    return JSON.parse(localStorage.getItem(key) as string);
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
   }
 }
 
 const settings = new BrowserSettings();
+
+// Compile-time check that this module satisfies the '#local-polyfills' contract
+void ({loadSessionFileIfOpened, localesPath, openLink, setTheme, settings, updateLanguage} satisfies LocalPolyfills);
 
 export {loadSessionFileIfOpened, localesPath, openLink, setTheme, settings, updateLanguage};
