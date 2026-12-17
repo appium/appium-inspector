@@ -9,7 +9,7 @@ export default defineConfig({
     build: {
       outDir: join(import.meta.dirname, 'dist', 'main'),
       lib: {
-        entry: join(import.meta.dirname, 'app', 'electron', 'main', 'main.js'),
+        entry: join(import.meta.dirname, 'app', 'electron', 'main', 'main.ts'),
       },
     },
     // main process has a few imports from common, so this is needed
@@ -23,7 +23,7 @@ export default defineConfig({
     build: {
       outDir: join(import.meta.dirname, 'dist', 'preload'),
       lib: {
-        entry: join(import.meta.dirname, 'app', 'electron', 'preload', 'preload.mjs'),
+        entry: join(import.meta.dirname, 'app', 'electron', 'preload', 'preload.ts'),
       },
     },
   },
