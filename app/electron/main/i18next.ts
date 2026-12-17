@@ -2,8 +2,10 @@ import {join} from 'node:path';
 
 import settings from 'electron-settings';
 import i18n from 'i18next';
+import type {InitOptions} from 'i18next';
 import i18NextBackend from 'i18next-fs-backend';
 
+import type {LanguageCode} from '../../common/shared/i18next.config.js';
 import {commonI18NextOptions, fallbackLng} from '../../common/shared/i18next.config.js';
 import {PREFERRED_LANGUAGE} from '../../common/shared/setting-defs.js';
 
@@ -13,9 +15,9 @@ const localesPath =
     : join(__dirname, '..', 'renderer', 'locales'); // from 'main' in package.json
 const translationFilePath = join(localesPath, '{{lng}}', '{{ns}}.json');
 
-const i18nextOptions = {
+const i18nextOptions: InitOptions = {
   ...commonI18NextOptions,
-  lng: settings.getSync(PREFERRED_LANGUAGE) || fallbackLng,
+  lng: (settings.getSync(PREFERRED_LANGUAGE) as LanguageCode | null) || fallbackLng,
   backend: {
     loadPath: translationFilePath,
     addPath: translationFilePath,
