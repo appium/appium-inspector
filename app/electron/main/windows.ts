@@ -40,18 +40,21 @@ export async function setupMainWindow() {
     mainWindow = null;
   });
 
-  win.webContents.on('context-menu', (e, props) => {
-    const {x, y} = props;
+  // Dev tools are only available in dev mode
+  if (isDev) {
+    win.webContents.on('context-menu', (e, props) => {
+      const {x, y} = props;
 
-    Menu.buildFromTemplate([
-      {
-        label: i18n.t('Inspect element'),
-        click() {
-          win.webContents.inspectElement(x, y);
+      Menu.buildFromTemplate([
+        {
+          label: i18n.t('Inspect element'),
+          click() {
+            win.webContents.inspectElement(x, y);
+          },
         },
-      },
-    ]).popup({window: win});
-  });
+      ]).popup({window: win});
+    });
+  }
 
   // Override the 'content-type' header to allow connecting to Selenium Grid devices
   win.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
@@ -62,8 +65,10 @@ export async function setupMainWindow() {
   // Not included in `setupIPCListeners` to avoid circular dependency
   onIPC('electron:updateLanguage', async (_evt, lngCode) => {
     await i18n.changeLanguage(lngCode);
-    if (mainWindow) {
-      rebuildMenus(mainWindow);
+    // The main window may be closed while other session windows remain open
+    const menuWindow = mainWindow ?? BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    if (menuWindow) {
+      rebuildMenus(menuWindow);
     }
   });
 }

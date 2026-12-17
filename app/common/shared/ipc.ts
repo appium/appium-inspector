@@ -4,6 +4,7 @@ import type {SettingKey, Settings, Theme} from './setting-defs.js';
 /** Request-response IPC channels (`ipcRenderer.invoke` / `ipcMain.handle`) */
 export interface IPCInvokeChannels {
   'settings:has': {args: [key: SettingKey]; result: boolean};
+  // The value is `undefined` for a setting that was never saved, so check `settings:has` first
   'settings:get': {args: [key: SettingKey]; result: Settings[SettingKey]};
   'settings:set': {args: [key: SettingKey, value: Settings[SettingKey]]; result: void};
   'sessionfile:loadIfOpened': {args: []; result: string | null};
