@@ -46,36 +46,32 @@ const CloudProviderSelector = (props) => {
       title={t('Select Cloud Providers')}
       centered
     >
-      {[
-        ...providersGrid.map((row) => (
-          <Row gutter={16} key={row.join(',')}>
-            {[
-              ...row.map((providerName) => {
-                const providerIsVisible = visibleProviders.includes(providerName);
-                const style = {};
-                if (providerIsVisible) {
-                  style.borderColor = '#40a9ff';
-                }
-                const provider = CloudProviders[providerName];
-                return (
-                  provider && (
-                    <Col span={8} key={providerName}>
-                      <Button
-                        aria-label={providerName}
-                        role="checkbox"
-                        style={style}
-                        onClick={() => toggleVisibleProvider(providerName)}
-                      >
-                        {provider.logo}
-                      </Button>
-                    </Col>
-                  )
-                );
-              }),
-            ]}
-          </Row>
-        )),
-      ]}
+      {providersGrid.map((row) => (
+        <Row gutter={16} key={row.join(',')}>
+          {row.map((providerName) => {
+            const providerIsVisible = visibleProviders.includes(providerName);
+            const style = {};
+            if (providerIsVisible) {
+              style.borderColor = '#40a9ff';
+            }
+            const provider = CloudProviders[providerName];
+            return (
+              provider && (
+                <Col span={8} key={providerName}>
+                  <Button
+                    aria-label={providerName}
+                    role="checkbox"
+                    style={style}
+                    onClick={() => toggleVisibleProvider(providerName)}
+                  >
+                    {provider.logo}
+                  </Button>
+                </Col>
+              )
+            );
+          })}
+        </Row>
+      ))}
     </Modal>
   );
 };

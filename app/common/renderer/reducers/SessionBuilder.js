@@ -257,8 +257,8 @@ export default function builder(state = INITIAL_STATE, action) {
             // Extend each server (sauce, remote, kobiton, etc...)
             for (let serverName of Object.keys(nextServerState)) {
               nextServerState[serverName] = {
-                ...(nextServerState[serverName] || {}),
-                ...(newServerState[serverName] || {}),
+                ...nextServerState[serverName],
+                ...newServerState[serverName],
               };
             }
             return nextServerState;
@@ -436,7 +436,7 @@ export default function builder(state = INITIAL_STATE, action) {
 function mergeServerState(currentServer, incomingServer) {
   const nextServer = {...currentServer};
   for (const [serverType, config] of Object.entries(incomingServer)) {
-    nextServer[serverType] = isPlainObject(config) ? {...(nextServer[serverType] || {}), ...config} : config;
+    nextServer[serverType] = isPlainObject(config) ? {...nextServer[serverType], ...config} : config;
   }
   return nextServer;
 }

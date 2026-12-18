@@ -97,14 +97,14 @@ const Session = () => {
         return showError(new Error(t('noCapsFound', {url: LINKS.ADD_CAPS_DOCS})), {secs: 0});
       }
       if (await newSession(structuredClone(caps), attachSessId)) {
-        navigate('/inspector', {replace: true});
+        await navigate('/inspector', {replace: true});
       }
     },
     [navigate, newSession, showError, t],
   );
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         bindWindowClose();
         switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER);

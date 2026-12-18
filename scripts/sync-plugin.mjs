@@ -41,4 +41,4 @@ async function main() {
   await fs.writeFile(PLUGIN_PKG_JSON_PATH, `${JSON.stringify(pluginJsonContent, null, 2)}\n`, 'utf8');
 }
 
-(async () => await main())();
+await main();

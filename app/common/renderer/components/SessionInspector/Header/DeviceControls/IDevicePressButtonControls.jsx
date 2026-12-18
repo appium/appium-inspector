@@ -64,7 +64,7 @@ const getSupportedButtons = (platformConfig, platformVersion, retrievedButtons) 
   }
   const xctestButtons = retrievedButtons.xctest ?? [];
   const iohidButtons = retrievedButtons.iohid ?? [];
-  return [...xctestButtons, ...iohidButtons].sort();
+  return [...xctestButtons, ...iohidButtons].sort((a, b) => a.localeCompare(b));
 };
 
 /**
@@ -82,7 +82,7 @@ const IDevicePressButtonControls = ({featureCaps, toDropdownItem, executeInterac
   // Handler for retrieving supported button names from the driver.
   // mobile:getPressableButtons exists since XCUITest driver 12.20 (Appium 3)
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const {commandRes} = await executeDriverCommand({
           methodName: COMMAND_EXECUTE_SCRIPT,
