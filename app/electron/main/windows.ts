@@ -1,20 +1,20 @@
 import {join} from 'node:path';
 
-import {BrowserWindow, ipcMain, Menu, nativeTheme} from 'electron';
+import {BrowserWindow, Menu, nativeTheme} from 'electron';
 import settings from 'electron-settings';
 
 import {PREFERRED_THEME} from '../../common/shared/setting-defs.js';
-import {isDev} from './helpers.js';
+import {isDev, onIPC} from './helpers.js';
 import i18n from './i18next.js';
 import {rebuildMenus} from './menus.js';
 
-const mainPath = isDev ? process.env.ELECTRON_RENDERER_URL : join(__dirname, '..', 'renderer', 'index.html'); // from 'main' in package.json
-const splashPath = isDev
-  ? `${process.env.ELECTRON_RENDERER_URL}/splash.html`
-  : join(__dirname, '..', 'renderer', 'splash.html'); // from 'main' in package.json
+// ELECTRON_RENDERER_URL is set by electron-vite in dev mode
+const rendererUrl = process.env.ELECTRON_RENDERER_URL as string;
+const mainPath = isDev ? rendererUrl : join(__dirname, '..', 'renderer', 'index.html'); // from 'main' in package.json
+const splashPath = isDev ? `${rendererUrl}/splash.html` : join(__dirname, '..', 'renderer', 'splash.html'); // from 'main' in package.json
 const pathLoadMethod = isDev ? 'loadURL' : 'loadFile';
 
-let mainWindow = null;
+let mainWindow: BrowserWindow | null = null;
 
 export async function setupMainWindow() {
   const preferredTheme = await settings.get(PREFERRED_THEME);
@@ -25,43 +25,48 @@ export async function setupMainWindow() {
   splashWindow[pathLoadMethod](splashPath);
   splashWindow.show();
 
-  mainWindow = buildSessionWindow(backgroundColor);
-  mainWindow[pathLoadMethod](mainPath);
+  const win = buildSessionWindow(backgroundColor);
+  mainWindow = win;
+  win[pathLoadMethod](mainPath);
 
-  mainWindow.webContents.on('did-finish-load', () => {
-    rebuildMenus(mainWindow);
+  win.webContents.on('did-finish-load', () => {
+    rebuildMenus(win);
     splashWindow.destroy();
-    mainWindow.show();
-    mainWindow.focus();
+    win.show();
+    win.focus();
   });
 
-  mainWindow.on('closed', () => {
+  win.on('closed', () => {
     mainWindow = null;
   });
 
-  mainWindow.webContents.on('context-menu', (e, props) => {
+  win.webContents.on('context-menu', (e, props) => {
     const {x, y} = props;
 
     Menu.buildFromTemplate([
       {
         label: i18n.t('Inspect element'),
         click() {
-          mainWindow.inspectElement(x, y);
+          win.webContents.inspectElement(x, y);
         },
       },
-    ]).popup(mainWindow);
+    ]).popup({window: win});
   });
 
   // Override the 'content-type' header to allow connecting to Selenium Grid devices
-  mainWindow.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
+  win.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
     details.requestHeaders['content-type'] = 'application/json; charset=utf-8';
     callback({requestHeaders: details.requestHeaders});
   });
 
   // Not included in `setupIPCListeners` to avoid circular dependency
-  ipcMain.on('electron:updateLanguage', async (_evt, lngCode) => {
+  onIPC('electron:updateLanguage', async (_evt, lngCode) => {
     await i18n.changeLanguage(lngCode);
-    rebuildMenus(mainWindow);
+    // The main window may be closed while other session windows remain open
+    const menuWindow = mainWindow ?? BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    if (menuWindow) {
+      rebuildMenus(menuWindow);
+    }
   });
 }
 
@@ -71,7 +76,7 @@ export function launchNewSessionWindow() {
   win.show();
 }
 
-function buildSplashWindow(backgroundColor) {
+function buildSplashWindow(backgroundColor: string) {
   return new BrowserWindow({
     width: 300,
     height: 300,
@@ -85,7 +90,7 @@ function buildSplashWindow(backgroundColor) {
   });
 }
 
-function buildSessionWindow(backgroundColor) {
+function buildSessionWindow(backgroundColor?: string) {
   return new BrowserWindow({
     show: false,
     width: 1100,
