@@ -78,7 +78,7 @@ import {
 } from '../actions/SessionInspector.js';
 import {SCREENSHOT_INTERACTION_MODE} from '../constants/screenshot.js';
 import {APP_MODE, CLIENT_FRAMEWORKS, INSPECTOR_TABS, NATIVE_APP} from '../constants/session-inspector.js';
-import type {SelectedElement, SessionInspectorAction, SessionInspectorState} from '../types/session-inspector.js';
+import type {SessionInspectorAction, SessionInspectorState} from '../types/session-inspector.js';
 import {omit} from '../utils/common.js';
 
 const INITIAL_STATE: SessionInspectorState = {
@@ -168,12 +168,12 @@ export default function inspector(state = INITIAL_STATE, action: SessionInspecto
       };
 
     case SET_OPTIMAL_LOCATORS:
+      if (!state.selectedElement) {
+        return state;
+      }
       return {
         ...state,
-        selectedElement: {
-          ...(state.selectedElement as SelectedElement), // always set by SELECT_ELEMENT beforehand
-          strategyMap: action.strategyMap,
-        },
+        selectedElement: {...state.selectedElement, strategyMap: action.strategyMap},
       };
 
     case UNSELECT_ELEMENT:
@@ -606,6 +606,6 @@ export default function inspector(state = INITIAL_STATE, action: SessionInspecto
       };
 
     default:
-      return {...state};
+      return state;
   }
 }

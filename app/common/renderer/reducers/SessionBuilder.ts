@@ -443,7 +443,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
       };
 
     default:
-      return {...state};
+      return state;
   }
 }
 

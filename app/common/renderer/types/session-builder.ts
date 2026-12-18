@@ -48,7 +48,7 @@ export interface ParsedSessionFile extends SessionFile {
   visibleProviders: ServerType[];
 }
 
-/** All actions handled by the session builder reducer, keyed by their type */
+/** Session builder actions, keyed by their type (`CHANGE_CAPABILITY` is not handled by the reducer) */
 export interface SessionBuilderActions {
   NEW_SESSION_REQUESTED: object;
   NEW_SESSION_LOADING: object;
