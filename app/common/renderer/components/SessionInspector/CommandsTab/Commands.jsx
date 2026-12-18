@@ -77,7 +77,7 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
 
     const [newCmdName, newCmdParams] = prepareCommand(cmdName, cmdParams, isExecute);
     // Do not await - let the command run in the background without blocking the UI
-    runCommand(newCmdName, newCmdParams, !refresh);
+    void runCommand(newCmdName, newCmdParams, !refresh);
   };
 
   const clearCurrentCommand = () => {
@@ -87,7 +87,7 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
   };
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       const {commands, executeMethods} = await getSupportedSessionMethods();
       setHasMethodsMap(!(isEmpty(commands) && isEmpty(executeMethods)));
       setDriverCommands(transformCommandsMap(commands));

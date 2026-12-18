@@ -1,4 +1,4 @@
-import i18n, {type InitOptions} from 'i18next';
+import i18n, {use as i18nuse, type InitOptions} from 'i18next';
 import HttpApi from 'i18next-http-backend';
 import {initReactI18next} from 'react-i18next';
 
@@ -15,7 +15,7 @@ const i18nextOptions: InitOptions = {
 };
 
 if (!i18n.isInitialized) {
-  i18n.use(HttpApi).use(initReactI18next).init(i18nextOptions);
+  await i18nuse(HttpApi).use(initReactI18next).init(i18nextOptions);
 }
 
 export default i18n;

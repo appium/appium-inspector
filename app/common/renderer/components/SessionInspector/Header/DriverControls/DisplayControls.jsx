@@ -83,7 +83,7 @@ const DisplayControls = ({sessionSettings, applyClientMethod, automationName}) =
     // - displaySelectionVisible is true (i.e. toggled via UI)
     const displayIsNonDefault = currentDisplayId && currentDisplayId !== defaultDisplayId;
     if ((displayIsNonDefault || displaySelectionVisible) && foundDisplays == null) {
-      retrieveDisplays();
+      void retrieveDisplays();
       if (!displaySelectionVisible) {
         setDisplaySelectionVisible(true);
       }

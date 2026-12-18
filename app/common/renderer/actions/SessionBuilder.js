@@ -392,11 +392,11 @@ export function getSavedSessions() {
  * Switch to a different Session Builder tab
  */
 export function switchTabs(key) {
-  return (dispatch, getState) => {
+  return async (dispatch, getState) => {
     dispatch({type: SWITCHED_TABS, key});
     // if switching to Attach to Session tab, also retrieve the running sessions
     if (key === SESSION_BUILDER_TABS.ATTACH_TO_SESSION) {
-      getRunningSessions()(dispatch, getState);
+      await getRunningSessions()(dispatch, getState);
     }
   };
 }
@@ -545,7 +545,7 @@ export function initFromSessionFile() {
     const sessionJSON = parseAndValidateSessionFileString(sessionFileString);
     if (sessionJSON) {
       dispatch({type: SET_STATE_FROM_FILE, sessionJSON});
-      switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER)(dispatch, getState);
+      await switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER)(dispatch, getState);
     } else {
       notification.error({
         title: i18n.t('invalidSessionFile'),
@@ -695,10 +695,10 @@ export function abortDesiredCapsNameEditor() {
 }
 
 export function saveDesiredCapsName() {
-  return (dispatch, getState) => {
+  return async (dispatch, getState) => {
     const {server, serverType, caps, capsUUID, desiredCapsName} = getState().builder;
     dispatch({type: SAVE_DESIRED_CAPS_NAME, name: desiredCapsName});
-    saveSession({server, serverType, caps, name: desiredCapsName, uuid: capsUUID}, true)(dispatch);
+    await saveSession({server, serverType, caps, name: desiredCapsName, uuid: capsUUID}, true)(dispatch);
   };
 }
 
