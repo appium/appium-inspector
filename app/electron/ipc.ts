@@ -1,5 +1,5 @@
-import type {LanguageCode} from './i18next.config.js';
-import type {SettingKey, Settings, Theme} from './setting-defs.js';
+import type {LanguageCode} from '../common/shared/i18next.config.js';
+import type {SettingKey, Settings, Theme} from '../common/shared/setting-defs.js';
 
 /** Request-response IPC channels (`ipcRenderer.invoke` / `ipcMain.handle`) */
 export interface IPCInvokeChannels {

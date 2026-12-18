@@ -1,8 +1,8 @@
 import {ipcRenderer} from 'electron';
 
-import type {IPCInvokeChannels, IPCSendChannels} from '../../common/shared/ipc.js';
 import type {ElectronIPC} from '../../common/shared/polyfills.js';
 import type {Settings} from '../../common/shared/setting-defs.js';
+import type {IPCInvokeChannels, IPCSendChannels} from '../ipc.js';
 
 const invoke = <C extends keyof IPCInvokeChannels>(channel: C, ...args: IPCInvokeChannels[C]['args']) =>
   ipcRenderer.invoke(channel, ...args) as Promise<IPCInvokeChannels[C]['result']>;

@@ -40,21 +40,18 @@ export async function setupMainWindow() {
     mainWindow = null;
   });
 
-  // Dev tools are only available in dev mode
-  if (isDev) {
-    win.webContents.on('context-menu', (e, props) => {
-      const {x, y} = props;
+  win.webContents.on('context-menu', (e, props) => {
+    const {x, y} = props;
 
-      Menu.buildFromTemplate([
-        {
-          label: i18n.t('Inspect element'),
-          click() {
-            win.webContents.inspectElement(x, y);
-          },
+    Menu.buildFromTemplate([
+      {
+        label: i18n.t('Inspect element'),
+        click() {
+          win.webContents.inspectElement(x, y);
         },
-      ]).popup({window: win});
-    });
-  }
+      },
+    ]).popup({window: win});
+  });
 
   // Override the 'content-type' header to allow connecting to Selenium Grid devices
   win.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {

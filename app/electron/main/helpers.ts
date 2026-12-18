@@ -5,8 +5,8 @@ import type {IpcMainEvent, IpcMainInvokeEvent} from 'electron';
 import settings from 'electron-settings';
 import type {TOptions} from 'i18next';
 
-import type {IPCInvokeChannels, IPCSendChannels} from '../../common/shared/ipc.js';
 import type {SettingKey, Settings} from '../../common/shared/setting-defs.js';
+import type {IPCInvokeChannels, IPCSendChannels} from '../ipc.js';
 import i18n from './i18next.js';
 
 type SettingsValue = Parameters<typeof settings.set>[1];
