@@ -68,7 +68,7 @@
     "@wdio/protocols": "10.2.0",
     "@wdio/types": "10.2.0",
     "@xmldom/xmldom": "0.9.12",
-    "antd": "6.7.3",
+    "antd": "6.7.4",
     "cheerio": "1.2.0",
     "css.escape": "1.5.1",
     "dayjs": "1.11.23",
