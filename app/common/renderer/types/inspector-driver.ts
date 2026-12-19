@@ -55,6 +55,7 @@ export interface ExecuteMethodParams {
   skipScreenshot?: boolean;
   /** Whether to request the source before the other refresh requests */
   preferSourceFirst?: boolean;
+  includeWindowHandles?: boolean;
   /** Whether the app is in native or hybrid mode */
   appMode?: AppMode;
 }
@@ -133,7 +134,14 @@ export interface ScreenshotUpdate {
 }
 
 /** All updated app data retrieved after a command */
-export type RefreshUpdate = ContextUpdate & SourceUpdate & ScreenshotUpdate & WindowUpdate;
+export type RefreshUpdate = ContextUpdate &
+  SourceUpdate &
+  ScreenshotUpdate &
+  WindowUpdate & {
+    windowHandleUpdate?: Promise<
+      {handles: string[]; currentHandle?: string} | {unavailable: boolean; unsupported?: boolean}
+    >;
+  };
 
 /** Result of executing a method on the driver or an element, with the optional app data update */
 export type ExecuteMethodResult = Partial<CachedElement> & RefreshUpdate & {commandRes: unknown};
