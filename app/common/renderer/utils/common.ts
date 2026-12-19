@@ -65,9 +65,9 @@ export function isEqual(a: unknown, b: unknown): boolean {
 }
 
 /** Returns a shallow copy of `obj` with the given key(s) removed. */
-export function omit<T extends object>(obj: T, keys: string | string[]): Partial<T> {
-  const keysToOmit = new Set(Array.isArray(keys) ? keys : [keys]);
-  return Object.fromEntries(Object.entries(obj).filter(([key]) => !keysToOmit.has(key))) as Partial<T>;
+export function omit<T extends object, K extends keyof T>(obj: T, keys: K | K[]): Omit<T, K> {
+  const keysToOmit = new Set<PropertyKey>(Array.isArray(keys) ? keys : [keys]);
+  return Object.fromEntries(Object.entries(obj).filter(([key]) => !keysToOmit.has(key))) as Omit<T, K>;
 }
 
 /**
