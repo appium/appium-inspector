@@ -30,7 +30,11 @@ import type {CapabilityEntry} from '../types/capabilities.js';
 import type {ParsedSessionFile, SessionBuilderState} from '../types/session-builder.js';
 import type {ServerDetails} from '../types/session-inspector.js';
 import type {SavedSession, SessionCapabilities, SessionServer} from '../types/session.js';
-import {fetchSessionInformation, formatSeleniumGridSessions} from '../utils/attaching-to-session.js';
+import {
+  fetchSessionInformation,
+  formatSeleniumGridSessions,
+  unwrapTestMuAICaps,
+} from '../utils/attaching-to-session.js';
 import type {KeySessionCaps, RunningSession} from '../utils/attaching-to-session.js';
 import {isEmpty, omit} from '../utils/common.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
@@ -110,23 +114,6 @@ const CONN_TIMEOUT = 5 * 60 * 1000;
 
 // 1 hour default newCommandTimeout
 const NEW_COMMAND_TIMEOUT_SEC = 3600;
-
-/**
- * Unwraps nested capability structures returned by the TestMu AI server.
- * The server may wrap capabilities under a 'capabilities' key and/or a 'desired' key.
- */
-function unwrapTestMuAICaps(caps: KeySessionCaps | undefined): KeySessionCaps | undefined {
-  if (!caps) {
-    return caps;
-  }
-  if ('capabilities' in caps) {
-    caps = caps.capabilities as KeySessionCaps; // always present if the key is
-  }
-  if ('desired' in caps) {
-    caps = caps.desired;
-  }
-  return caps;
-}
 
 let isFirstRun = true; // we only want to auto start a session on a first run
 
@@ -364,9 +351,6 @@ export function newSession(
   };
 }
 
-/**
- * Saves the caps and server details
- */
 interface SaveSessionParams {
   server: SessionServer;
   serverType: ServerType;
@@ -375,6 +359,9 @@ interface SaveSessionParams {
   uuid?: string | null;
 }
 
+/**
+ * Saves the caps and server details
+ */
 export function saveSession(sessionParams: SaveSessionParams, checkDuplicateName = false): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const {server, serverType, caps, name, uuid: foundUUID} = sessionParams;
@@ -1100,7 +1087,10 @@ async function attachToRunningSession(
       throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
     }
   }
-  const platformName = attachedSessionCaps?.platformName as string;
+  const platformName = attachedSessionCaps?.platformName;
+  if (typeof platformName !== 'string') {
+    throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}));
+  }
   serverOpts.isIOS = Boolean(platformName.match(/iOS/i));
   serverOpts.isAndroid = Boolean(platformName.match(/Android/i));
   return WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
