@@ -20,6 +20,7 @@ const store = configureStore({
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
-export type AppThunk<R = void> = ThunkAction<R, RootState, unknown, UnknownAction>;
+// `void` extra argument, so thunks can be called directly as `thunk(dispatch, getState)`
+export type AppThunk<R = void> = ThunkAction<R, RootState, void, UnknownAction>;
 
 export default store;
