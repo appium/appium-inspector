@@ -1,4 +1,5 @@
 import {configureStore} from '@reduxjs/toolkit';
+import type {ActionCreatorsMapObject, ThunkAction, UnknownAction} from '@reduxjs/toolkit';
 
 import actions from './actions/index.js';
 import createRootReducer from './reducers/index.js';
@@ -13,8 +14,12 @@ const store = configureStore({
     process.env.NODE_ENV !== 'development'
       ? false
       : {
-          actionCreators: {...actions},
+          actionCreators: {...actions} as unknown as ActionCreatorsMapObject,
         },
 });
+
+export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;
+export type AppThunk<R = void> = ThunkAction<R, RootState, unknown, UnknownAction>;
 
 export default store;
