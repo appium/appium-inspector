@@ -50,16 +50,16 @@ export interface ParsedSessionFile extends SessionFile {
 
 /** Session builder actions, keyed by their type (`CHANGE_CAPABILITY` is not handled by the reducer) */
 export interface SessionBuilderActions {
-  NEW_SESSION_REQUESTED: object;
-  NEW_SESSION_LOADING: object;
-  NEW_SESSION_DONE: object;
+  NEW_SESSION_REQUESTED: {};
+  NEW_SESSION_LOADING: {};
+  NEW_SESSION_DONE: {};
   CHANGE_CAPABILITY: {key: string; value: unknown};
-  SAVE_SESSION_REQUESTED: object;
-  SAVE_SESSION_DONE: object;
-  GET_SAVED_SESSIONS_REQUESTED: object;
+  SAVE_SESSION_REQUESTED: {};
+  SAVE_SESSION_DONE: {};
+  GET_SAVED_SESSIONS_REQUESTED: {};
   GET_SAVED_SESSIONS_DONE: {savedSessions: SavedSession[] | null};
   SET_CAPABILITY_PARAM: {id: string; name: string; value: unknown};
-  ADD_CAPABILITY: object;
+  ADD_CAPABILITY: {};
   REMOVE_CAPABILITY: {id: string};
   SWITCHED_TABS: {key: SessionBuilderTab};
   SET_CAPS_AND_SERVER: {
@@ -70,22 +70,22 @@ export interface SessionBuilderActions {
     name: string;
   };
   LOAD_CAPABILITY_TEMPLATE: {caps: CapabilityEntry[]};
-  SAVE_AS_MODAL_REQUESTED: object;
-  HIDE_SAVE_AS_MODAL_REQUESTED: object;
+  SAVE_AS_MODAL_REQUESTED: {};
+  HIDE_SAVE_AS_MODAL_REQUESTED: {};
   SET_SAVE_AS_TEXT: {saveAsText: string};
   DELETE_SAVED_SESSION_REQUESTED: {uuid: string};
-  DELETE_SAVED_SESSION_DONE: object;
+  DELETE_SAVED_SESSION_DONE: {};
   CHANGE_SERVER_TYPE: {serverType: ServerType};
   SET_SERVER_PARAM: {serverType: ServerType; name: string; value: unknown};
   SET_SERVER: {server: SessionServer; serverType: ServerType | null};
-  GET_SESSIONS_REQUESTED: object;
+  GET_SESSIONS_REQUESTED: {};
   GET_SESSIONS_DONE: {sessions?: RunningSession[]};
-  ENABLE_DESIRED_CAPS_NAME_EDITOR: object;
-  ABORT_DESIRED_CAPS_NAME_EDITOR: object;
+  ENABLE_DESIRED_CAPS_NAME_EDITOR: {};
+  ABORT_DESIRED_CAPS_NAME_EDITOR: {};
   SAVE_DESIRED_CAPS_NAME: {name: string};
   SET_DESIRED_CAPS_NAME: {desiredCapsName: string};
-  ENABLE_DESIRED_CAPS_EDITOR: object;
-  ABORT_DESIRED_CAPS_EDITOR: object;
+  ENABLE_DESIRED_CAPS_EDITOR: {};
+  ABORT_DESIRED_CAPS_EDITOR: {};
   SAVE_RAW_DESIRED_CAPS: {caps: CapabilityEntry[]};
   SET_RAW_DESIRED_CAPS: {
     rawDesiredCaps: string;
@@ -96,11 +96,11 @@ export interface SessionBuilderActions {
   IS_ADDING_CLOUD_PROVIDER: {isAddingProvider: boolean};
   SET_PROVIDERS: {providers: ServerType[] | null};
   SET_ADD_VENDOR_PREFIXES: {addVendorPrefixes: boolean};
-  SET_CAPABILITY_NAME_ERROR: object;
+  SET_CAPABILITY_NAME_ERROR: {};
   SET_STATE_FROM_URL: {state: UrlState};
   SET_STATE_FROM_FILE: {sessionJSON: ParsedSessionFile};
-  SESSION_UPLOAD_REQUESTED: object;
-  SESSION_UPLOAD_DONE: object;
+  SESSION_UPLOAD_REQUESTED: {};
+  SESSION_UPLOAD_DONE: {};
 }
 
 export type SessionBuilderAction = {

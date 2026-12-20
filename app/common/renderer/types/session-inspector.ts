@@ -1,9 +1,12 @@
+import type {StringRecord} from '@appium/types';
+
 import type {LocatorStrategy} from '../constants/locator-strategies.js';
 import type {ScreenshotInteractionMode} from '../constants/screenshot.js';
 import type {AppMode, ClientFramework, InspectorTab} from '../constants/session-inspector.js';
 import type WDSessionDriver from '../lib/appium/session-driver.js';
 import type {Gesture, SavedGesture} from './gesture.js';
 import type {AppContext, WindowSize} from './inspector-driver.js';
+import type {SuggestedLocatorList} from './locator.js';
 import type {SessionCapabilities, ServerUrlParts} from './session.js';
 import type {EmptySource, SourceNode} from './source.js';
 
@@ -41,7 +44,7 @@ export interface FindElementTime {
 
 /** The element selected in the source tree, with the locators suggested for it */
 export interface SelectedElement extends SourceNode {
-  strategyMap?: [LocatorStrategy, string][];
+  strategyMap?: SuggestedLocatorList;
 }
 
 /** The bounds of the element found by a search, in the app window coordinates */
@@ -117,7 +120,7 @@ export interface SessionInspectorState {
   sessionStartTime?: number;
   appId?: string;
   /** The server build information */
-  status?: Record<string, unknown>;
+  status?: StringRecord<unknown>;
   flatSessionCaps?: SessionCapabilities;
   getSavedGesturesRequested?: boolean;
   /** The ID of the gesture being deleted */
@@ -145,26 +148,26 @@ export interface SessionInspectorActions {
     | 'windowSize'
     | 'windowSizeError'
   >;
-  QUIT_SESSION_REQUESTED: object;
-  QUIT_SESSION_DONE: object;
-  SESSION_DONE: object;
+  QUIT_SESSION_REQUESTED: {};
+  QUIT_SESSION_DONE: {};
+  SESSION_DONE: {};
   SELECT_ELEMENT: {selectedElement: SourceNode};
-  SET_OPTIMAL_LOCATORS: {strategyMap: [LocatorStrategy, string][]};
-  UNSELECT_ELEMENT: object;
+  SET_OPTIMAL_LOCATORS: {strategyMap: SuggestedLocatorList};
+  UNSELECT_ELEMENT: {};
   SELECT_CENTROID: {path: string};
-  UNSELECT_CENTROID: object;
+  UNSELECT_CENTROID: {};
   SET_SELECTED_ELEMENT_ID: {elementId: string};
-  SET_INTERACTIONS_NOT_AVAILABLE: object;
-  METHOD_CALL_REQUESTED: object;
-  METHOD_CALL_DONE: object;
+  SET_INTERACTIONS_NOT_AVAILABLE: {};
+  METHOD_CALL_REQUESTED: {};
+  METHOD_CALL_DONE: {};
   SET_EXPANDED_PATHS: {paths: string[]};
-  START_RECORDING: object;
-  PAUSE_RECORDING: object;
-  CLEAR_RECORDING: object;
+  START_RECORDING: {};
+  PAUSE_RECORDING: {};
+  CLEAR_RECORDING: {};
   SET_CLIENT_FRAMEWORK: {framework: ClientFramework};
   RECORD_ACTION: RecordedAction;
   ADD_ASSIGNED_VAR_CACHE: {varName: string};
-  CLEAR_ASSIGNED_VAR_CACHE: object;
+  CLEAR_ASSIGNED_VAR_CACHE: {};
   SET_SHOW_BOILERPLATE: {show: boolean};
   SET_SESSION_DETAILS: {
     serverDetails: ServerDetails;
@@ -175,27 +178,27 @@ export interface SessionInspectorActions {
     isUsingMjpegMode: boolean;
   };
   STORE_SESSION_SETTINGS: {sessionSettings: Record<string, unknown>};
-  SHOW_LOCATOR_SEARCH_MODAL: object;
-  HIDE_LOCATOR_SEARCH_MODAL: object;
+  SHOW_LOCATOR_SEARCH_MODAL: {};
+  HIDE_LOCATOR_SEARCH_MODAL: {};
   SET_LOCATOR_SEARCH_STRATEGY: {locatorSearchStrategy: LocatorStrategy};
   SET_LOCATOR_SEARCH_VALUE: {locatorSearchValue: string};
-  SEARCHING_FOR_ELEMENTS: object;
+  SEARCHING_FOR_ELEMENTS: {};
   SEARCHING_FOR_ELEMENTS_COMPLETED: {elements?: string[]; executionTime?: number};
-  GET_FIND_ELEMENTS_TIMES: object;
+  GET_FIND_ELEMENTS_TIMES: {};
   GET_FIND_ELEMENTS_TIMES_COMPLETED: {findElementsExecutionTimes?: FindElementTime[]};
   SELECT_LOCATED_ELEMENT: {elementId: string | null};
-  FINDING_ELEMENT_IN_SOURCE: object;
-  FINDING_ELEMENT_IN_SOURCE_COMPLETED: object;
-  CLEAR_SEARCH_RESULTS: object;
+  FINDING_ELEMENT_IN_SOURCE: {};
+  FINDING_ELEMENT_IN_SOURCE_COMPLETED: {};
+  CLEAR_SEARCH_RESULTS: {};
   SET_MJPEG_STATE: {targetMjpegState: boolean};
   SET_SCREENSHOT_INTERACTION_MODE: {screenshotInteractionMode: ScreenshotInteractionMode};
   SET_COORD_START: {coordStartX: number; coordStartY: number};
   SET_COORD_END: {coordEndX: number; coordEndY: number};
-  CLEAR_COORD_ACTION: object;
+  CLEAR_COORD_ACTION: {};
   SET_SEARCHED_FOR_ELEMENT_BOUNDS: ElementBounds;
-  CLEAR_SEARCHED_FOR_ELEMENT_BOUNDS: object;
-  PROMPT_KEEP_ALIVE: object;
-  HIDE_PROMPT_KEEP_ALIVE: object;
+  CLEAR_SEARCHED_FOR_ELEMENT_BOUNDS: {};
+  PROMPT_KEEP_ALIVE: {};
+  HIDE_PROMPT_KEEP_ALIVE: {};
   SELECT_INSPECTOR_TAB: {interaction: InspectorTab};
   SET_APP_MODE: {mode: AppMode};
   SET_SHOW_CENTROIDS: {show: boolean};
@@ -205,26 +208,26 @@ export interface SessionInspectorActions {
   SET_LAST_ACTIVE_MOMENT: {lastActiveMoment: number};
   SET_SESSION_TIME: {sessionStartTime: number};
   SET_APP_ID: {appId: string};
-  SET_SERVER_STATUS: {status: Record<string, unknown>};
+  SET_SERVER_STATUS: {status: StringRecord<unknown>};
   SET_FLAT_SESSION_CAPS: {flatSessionCaps: SessionCapabilities};
   SET_AWAITING_MJPEG_STREAM: {isAwaiting: boolean};
-  GESTURE_UPLOAD_REQUESTED: object;
-  GESTURE_UPLOAD_DONE: object;
-  SHOW_GESTURE_EDITOR: object;
-  HIDE_GESTURE_EDITOR: object;
-  GET_SAVED_GESTURES_REQUESTED: object;
+  GESTURE_UPLOAD_REQUESTED: {};
+  GESTURE_UPLOAD_DONE: {};
+  SHOW_GESTURE_EDITOR: {};
+  HIDE_GESTURE_EDITOR: {};
+  GET_SAVED_GESTURES_REQUESTED: {};
   GET_SAVED_GESTURES_DONE: {savedGestures: SavedGesture[] | null};
   DELETE_SAVED_GESTURES_REQUESTED: {deleteGesture: string};
-  DELETE_SAVED_GESTURES_DONE: object;
+  DELETE_SAVED_GESTURES_DONE: {};
   SET_LOADED_GESTURE: {loadedGesture: Gesture};
-  REMOVE_LOADED_GESTURE: object;
+  REMOVE_LOADED_GESTURE: {};
   SHOW_GESTURE_ACTION: {showGesture: Gesture};
-  HIDE_GESTURE_ACTION: object;
+  HIDE_GESTURE_ACTION: {};
   SELECT_TICK_ELEMENT: {selectedTick: string};
-  UNSELECT_TICK_ELEMENT: object;
+  UNSELECT_TICK_ELEMENT: {};
   SET_GESTURE_TAP_COORDS_MODE: {x?: number; y?: number};
-  CLEAR_TAP_COORDINATES: object;
-  TOGGLE_SHOW_ATTRIBUTES: object;
+  CLEAR_TAP_COORDINATES: {};
+  TOGGLE_SHOW_ATTRIBUTES: {};
   SET_REFRESHING_STATE: {refreshStates: {source: boolean}};
   SET_AUTO_SESSION_RESTART: {autoSessionRestart: boolean};
 }
