@@ -39,7 +39,7 @@ function getState(capabilities: Record<string, unknown>) {
 describe('SessionBuilder actions', function () {
   describe('#newSession (attaching)', function () {
     it('should fail with an error if the attached session has no platform name', async function () {
-      const dispatch = vi.fn();
+      const dispatch = vi.fn<(action: unknown) => void>();
       const result = await newSession(null, 'sess1')(dispatch, getState({}) as never, undefined);
       expect(result).toBe(false);
       expect(WDSessionStarter.attachToSession).not.toHaveBeenCalled();
