@@ -466,6 +466,26 @@ describe('client-frameworks', function () {
       expect(code).toContain('\nimport io.appium.java_client.Location;\n');
     });
 
+    it.each([JavaJUnit4Framework, JavaJUnit5Framework])('should write a double altitude in %o', function (Framework) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      // Location takes the altitude as a Double, which an int literal cannot be boxed to
+      for (const [altitude, expected] of [
+        [100, '100.0'],
+        ['-7', '-7.0'],
+        [0, '0.0'],
+        [3.5, '3.5'],
+        [1e21, '1e+21'],
+      ]) {
+        expect(framework.codeFor_setGeoLocation(null, null, {latitude: 1, longitude: -2, altitude})).toBe(
+          `driver.setLocation(new Location(1, -2, ${expected}));`,
+        );
+      }
+      // Whole-number latitude and longitude are fine, since int widens to the double parameters
+      expect(framework.codeFor_setGeoLocation(null, null, {latitude: 25, longitude: 55, altitude: 100})).toBe(
+        'driver.setLocation(new Location(25, 55, 100.0));',
+      );
+    });
+
     it.each([
       PythonFramework,
       JavaJUnit5Framework,

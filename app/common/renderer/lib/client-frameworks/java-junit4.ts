@@ -6,7 +6,7 @@ export default class JavaJUnit4Framework extends JavaFramework {
   wrapWithBoilerplate(code: string): string {
     const [pkg, cls, capStr] = this.getBoilerplateParams();
     // Import everything from Selenium in order to use WebElement, Point and other classes.
-    return `// This sample code supports Appium Java client >=9
+    return `// This sample code supports Appium Java client >=9.1
 // https://github.com/appium/java-client
 import io.appium.java_client.remote.options.BaseOptions;
 import io.appium.java_client.AppiumBy;

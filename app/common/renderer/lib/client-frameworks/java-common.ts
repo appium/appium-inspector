@@ -263,7 +263,11 @@ var timeouts = Map.ofEntries(
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
     const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
-    const altitudeArg = altitude === undefined ? '' : `, ${altitude}`;
+    let altitudeArg = '';
+    if (altitude !== undefined) {
+      // Location takes the altitude as a Double, which an int literal like 100 cannot be boxed to
+      altitudeArg = `, ${/^-?\d+$/.test(altitude) ? `${altitude}.0` : altitude}`;
+    }
     return `driver.setLocation(new Location(${latitude}, ${longitude}${altitudeArg}));`;
   }
 
