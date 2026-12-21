@@ -239,14 +239,10 @@ ${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{scr
     return '# Not supported: getGeoLocation';
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `Set Location    $\{${latitude}}    $\{${longitude}}    $\{${altitude}}`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    const altitudeArg = altitude === undefined ? '' : `    $\{${altitude}}`;
+    return `Set Location    $\{${latitude}}    $\{${longitude}}${altitudeArg}`;
   }
 
   codeFor_rotateDevice(): string {

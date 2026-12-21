@@ -304,14 +304,10 @@ let timeouts = new Dictionary<string, TimeSpan>()
     return `let location = _driver.Location;`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `_driver.Location = new Location { Latitude = ${latitude}, Longitude = ${longitude}, Altitude = ${altitude} };`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    const altitudeProp = altitude === undefined ? '' : `, Altitude = ${altitude}`;
+    return `_driver.Location = new Location { Latitude = ${latitude}, Longitude = ${longitude}${altitudeProp} };`;
   }
 
   codeFor_rotateDevice(): string {

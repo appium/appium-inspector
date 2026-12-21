@@ -414,4 +414,69 @@ describe('client-frameworks', function () {
       expect(line).toContain(framework.quote('Zm9v'));
     });
   });
+
+  describe('setGeoLocation', function () {
+    // The command is recorded with a single location object, like the one entered in the Commands tab
+    it.each([
+      [PythonFramework, 'driver.set_location(1.5, -2.5, 3.5)', 'driver.set_location(1.5, -2.5)'],
+      [
+        JavaJUnit4Framework,
+        'driver.setLocation(new Location(1.5, -2.5, 3.5));',
+        'driver.setLocation(new Location(1.5, -2.5));',
+      ],
+      [
+        JavaJUnit5Framework,
+        'driver.setLocation(new Location(1.5, -2.5, 3.5));',
+        'driver.setLocation(new Location(1.5, -2.5));',
+      ],
+      [
+        DotNetNUnitFramework,
+        '_driver.Location = new Location { Latitude = 1.5, Longitude = -2.5, Altitude = 3.5 };',
+        '_driver.Location = new Location { Latitude = 1.5, Longitude = -2.5 };',
+      ],
+      [
+        JsWdIoFramework,
+        'await driver.setGeoLocation({latitude: 1.5, longitude: -2.5, altitude: 3.5});',
+        'await driver.setGeoLocation({latitude: 1.5, longitude: -2.5});',
+      ],
+      [
+        JsOxygenFramework,
+        'mob.getDriver().setGeoLocation({latitude: 1.5, longitude: -2.5, altitude: 3.5});',
+        'mob.getDriver().setGeoLocation({latitude: 1.5, longitude: -2.5});',
+      ],
+      [RubyFramework, 'driver.set_location 1.5, -2.5, 3.5', 'driver.set_location 1.5, -2.5, 0.0'],
+      [RobotFramework, 'Set Location    ${1.5}    ${-2.5}    ${3.5}', 'Set Location    ${1.5}    ${-2.5}'],
+    ])('should read the coordinates from the location object in %o', function (Framework, withAlt, withoutAlt) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [
+        {action: 'setGeoLocation', params: [null, null, {latitude: 1.5, longitude: -2.5, altitude: 3.5}]},
+        {action: 'setGeoLocation', params: [null, null, {latitude: 1.5, longitude: -2.5}]},
+        {action: 'setGeoLocation', params: [null, null, {latitude: '1.5', longitude: '-2.5', altitude: null}]},
+      ];
+      expect(framework.getCodeString()).toBe(`${withAlt}\n${withoutAlt}\n${withoutAlt}\n`);
+    });
+
+    it.each([
+      PythonFramework,
+      JavaJUnit5Framework,
+      DotNetNUnitFramework,
+      JsWdIoFramework,
+      JsOxygenFramework,
+      RubyFramework,
+      RobotFramework,
+    ])('should only write numbers for unexpected location values in %o', function (Framework) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      for (const location of [
+        null,
+        'location',
+        [1, 2, 3],
+        {latitude: '1); os.system("id"', longitude: {}, altitude: 'x'},
+        {latitude: Infinity, longitude: '', altitude: true},
+      ]) {
+        const line = framework.codeFor_setGeoLocation(null, null, location);
+        expect(line).not.toMatch(/undefined|object|system|Infinity|true/);
+        expect(line.match(/NaN/g)?.length).toBeGreaterThanOrEqual(2);
+      }
+    });
+  });
 });
