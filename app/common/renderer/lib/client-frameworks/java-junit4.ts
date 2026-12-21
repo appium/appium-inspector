@@ -10,6 +10,7 @@ export default class JavaJUnit4Framework extends JavaFramework {
 // https://github.com/appium/java-client
 import io.appium.java_client.remote.options.BaseOptions;
 import io.appium.java_client.AppiumBy;
+import io.appium.java_client.Location;
 import io.appium.java_client.${pkg}.${cls};
 import java.net.URL;
 import java.net.MalformedURLException;

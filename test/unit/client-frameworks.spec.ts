@@ -456,6 +456,16 @@ describe('client-frameworks', function () {
       expect(framework.getCodeString()).toBe(`${withAlt}\n${withoutAlt}\n${withoutAlt}\n`);
     });
 
+    it.each([JavaJUnit4Framework, JavaJUnit5Framework])('should import Location in %o', function (Framework) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [
+        {action: 'setGeoLocation', params: [null, null, {latitude: 1.5, longitude: -2.5, altitude: 3.5}]},
+      ];
+      const code = framework.getCodeString(true);
+      expect(code).toContain('driver.setLocation(new Location(1.5, -2.5, 3.5));');
+      expect(code).toContain('\nimport io.appium.java_client.Location;\n');
+    });
+
     it.each([
       PythonFramework,
       JavaJUnit5Framework,
