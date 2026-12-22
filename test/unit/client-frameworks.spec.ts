@@ -500,6 +500,17 @@ describe('client-frameworks', function () {
     });
   });
 
+  it('should pass an empty args array to WebdriverIO scripts without arguments', function () {
+    const framework = new JsWdIoFramework(SERVER_URL, SERVER_URL_PARTS, {});
+    framework.actions = [
+      {action: 'executeScript', params: [null, null, 'mobile: test', []]},
+      {action: 'hideKeyboard', params: [null, null]},
+    ];
+    expect(framework.getCodeString()).toBe(
+      'await driver.executeScript("mobile: test", []);\nawait driver.executeScript("mobile: hideKeyboard", []);\n',
+    );
+  });
+
   describe('rotation in Java', function () {
     const framework = new JavaJUnit5Framework(SERVER_URL, SERVER_URL_PARTS, {});
 
