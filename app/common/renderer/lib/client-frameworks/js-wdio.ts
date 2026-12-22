@@ -209,14 +209,10 @@ main().catch(console.log);`;
     return `let location = await driver.getGeoLocation();`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `await driver.setGeoLocation({latitude: ${latitude}, longitude: ${longitude}, altitude: ${altitude}});`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    const altitudeProp = altitude === undefined ? '' : `, altitude: ${altitude}`;
+    return `await driver.setGeoLocation({latitude: ${latitude}, longitude: ${longitude}${altitudeProp}});`;
   }
 
   codeFor_rotateDevice(

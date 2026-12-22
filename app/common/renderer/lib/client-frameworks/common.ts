@@ -10,7 +10,7 @@ import type {
   RecordedAction,
 } from '../../types/client-framework.js';
 import type {ServerUrlParts, SessionCapabilities} from '../../types/session.js';
-import {isEmpty} from '../../utils/common.js';
+import {isEmpty, isPlainObject} from '../../utils/common.js';
 
 export default abstract class CommonClientFramework {
   readonly serverUrl: string;
@@ -141,6 +141,24 @@ export default abstract class CommonClientFramework {
       /[\u0085\u2028\u2029]/g,
       (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
     );
+  }
+
+  // setGeoLocation is recorded with a single location object ({latitude, longitude, altitude?}).
+  // Its coordinates are written out as plain numbers, so only numeric literals reach the code
+  // (any value that is not a finite number becomes NaN).
+  // Altitude is optional and is returned as undefined when it was not provided.
+  protected getGeoLocationCoords(location: unknown): {latitude: string; longitude: string; altitude?: string} {
+    const coords: Record<string, unknown> = isPlainObject(location) ? location : {};
+    const {latitude, longitude, altitude} = coords;
+    const toNumber = (value: unknown): string => {
+      const num = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+      return typeof num === 'number' && Number.isFinite(num) ? String(num) : 'NaN';
+    };
+    return {
+      latitude: toNumber(latitude),
+      longitude: toNumber(longitude),
+      altitude: altitude == null ? undefined : toNumber(altitude),
+    };
   }
 
   protected handleUnsupportedLocatorStrategy(strategy: string, locator: string): string {

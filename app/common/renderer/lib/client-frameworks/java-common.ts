@@ -261,14 +261,14 @@ var timeouts = Map.ofEntries(
     return `var location = driver.location();`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `driver.setLocation(new Location(${latitude}, ${longitude}, ${altitude}));`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    let altitudeArg = '';
+    if (altitude !== undefined) {
+      // Location takes the altitude as a Double, which an int literal like 100 cannot be boxed to
+      altitudeArg = `, ${/^-?\d+$/.test(altitude) ? `${altitude}.0` : altitude}`;
+    }
+    return `driver.setLocation(new Location(${latitude}, ${longitude}${altitudeArg}));`;
   }
 
   codeFor_rotateDevice(
