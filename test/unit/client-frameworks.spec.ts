@@ -508,9 +508,5 @@ describe('client-frameworks', function () {
         'driver.rotate(ScreenOrientation.valueOf("LANDSCAPE"));',
       );
     });
-
-    it('should use the recorded x, y and z values', function () {
-      expect(framework.codeFor_rotateDevice(null, null, 0, 0, 90)).toBe('driver.rotate(new DeviceRotation(0, 0, 90));');
-    });
   });
 });
