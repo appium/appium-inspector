@@ -499,4 +499,14 @@ describe('client-frameworks', function () {
       }
     });
   });
+
+  describe('rotation in Java', function () {
+    const framework = new JavaJUnit5Framework(SERVER_URL, SERVER_URL_PARTS, {});
+
+    it.each(['LANDSCAPE', 'landscape'])('should use the ScreenOrientation enum for %s', function (orientation) {
+      expect(framework.codeFor_setOrientation(null, null, orientation)).toBe(
+        'driver.rotate(ScreenOrientation.valueOf("LANDSCAPE"));',
+      );
+    });
+  });
 });

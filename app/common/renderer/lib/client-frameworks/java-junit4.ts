@@ -24,6 +24,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.openqa.selenium.*;
+import org.openqa.selenium.interactions.*;
 
 public class SampleTest {
 
@@ -51,7 +52,7 @@ ${this.indent(code, 4)}
       try {
         return new URL(${this.quote(this.serverUrl)});
       } catch (MalformedURLException e) {
-        e.printStackTrace();
+        throw new IllegalArgumentException(e);
       }
     }
 }
