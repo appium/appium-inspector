@@ -541,6 +541,16 @@ describe('client-frameworks', function () {
       expect(mac.codeFor_updateSettings(null, null, {flag: true})).toBe('// Not supported: updateSettings');
       expect(mac.codeFor_queryAppState(null, null, 'a.b')).toBe('// Not supported: queryAppState');
     });
+
+    it.each([
+      ['PORTRAIT', '_driver.Orientation = ScreenOrientation.Portrait;'],
+      ['LANDSCAPE', '_driver.Orientation = ScreenOrientation.Landscape;'],
+      ['landscape', '_driver.Orientation = ScreenOrientation.Landscape;'],
+      ['sideways', '// Not supported: setOrientation with the value "sideways"'],
+    ])('should only set a supported orientation, %s', function (orientation, expected) {
+      const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      expect(framework.codeFor_setOrientation(null, null, orientation)).toBe(expected);
+    });
   });
 
   describe('rotation in Java', function () {

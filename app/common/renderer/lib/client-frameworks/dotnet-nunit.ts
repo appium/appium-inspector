@@ -253,7 +253,8 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
   // Session
 
   codeFor_status(): string {
-    return `// Not supported: status`;
+    // The client has no named method for this command, so it is sent by its Selenium command name
+    return `var status = ((OpenQA.Selenium.Appium.Interfaces.IExecuteMethod) _driver).Execute(DriverCommand.Status).Value;`;
   }
 
   codeFor_getSession(): string {
@@ -328,7 +329,14 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
-    return `_driver.Orientation = (ScreenOrientation) Enum.Parse(typeof(ScreenOrientation), ${this.quote(orientation)}, true);`;
+    switch (String(orientation).toUpperCase()) {
+      case 'PORTRAIT':
+        return `_driver.Orientation = ScreenOrientation.Portrait;`;
+      case 'LANDSCAPE':
+        return `_driver.Orientation = ScreenOrientation.Landscape;`;
+      default:
+        return this.addComment(`Not supported: setOrientation with the value ${this.quote(orientation)}`);
+    }
   }
 
   codeFor_getGeoLocation(): string {
