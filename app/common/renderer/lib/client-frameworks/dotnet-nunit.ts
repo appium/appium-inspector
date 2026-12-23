@@ -48,7 +48,7 @@ const STRATEGY_MAP = {
   [ALL_STRATEGIES.NAME]: 'MobileBy.Name',
   [ALL_STRATEGIES.CLASS_NAME]: 'MobileBy.ClassName',
   [ALL_STRATEGIES.ACCESSIBILITY_ID]: 'MobileBy.AccessibilityId',
-  [ALL_STRATEGIES.IOS_PREDICATE]: 'MobileBy.IosNsPredicate',
+  [ALL_STRATEGIES.IOS_PREDICATE]: 'MobileBy.IosNSPredicate',
   [ALL_STRATEGIES.IOS_CLASS_CHAIN]: 'MobileBy.IosClassChain',
   [ALL_STRATEGIES.ANDROID_UIAUTOMATOR]: 'MobileBy.AndroidUIAutomator',
   [ALL_STRATEGIES.ANDROID_PREDICATE]: 'MobileBy.AndroidPredicateString',
@@ -59,6 +59,17 @@ const STRATEGY_MAP = {
   [ALL_STRATEGIES.ANDROID_VIEWMATCHER]: 'MobileBy.AndroidViewMatcher',
   [ALL_STRATEGIES.WIN_UIAUTOMATION]: 'MobileBy.WindowsAutomation',
 };
+
+// AppiumOptions has properties for these capabilities, and its AddAdditionalAppiumOption method
+// throws an exception for the Appium ones
+const CAPABILITY_PROPERTIES = new Map([
+  ['platformName', 'PlatformName'],
+  ['browserName', 'BrowserName'],
+  ['automationName', 'AutomationName'],
+  ['deviceName', 'DeviceName'],
+  ['platformVersion', 'PlatformVersion'],
+  ['app', 'App'],
+]);
 
 export default class DotNetNUnitFramework extends CommonClientFramework {
   static readableName = '.NET - NUnit';
@@ -76,11 +87,25 @@ export default class DotNetNUnitFramework extends CommonClientFramework {
     return JSON.stringify(jsonVal);
   }
 
+  getOptionCode(capName: string, capValue: unknown): string {
+    const property = CAPABILITY_PROPERTIES.get(capName.replace(/^appium:/, ''));
+    if (property) {
+      return `options.${property} = ${capValue === null ? 'null' : this.quote(capValue)};`;
+    }
+    return `options.AddAdditionalAppiumOption(${JSON.stringify(capName)}, ${this.getCSharpVal(capValue)});`;
+  }
+
+  // Settings, and app state since client 8.0.0, are only available in the Android and iOS drivers
+  isAndroidOrIosDriver(): boolean {
+    const pkgAndClass = this.getPackageAndClass(AUTOMATION_NAME_MAP, PLATFORM_NAME_MAP, PKG_AND_CLASS_MAP.UNKNOWN);
+    return pkgAndClass === PKG_AND_CLASS_MAP.ANDROID || pkgAndClass === PKG_AND_CLASS_MAP.IOS;
+  }
+
   wrapWithBoilerplate(code: string): string {
     const [pkg, cls] = this.getPackageAndClass(AUTOMATION_NAME_MAP, PLATFORM_NAME_MAP, PKG_AND_CLASS_MAP.UNKNOWN);
     let capStr = this.indent(
       Object.entries(this.caps)
-        .map(([k, v]) => `options.AddAdditionalAppiumOption(${JSON.stringify(k)}, ${this.getCSharpVal(v)});`)
+        .map(([k, v]) => this.getOptionCode(k, v))
         .join('\n'),
       8,
     );
@@ -163,7 +188,7 @@ var tapPoint = new Point(${x}, ${y});
 var tap = new ActionSequence(finger);
 tap.AddAction(finger.CreatePointerMove(CoordinateOrigin.Viewport, tapPoint.X, tapPoint.Y, TimeSpan.Zero));
 tap.AddAction(finger.CreatePointerDown(MouseButton.Left));
-tap.AddAction(new PauseInteraction(finger, TimeSpan.FromMilliseconds(50)));
+tap.AddAction(finger.CreatePause(TimeSpan.FromMilliseconds(50)));
 tap.AddAction(finger.CreatePointerUp(MouseButton.Left));
 _driver.PerformActions(new List<ActionSequence> { tap });
 `;
@@ -204,6 +229,9 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
     varIndexIgnore: unknown,
     settingsJson: Record<string, unknown>,
   ): string {
+    if (!this.isAndroidOrIosDriver()) {
+      return `// Not supported: updateSettings`;
+    }
     try {
       const settings = Object.entries(settingsJson).map(
         ([settingName, settingValue]) =>
@@ -216,17 +244,20 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
   }
 
   codeFor_getSettings(): string {
-    return `let settings = _driver.Settings();`;
+    if (!this.isAndroidOrIosDriver()) {
+      return `// Not supported: getSettings`;
+    }
+    return `var settings = _driver.Settings;`;
   }
 
   // Session
 
   codeFor_status(): string {
-    return `let status = _driver.Status;`;
+    return `// Not supported: status`;
   }
 
   codeFor_getSession(): string {
-    return `let sessionDetails = _driver.SessionDetails;`;
+    return `var sessionDetails = _driver.SessionDetails;`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -243,7 +274,7 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
 
   codeFor_getTimeouts(): string {
     return `
-let timeouts = new Dictionary<string, TimeSpan>()
+var timeouts = new Dictionary<string, TimeSpan>()
 {
     { "script", _driver.Manage().Timeouts().AsynchronousJavaScript },
     { "pageLoad", _driver.Manage().Timeouts().PageLoad },
@@ -257,11 +288,11 @@ let timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_getLogTypes(): string {
-    return `let logTypes = _driver.Manage().Logs.AvailableLogTypes;`;
+    return `var logTypes = _driver.Manage().Logs.AvailableLogTypes;`;
   }
 
   codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
-    return `let logs = _driver.Manage().Logs.GetLog(${this.quote(logType)});`;
+    return `var logs = _driver.Manage().Logs.GetLog(${this.quote(logType)});`;
   }
 
   // Context
@@ -281,27 +312,27 @@ let timeouts = new Dictionary<string, TimeSpan>()
   // Device Interaction
 
   codeFor_getWindowRect(): string {
-    return `let windowRect = _driver.GetWindowRect;`;
+    return `var windowRect = new Rectangle(_driver.Manage().Window.Position, _driver.Manage().Window.Size);`;
   }
 
   codeFor_takeScreenshot(): string {
-    return `let screenshotBase64 = _driver.GetScreenshot().AsBase64EncodedString;`;
+    return `var screenshotBase64 = _driver.GetScreenshot().AsBase64EncodedString;`;
   }
 
   codeFor_isKeyboardShown(): string {
-    return `let isKeyboardShown = _driver.IsKeyboardShown();`;
+    return `var isKeyboardShown = _driver.IsKeyboardShown();`;
   }
 
   codeFor_getOrientation(): string {
-    return `let orientation = _driver.Orientation;`;
+    return `var orientation = _driver.Orientation;`;
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
-    return `_driver.Orientation = ${this.quote(orientation)};`;
+    return `_driver.Orientation = (ScreenOrientation) Enum.Parse(typeof(ScreenOrientation), ${this.quote(orientation)}, true);`;
   }
 
   codeFor_getGeoLocation(): string {
-    return `let location = _driver.Location;`;
+    return `var location = _driver.Location;`;
   }
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
@@ -333,10 +364,13 @@ let timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `_driver.RemoveApp(${this.quote(app)})`;
+    return `_driver.RemoveApp(${this.quote(app)});`;
   }
 
   codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
+    if (!this.isAndroidOrIosDriver()) {
+      return `// Not supported: queryAppState`;
+    }
     return `var appState = _driver.GetAppState(${this.quote(app)});`;
   }
 
@@ -348,15 +382,16 @@ let timeouts = new Dictionary<string, TimeSpan>()
     pathToInstallTo: string,
     fileContentString: string,
   ): string {
-    return `_driver.PushFile(${this.quote(pathToInstallTo)}, ${this.quote(fileContentString)});`;
+    // The recorded content is already Base64, and PushFile would encode a string again
+    return `_driver.PushFile(${this.quote(pathToInstallTo)}, Convert.FromBase64String(${this.quote(fileContentString)}));`;
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
-    return `var fileBase64 = _driver.PullFile(${this.quote(pathToPullFrom)});`;
+    return `var fileBytes = _driver.PullFile(${this.quote(pathToPullFrom)});`;
   }
 
   codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
-    return `var folderBase64 = _driver.PullFolder(${this.quote(folderToPullFrom)});`;
+    return `var zippedFolderBytes = _driver.PullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
