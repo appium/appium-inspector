@@ -95,7 +95,7 @@ export default class DotNetNUnitFramework extends CommonClientFramework {
     return `options.AddAdditionalAppiumOption(${JSON.stringify(capName)}, ${this.getCSharpVal(capValue)});`;
   }
 
-  // Settings, and app state since client 8.0.0, are only available in the Android and iOS drivers
+  // Settings and app state are only available in the Android and iOS drivers
   isAndroidOrIosDriver(): boolean {
     const pkgAndClass = this.getPackageAndClass(AUTOMATION_NAME_MAP, PLATFORM_NAME_MAP, PKG_AND_CLASS_MAP.UNKNOWN);
     return pkgAndClass === PKG_AND_CLASS_MAP.ANDROID || pkgAndClass === PKG_AND_CLASS_MAP.IOS;
@@ -110,7 +110,7 @@ export default class DotNetNUnitFramework extends CommonClientFramework {
       8,
     );
 
-    return `// This sample code supports Appium .NET client >=5
+    return `// This sample code supports Appium .NET client >=8.1.0
 // https://github.com/appium/dotnet-client
 using System;
 using System.Collections.Generic;
@@ -254,7 +254,7 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
 
   codeFor_status(): string {
     // The client has no named method for this command, so it is sent by its Selenium command name
-    return `var status = ((OpenQA.Selenium.Appium.Interfaces.IExecuteMethod) _driver).Execute(DriverCommand.Status).Value;`;
+    return `var status = _driver.ExecuteCustomDriverCommand(DriverCommand.Status);`;
   }
 
   codeFor_getSession(): string {

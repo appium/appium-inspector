@@ -542,6 +542,14 @@ describe('client-frameworks', function () {
       expect(mac.codeFor_queryAppState(null, null, 'a.b')).toBe('// Not supported: queryAppState');
     });
 
+    it('should send the status command without a cast, which needs client 8.1.0', function () {
+      const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [{action: 'status', params: [null, null]}];
+      const code = framework.getCodeString(true);
+      expect(code).toContain('// This sample code supports Appium .NET client >=8.1.0\n');
+      expect(code).toContain('var status = _driver.ExecuteCustomDriverCommand(DriverCommand.Status);');
+    });
+
     it.each([
       ['PORTRAIT', '_driver.Orientation = ScreenOrientation.Portrait;'],
       ['LANDSCAPE', '_driver.Orientation = ScreenOrientation.Landscape;'],
