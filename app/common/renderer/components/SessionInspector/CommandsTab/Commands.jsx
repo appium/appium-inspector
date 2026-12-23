@@ -27,7 +27,8 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
   const [commandResult, setCommandResult] = useState(null);
 
   const startCommand = async (commandDetails) => {
-    // The spinner only blocks the mouse, so a focused button could still be pressed with the keyboard
+    // The spinner appears after a short delay and only blocks the mouse,
+    // so another command could still be started before that, or with the keyboard
     if (isCommandRunning) {
       return;
     }
@@ -109,7 +110,7 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
   return (
     <CommandsTabCard>
       <div className={styles.commandsContainer}>
-        <Spin spinning={isCommandRunning}>
+        <Spin spinning={isCommandRunning} delay={200}>
           {/* do not use ternary operator, as that will show the static list
               while getSupportedSessionMethods is running */}
           {hasMethodsMap === false && (
