@@ -140,13 +140,21 @@ type GetState = ThunkParams[1];
 /** Parameters of a client method call */
 export type ClientMethodParams = InspectorRunParams & {autoSessionRestart?: boolean};
 
-/**
- * Result of a client method call: whichever of these fields the called method returns.
- * It is `undefined` at runtime if the call failed and the session was not restarted.
- */
+/** Result of a client method call: whichever of these fields the called method returns */
 export type ClientMethodResult = Partial<ExecuteMethodResult & FetchElementResult & FetchElementsResult> & {
   elementId?: string;
 };
+
+/**
+ * Unwraps the result of `callClientMethod`, which is `undefined` if the call failed
+ * (the error is already shown to the user). Throws in that case, so that the callers stop.
+ */
+function requireResult(result: ClientMethodResult | undefined): ClientMethodResult {
+  if (!result) {
+    throw new Error('The client method call failed');
+  }
+  return result;
+}
 
 // Sets the selected element in the source tree/state based on its path, and
 // calculates the locator strategies that can later be used to look it up via Appium.
@@ -199,7 +207,7 @@ async function resolveElementId(
       strategy,
       selector,
     });
-    let {elementId} = await action(dispatch, getState);
+    let {elementId} = requireResult(await action(dispatch, getState));
 
     // Set the elementId for the selected element
     // (check first that the selectedElementPath didn't change, to avoid race conditions)
@@ -292,7 +300,7 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
       variableIndex,
       strategy,
       selector,
-    } = await callAction(dispatch, getState);
+    } = requireResult(await callAction(dispatch, getState));
 
     // TODO: Implement recorder code for gestures
     if (isRecording) {
@@ -338,11 +346,12 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
 export function restartSession(
   error: ErrorLike & {name?: string},
   params: ClientMethodParams,
-): AppThunk<Promise<unknown>> {
+): AppThunk<Promise<ClientMethodResult | undefined>> {
   return async (dispatch, getState) => {
     if (error?.name !== UNKNOWN_ERROR) {
       showError(error, {methodName: params.methodName, secs: 10});
-      return dispatch({type: METHOD_CALL_DONE});
+      dispatch({type: METHOD_CALL_DONE});
+      return {}; // an empty result, so that the callers continue
     }
     showError(error, {methodName: params.methodName, secs: 3});
     notification.info({
@@ -381,15 +390,15 @@ export function setExpandedPaths(paths: string[]): AppThunk {
   };
 }
 
-/**
- * Quit the session and go back to the new session window
- */
 interface QuitSessionOptions {
   reason?: string;
   manualQuit?: boolean;
   detachOnly?: boolean;
 }
 
+/**
+ * Quit the session and go back to the new session window
+ */
 export function quitSession({reason, manualQuit = true, detachOnly = false}: QuitSessionOptions = {}): AppThunk<
   Promise<void>
 > {
@@ -548,7 +557,7 @@ export function searchForElement(strategy: LocatorStrategy, selector: string): A
     dispatch({type: SEARCHING_FOR_ELEMENTS});
     try {
       const callAction = callClientMethod({strategy, selector, fetchArray: true});
-      const {elements, variableName, executionTime} = await callAction(dispatch, getState);
+      const {elements, variableName, executionTime} = requireResult(await callAction(dispatch, getState));
       if (isRecording) {
         const findAction = findAndAssign(strategy, selector, variableName as string, true);
         findAction(dispatch, getState);
@@ -573,7 +582,7 @@ export function getFindElementsTimes(findDataSource: Omit<FindElementTime, 'time
       for (const element of findDataSource) {
         const {find, key, selector} = element;
         const action = callClientMethod({strategy: key, selector});
-        const {executionTime} = await action(dispatch, getState);
+        const {executionTime} = requireResult(await action(dispatch, getState));
         findElementsExecutionTimes.push({find, key, selector, time: executionTime as number});
       }
 
@@ -615,7 +624,7 @@ export function selectLocatedElement(elementId: string | null): AppThunk<Promise
           methodName: 'getElementRect',
           skipRefresh: true,
         });
-        const commandRes = (await action(dispatch, getState)).commandRes as WindowSize;
+        const commandRes = requireResult(await action(dispatch, getState)).commandRes as WindowSize;
         dispatch({
           type: SET_SEARCHED_FOR_ELEMENT_BOUNDS,
           location: {x: commandRes.x, y: commandRes.y},
@@ -723,7 +732,7 @@ export function findLocatedElementInSource(
       const domNode = findDOMNodeByPath(path, sourceDoc);
       const xpath = getOptimalXPath(sourceDoc, domNode as NonNullable<typeof domNode>);
       const action = callClientMethod({strategy: 'xpath', selector: xpath as string});
-      const {el} = await action(dispatch, getState);
+      const {el} = requireResult(await action(dispatch, getState));
       if (el && el.elementId === id) {
         return path;
       }
@@ -958,7 +967,10 @@ export function keepSessionAlive(): AppThunk {
   };
 }
 
-export function callClientMethod(params: ClientMethodParams): AppThunk<Promise<ClientMethodResult>> {
+/**
+ * Calls a client method. Resolves `undefined` if the call failed and the session was not restarted.
+ */
+export function callClientMethod(params: ClientMethodParams): AppThunk<Promise<ClientMethodResult | undefined>> {
   return async (dispatch, getState) => {
     const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart} = getState().inspector;
     params.appMode = appMode;
@@ -987,11 +999,11 @@ export function callClientMethod(params: ClientMethodParams): AppThunk<Promise<C
       log.error(error);
       if (getState().inspector.autoSessionRestart) {
         const restartSes = restartSession(error, params);
-        return (await restartSes(dispatch, getState)) as ClientMethodResult;
+        return await restartSes(dispatch, getState);
       }
       showError(error, {methodName: params.methodName, secs: 10});
       dispatch({type: METHOD_CALL_DONE});
-      return undefined as unknown as ClientMethodResult; // see `ClientMethodResult`
+      return undefined;
     }
   };
 }
