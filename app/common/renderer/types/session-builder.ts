@@ -66,8 +66,8 @@ export interface SessionBuilderActions {
     server: SessionServer;
     serverType: ServerType;
     caps: CapabilityEntry[];
-    uuid: string;
-    name: string;
+    uuid?: string | null;
+    name?: string | null;
   };
   LOAD_CAPABILITY_TEMPLATE: {caps: CapabilityEntry[]};
   SAVE_AS_MODAL_REQUESTED: {};

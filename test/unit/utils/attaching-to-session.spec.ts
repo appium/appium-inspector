@@ -1,7 +1,11 @@
 import {describe, expect, it} from 'vitest';
 
 import {SERVER_TYPES} from '../../../app/common/renderer/constants/session-builder.js';
-import {formatSeleniumGridSessions, getSessionInfo} from '../../../app/common/renderer/utils/attaching-to-session.js';
+import {
+  formatSeleniumGridSessions,
+  getSessionInfo,
+  unwrapTestMuAICaps,
+} from '../../../app/common/renderer/utils/attaching-to-session.js';
 
 describe('utils/attaching-to-session.ts', function () {
   describe('#getSessionInfo', function () {
@@ -230,6 +234,26 @@ describe('utils/attaching-to-session.ts', function () {
           },
         },
       ]);
+    });
+  });
+  describe('#unwrapTestMuAICaps', function () {
+    it('should unwrap the capabilities and desired keys', function () {
+      expect(unwrapTestMuAICaps({capabilities: {desired: {deviceName: 'Pixel'}}})).toEqual({deviceName: 'Pixel'});
+      expect(unwrapTestMuAICaps({capabilities: {platformName: 'Android'}})).toEqual({platformName: 'Android'});
+    });
+    it('should return caps without the wrapper keys as they are', function () {
+      expect(unwrapTestMuAICaps({platformName: 'iOS'})).toEqual({platformName: 'iOS'});
+      expect(unwrapTestMuAICaps(undefined)).toBeUndefined();
+    });
+    it('should not fail if a wrapper key is empty', function () {
+      expect(unwrapTestMuAICaps({platformName: 'iOS', capabilities: null as never})).toEqual({
+        platformName: 'iOS',
+        capabilities: null,
+      });
+      expect(unwrapTestMuAICaps({platformName: 'iOS', desired: null as never})).toEqual({
+        platformName: 'iOS',
+        desired: null,
+      });
     });
   });
 });

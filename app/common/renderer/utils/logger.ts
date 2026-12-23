@@ -1,4 +1,8 @@
 class Logger {
+  debug(...args: unknown[]): void {
+    console.debug(...args); // oxlint-disable-line no-console
+  }
+
   info(...args: unknown[]): void {
     console.info(...args); // oxlint-disable-line no-console
   }
