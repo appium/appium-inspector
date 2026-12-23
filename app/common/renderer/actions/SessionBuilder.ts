@@ -143,7 +143,7 @@ interface ShowErrorParams {
 }
 
 /** The error properties that are checked to find a message to show */
-interface ErrorLike {
+export interface ErrorLike {
   message?: string;
   code?: string;
   data?: unknown;
@@ -346,7 +346,7 @@ export function newSession(
       appMode,
       isUsingMjpegMode: mjpegScreenshotUrl !== null,
     });
-    action(dispatch);
+    action(dispatch, getState);
     return true;
   };
 }
