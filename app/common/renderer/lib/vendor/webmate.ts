@@ -12,8 +12,12 @@ export class WebmateVendor extends BaseVendor {
 
     let host = process.env.WEBMATE_HOST || 'selenium.webmate.io';
     if (webmate.useCustomHost) {
-      this._checkInputPropertyPresence(vendorName, [{name: 'Host', val: webmate.seleniumHost as string | undefined}]);
-      host = this._validateUrl(webmate.seleniumHost as string).hostname;
+      const customHost = (webmate.seleniumHost as string | undefined)?.trim();
+      this._checkInputPropertyPresence(vendorName, [{name: 'Host', val: customHost}]);
+      const customHostDefined = customHost as string;
+      // The scheme is optional, as the field asks for a host
+      const hasScheme = /^https?:/i.test(customHostDefined);
+      host = this._validateUrl(hasScheme ? customHostDefined : `https://${customHostDefined}`).hostname;
     }
     const path = '/wd/hub';
     const port = 443;
