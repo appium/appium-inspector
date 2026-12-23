@@ -24,6 +24,7 @@ const formatParamInputLabel = (param) => {
 const CommandParametersModal = ({
   curCommandDetails,
   curCommandParamValsRef,
+  isCommandRunning,
   prepareAndRunCommand,
   clearCurrentCommand,
 }) => {
@@ -34,6 +35,7 @@ const CommandParametersModal = ({
       title={t('enterMethodParameters', {methodName: curCommandDetails.name})}
       okText={t('Execute Command')}
       open={!isEmpty(curCommandDetails.details.params)}
+      okButtonProps={{loading: isCommandRunning}}
       onOk={() => prepareAndRunCommand(curCommandDetails)}
       onCancel={() => clearCurrentCommand()}
       footer={(_, {OkBtn}) => <OkBtn />}
