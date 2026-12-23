@@ -23,8 +23,10 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
   const curCommandParamValsRef = useRef([]);
 
   const [commandResult, setCommandResult] = useState(undefined);
+  const curCommandIdRef = useRef(0);
 
   const startCommand = (commandDetails) => {
+    curCommandIdRef.current += 1;
     setCurCommandDetails(commandDetails);
     if (isEmpty(commandDetails.details.params)) {
       prepareAndRunCommand(commandDetails);
@@ -60,12 +62,16 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
   };
 
   const runCommand = async (methodName, args, skipRefresh) => {
+    const commandId = curCommandIdRef.current;
     const res = await applyClientMethod({
       methodName,
       args,
       skipRefresh,
     });
-    setCommandResult(res);
+    // Ignore the result if its command is no longer the current one
+    if (commandId === curCommandIdRef.current) {
+      setCommandResult(res);
+    }
   };
 
   const prepareAndRunCommand = (commandDetails) => {
@@ -81,6 +87,7 @@ const Commands = ({applyClientMethod, getSupportedSessionMethods, getItemColspan
   };
 
   const clearCurrentCommand = () => {
+    curCommandIdRef.current += 1;
     setCommandResult(undefined);
     setCurCommandDetails(null);
     curCommandParamValsRef.current = [];
