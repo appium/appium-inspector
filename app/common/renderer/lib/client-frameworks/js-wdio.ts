@@ -36,7 +36,7 @@ export default class JsWdIoFramework extends CommonClientFramework {
   static refractorLib = refractorJs;
 
   wrapWithBoilerplate(code: string): string {
-    return `// This sample code supports WebdriverIO client >=9.7.0
+    return `// This sample code supports WebdriverIO client >=9.15.0
 // (npm i --save webdriverio)
 // Then paste this into a .js or .ts file and run with Node
 // (modern Node can run TypeScript files directly if types are strippable):
@@ -112,7 +112,8 @@ main().catch(console.log);`;
   // Top-Level Commands
 
   codeFor_executeScriptNoArgs(scriptCmd: string): string {
-    return `await driver.executeScript(${JSON.stringify(scriptCmd)});`;
+    // WebdriverIO requires the args array even if it is empty
+    return `await driver.executeScript(${JSON.stringify(scriptCmd)}, []);`;
   }
 
   codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[]): string {
@@ -209,27 +210,14 @@ main().catch(console.log);`;
     return `let location = await driver.getGeoLocation();`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `await driver.setGeoLocation({latitude: ${latitude}, longitude: ${longitude}, altitude: ${altitude}});`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    const altitudeProp = altitude === undefined ? '' : `, altitude: ${altitude}`;
+    return `await driver.setGeoLocation({latitude: ${latitude}, longitude: ${longitude}${altitudeProp}});`;
   }
 
-  codeFor_rotateDevice(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    x: number,
-    y: number,
-    radius: number,
-    rotation: number,
-    touchCount: number,
-    duration: number,
-  ): string {
-    return `await driver.rotateDevice(${x}, ${y}, ${radius}, ${rotation}, ${touchCount}, ${duration});`;
+  codeFor_rotateDevice(varNameIgnore: unknown, varIndexIgnore: unknown, x: number, y: number, z: number): string {
+    return `await driver.rotateDevice(${x}, ${y}, ${z});`;
   }
 
   // App Management

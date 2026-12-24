@@ -181,7 +181,7 @@ driver.perform(Arrays.asList(swipe));
   }
 
   codeFor_getSession(): string {
-    return `var caps = driver.getSessionDetails();`;
+    return `var caps = driver.getCapabilities();`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -254,34 +254,25 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
-    return `driver.rotate(${this.quote(orientation)});`;
+    return `driver.rotate(ScreenOrientation.valueOf(${this.quote(String(orientation).toUpperCase())}));`;
   }
 
   codeFor_getGeoLocation(): string {
-    return `var location = driver.location();`;
+    return `var location = driver.getLocation();`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `driver.setLocation(new Location(${latitude}, ${longitude}, ${altitude}));`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    let altitudeArg = '';
+    if (altitude !== undefined) {
+      // Location takes the altitude as a Double, which an int literal like 100 cannot be boxed to
+      altitudeArg = `, ${/^-?\d+$/.test(altitude) ? `${altitude}.0` : altitude}`;
+    }
+    return `driver.setLocation(new Location(${latitude}, ${longitude}${altitudeArg}));`;
   }
 
-  codeFor_rotateDevice(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    x: number,
-    y: number,
-    radius: number,
-    rotation: number,
-    touchCount: number,
-    duration: number,
-  ): string {
-    return `driver.rotate(new DeviceRotation(${x}, ${y}, ${radius}, ${rotation}, ${touchCount}, ${duration}));`;
+  codeFor_rotateDevice(varNameIgnore: unknown, varIndexIgnore: unknown, x: number, y: number, z: number): string {
+    return `driver.rotate(new DeviceRotation(${x}, ${y}, ${z}));`;
   }
 
   // App Management

@@ -185,14 +185,10 @@ ${code}`;
     return `let location = ${this.type}.getDriver().getGeoLocation();`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `${this.type}.getDriver().setGeoLocation({latitude: ${latitude}, longitude: ${longitude}, altitude: ${altitude}});`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    const altitudeProp = altitude === undefined ? '' : `, altitude: ${altitude}`;
+    return `${this.type}.getDriver().setGeoLocation({latitude: ${latitude}, longitude: ${longitude}${altitudeProp}});`;
   }
 
   codeFor_rotateDevice(

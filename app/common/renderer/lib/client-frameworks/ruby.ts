@@ -230,14 +230,10 @@ driver.quit`;
     return `location = driver.location`;
   }
 
-  codeFor_setGeoLocation(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    latitude: number,
-    longitude: number,
-    altitude: number,
-  ): string {
-    return `driver.set_location ${latitude}, ${longitude}, ${altitude}`;
+  codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
+    const {latitude, longitude, altitude} = this.getGeoLocationCoords(location);
+    // The Ruby client's set_location requires an altitude, so fall back to 0.0 like its bridge does
+    return `driver.set_location ${latitude}, ${longitude}, ${altitude ?? '0.0'}`;
   }
 
   codeFor_rotateDevice(): string {

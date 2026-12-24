@@ -41,18 +41,21 @@ import {
   SWITCHED_TABS,
 } from '../actions/SessionBuilder.js';
 import {SERVER_TYPES, SESSION_BUILDER_TABS} from '../constants/session-builder.js';
+import type {ServerType} from '../constants/session-builder.js';
+import type {SessionBuilderAction, SessionBuilderState} from '../types/session-builder.js';
+import type {SessionServer} from '../types/session.js';
 import {isPlainObject, omit} from '../utils/common.js';
 import {getRandomId} from '../utils/other.js';
 
-const visibleProviders = []; // Pull this from the VISIBLE_PROVIDERS setting
+const visibleProviders: ServerType[] = []; // Pull this from the VISIBLE_PROVIDERS setting
 
-const server = {};
+const server: SessionServer = {};
 for (const serverType of Object.values(SERVER_TYPES)) {
   server[serverType] = serverType === SERVER_TYPES.SAUCE ? {dataCenter: 'us-west-1'} : {};
 }
 
 // Make sure there's always at least one cap
-const INITIAL_STATE = {
+const INITIAL_STATE: SessionBuilderState = {
   savedSessions: [],
   tabKey: SESSION_BUILDER_TABS.CAPS_BUILDER,
   serverType: SERVER_TYPES.REMOTE,
@@ -82,9 +85,7 @@ const INITIAL_STATE = {
   isUploadingSessionFiles: false,
 };
 
-let nextState;
-
-export default function builder(state = INITIAL_STATE, action) {
+export default function builder(state = INITIAL_STATE, action: SessionBuilderAction): SessionBuilderState {
   switch (action.type) {
     case NEW_SESSION_REQUESTED:
       return {
@@ -93,11 +94,13 @@ export default function builder(state = INITIAL_STATE, action) {
       };
 
     case NEW_SESSION_LOADING:
-      nextState = {
-        ...state,
-        newSessionLoading: true,
-      };
-      return omit(nextState, 'newSessionRequested');
+      return omit(
+        {
+          ...state,
+          newSessionLoading: true,
+        },
+        'newSessionRequested',
+      );
 
     case NEW_SESSION_DONE:
       return omit(state, 'newSessionLoading');
@@ -130,23 +133,25 @@ export default function builder(state = INITIAL_STATE, action) {
       };
 
     case SET_CAPS_AND_SERVER:
-      nextState = {
-        ...state,
-        server: {...state.server, ...action.server},
-        serverType: action.serverType,
-        caps: action.caps.map((cap) => ({
-          id: getRandomId(),
-          enabled: true,
-          ...cap,
-        })),
-        capsUUID: action.uuid,
-        capsName: action.name,
-        visibleProviders:
-          action.serverType !== SERVER_TYPES.REMOTE
-            ? [...new Set([...state.visibleProviders, action.serverType])]
-            : state.visibleProviders,
-      };
-      return omit(nextState, 'isCapsDirty');
+      return omit(
+        {
+          ...state,
+          server: {...state.server, ...action.server},
+          serverType: action.serverType,
+          caps: action.caps.map((cap) => ({
+            id: getRandomId(),
+            enabled: true,
+            ...cap,
+          })),
+          capsUUID: action.uuid,
+          capsName: action.name,
+          visibleProviders:
+            action.serverType !== SERVER_TYPES.REMOTE
+              ? [...new Set([...state.visibleProviders, action.serverType])]
+              : state.visibleProviders,
+        },
+        'isCapsDirty',
+      );
 
     case LOAD_CAPABILITY_TEMPLATE:
       return {
@@ -161,19 +166,23 @@ export default function builder(state = INITIAL_STATE, action) {
       };
 
     case SAVE_SESSION_REQUESTED:
-      nextState = {
-        ...state,
-        saveSessionRequested: true,
-      };
-      return omit(nextState, 'showSaveAsModal');
+      return omit(
+        {
+          ...state,
+          saveSessionRequested: true,
+        },
+        'showSaveAsModal',
+      );
 
     case SAVE_SESSION_DONE:
-      nextState = {
-        ...state,
-        isEditingDesiredCapsName: false,
-        isDuplicateCapsName: false,
-      };
-      return omit(nextState, ['saveSessionRequested', 'saveAsText']);
+      return omit(
+        {
+          ...state,
+          isEditingDesiredCapsName: false,
+          isDuplicateCapsName: false,
+        },
+        ['saveSessionRequested', 'saveAsText'],
+      );
 
     case GET_SAVED_SESSIONS_REQUESTED:
       return {
@@ -182,11 +191,13 @@ export default function builder(state = INITIAL_STATE, action) {
       };
 
     case GET_SAVED_SESSIONS_DONE:
-      nextState = {
-        ...state,
-        savedSessions: action.savedSessions || [],
-      };
-      return omit(nextState, 'getSavedSessionsRequested');
+      return omit(
+        {
+          ...state,
+          savedSessions: action.savedSessions || [],
+        },
+        'getSavedSessionsRequested',
+      );
 
     case DELETE_SAVED_SESSION_REQUESTED:
       return {
@@ -215,11 +226,13 @@ export default function builder(state = INITIAL_STATE, action) {
       };
 
     case HIDE_SAVE_AS_MODAL_REQUESTED:
-      nextState = {
-        ...state,
-        isDuplicateCapsName: false,
-      };
-      return omit(nextState, ['saveAsText', 'showSaveAsModal']);
+      return omit(
+        {
+          ...state,
+          isDuplicateCapsName: false,
+        },
+        ['saveAsText', 'showSaveAsModal'],
+      );
 
     case SET_SAVE_AS_TEXT:
       return {
@@ -250,15 +263,18 @@ export default function builder(state = INITIAL_STATE, action) {
       return {
         ...state,
         server: {
-          ...(function extendCurrentServerStateWithNewServerState(currentServerState, newServerState) {
+          ...(function extendCurrentServerStateWithNewServerState(
+            currentServerState: SessionServer,
+            newServerState: SessionServer,
+          ) {
             // Copy current server state and extend it with new server state
-            const nextServerState = structuredClone(currentServerState || {});
+            const nextServerState: SessionServer = structuredClone(currentServerState || {});
 
             // Extend each server (sauce, remote, kobiton, etc...)
-            for (let serverName of Object.keys(nextServerState)) {
+            for (const serverName of Object.keys(nextServerState) as ServerType[]) {
               nextServerState[serverName] = {
-                ...(nextServerState[serverName] || {}),
-                ...(newServerState[serverName] || {}),
+                ...nextServerState[serverName],
+                ...newServerState[serverName],
               };
             }
             return nextServerState;
@@ -318,7 +334,7 @@ export default function builder(state = INITIAL_STATE, action) {
           state.caps.reduce(
             (result, obj) => ({
               ...result,
-              [obj.name]: obj.value,
+              [String(obj.name)]: obj.value,
             }),
             {},
           ),
@@ -427,16 +443,16 @@ export default function builder(state = INITIAL_STATE, action) {
       };
 
     default:
-      return {...state};
+      return state;
   }
 }
 
 // `server` is always exactly two levels deep (serverType -> flat scalar config), so merging
 // each serverType's config one level deep is equivalent to a full recursive deep merge here.
-function mergeServerState(currentServer, incomingServer) {
-  const nextServer = {...currentServer};
-  for (const [serverType, config] of Object.entries(incomingServer)) {
-    nextServer[serverType] = isPlainObject(config) ? {...(nextServer[serverType] || {}), ...config} : config;
+function mergeServerState(currentServer: SessionServer, incomingServer: SessionServer) {
+  const nextServer: SessionServer = {...currentServer};
+  for (const [serverType, config] of Object.entries(incomingServer) as [ServerType, Record<string, unknown>][]) {
+    nextServer[serverType] = isPlainObject(config) ? {...nextServer[serverType], ...config} : config;
   }
   return nextServer;
 }

@@ -74,7 +74,7 @@ const Inspector = () => {
   const quitSessionAndReturn = useCallback(
     async ({reason, manualQuit = true, detachOnly = false} = {}) => {
       await quitSession({reason, manualQuit, detachOnly});
-      navigate('/session', {replace: true});
+      await navigate('/session', {replace: true});
     },
     [navigate, quitSession],
   );

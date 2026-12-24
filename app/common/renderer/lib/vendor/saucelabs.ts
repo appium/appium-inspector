@@ -22,7 +22,7 @@ export class SaucelabsVendor extends BaseVendor {
     // The ondemand endpoints are HTTPS: the first request carries the credentials as Basic
     // auth, so it must never go over plaintext. The data center is checked against the offered
     // ones when a session file is imported (see sessionfile-parsing.js).
-    const dataCenter = String(sauce.dataCenter ?? '');
+    const dataCenter = String((sauce.dataCenter as string) ?? '');
     let host = `ondemand.${dataCenter}.saucelabs.com`;
     let port: number | string = 443;
     let https = true;

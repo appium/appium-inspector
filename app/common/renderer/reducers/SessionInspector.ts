@@ -80,9 +80,10 @@ import {
 } from '../actions/SessionInspector.js';
 import {SCREENSHOT_INTERACTION_MODE} from '../constants/screenshot.js';
 import {APP_MODE, CLIENT_FRAMEWORKS, INSPECTOR_TABS, NATIVE_APP} from '../constants/session-inspector.js';
+import type {SessionInspectorAction, SessionInspectorState} from '../types/session-inspector.js';
 import {omit} from '../utils/common.js';
 
-const INITIAL_STATE = {
+const INITIAL_STATE: SessionInspectorState = {
   savedGestures: [],
   driver: null,
   keepAliveInterval: null,
@@ -120,9 +121,7 @@ const INITIAL_STATE = {
   autoSessionRestart: false,
 };
 
-let nextState;
-
-export default function inspector(state = INITIAL_STATE, action) {
+export default function inspector(state = INITIAL_STATE, action: SessionInspectorAction): SessionInspectorState {
   switch (action.type) {
     case SET_SOURCE_AND_SCREENSHOT:
       return {
@@ -191,12 +190,12 @@ export default function inspector(state = INITIAL_STATE, action) {
       };
 
     case SET_OPTIMAL_LOCATORS:
+      if (!state.selectedElement) {
+        return state;
+      }
       return {
         ...state,
-        selectedElement: {
-          ...state.selectedElement,
-          strategyMap: action.strategyMap,
-        },
+        selectedElement: {...state.selectedElement, strategyMap: action.strategyMap},
       };
 
     case UNSELECT_ELEMENT:
@@ -293,7 +292,7 @@ export default function inspector(state = INITIAL_STATE, action) {
     case CLEAR_ASSIGNED_VAR_CACHE:
       return {
         ...state,
-        assignedVarCache: [],
+        assignedVarCache: {},
       };
 
     case SET_SHOW_BOILERPLATE:
@@ -368,7 +367,7 @@ export default function inspector(state = INITIAL_STATE, action) {
     case GET_FIND_ELEMENTS_TIMES_COMPLETED:
       return {
         ...state,
-        findElementsExecutionTimes: action.findElementsExecutionTimes,
+        findElementsExecutionTimes: action.findElementsExecutionTimes || [],
         isFindingElementsTimes: false,
       };
 
@@ -561,11 +560,13 @@ export default function inspector(state = INITIAL_STATE, action) {
       };
 
     case GET_SAVED_GESTURES_DONE:
-      nextState = {
-        ...state,
-        savedGestures: action.savedGestures || [],
-      };
-      return omit(nextState, 'getSavedGesturesRequested');
+      return omit(
+        {
+          ...state,
+          savedGestures: action.savedGestures || [],
+        },
+        'getSavedGesturesRequested',
+      );
 
     case DELETE_SAVED_GESTURES_REQUESTED:
       return {
@@ -628,6 +629,6 @@ export default function inspector(state = INITIAL_STATE, action) {
       };
 
     default:
-      return {...state};
+      return state;
   }
 }

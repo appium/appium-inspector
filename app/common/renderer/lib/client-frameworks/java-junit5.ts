@@ -6,10 +6,11 @@ export default class JavaJUnit5Framework extends JavaFramework {
   wrapWithBoilerplate(code: string): string {
     const [pkg, cls, capStr] = this.getBoilerplateParams();
     // Import everything from Selenium in order to use WebElement, Point and other classes.
-    return `// This sample code supports Appium Java client >=9
+    return `// This sample code supports Appium Java client >=9.1
 // https://github.com/appium/java-client
 import io.appium.java_client.remote.options.BaseOptions;
 import io.appium.java_client.AppiumBy;
+import io.appium.java_client.Location;
 import io.appium.java_client.${pkg}.${cls};
 import java.net.URL;
 import java.net.MalformedURLException;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.*;
+import org.openqa.selenium.interactions.*;
 
 public class SampleTest {
 
@@ -50,7 +52,7 @@ ${this.indent(code, 4)}
       try {
         return new URL(${this.quote(this.serverUrl)});
       } catch (MalformedURLException e) {
-        e.printStackTrace();
+        throw new IllegalArgumentException(e);
       }
     }
 }

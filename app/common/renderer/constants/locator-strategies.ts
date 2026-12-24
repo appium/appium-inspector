@@ -85,7 +85,7 @@ const UIAUTOMATOR2_STRATEGIES: LocatorStrategyMap = {
     docs: 'https://appium.github.io/appium-uiautomator2-driver/latest/guides/uiautomator-locator-strategy/',
   },
   [ALL_STRATEGIES.ANDROID_PREDICATE]: {
-    docs: 'https://appium.github.io/appium-uiautomator2-driver/latest/guides/android-class-chain/#predicate-string-strategy',
+    docs: 'https://appium.github.io/appium-uiautomator2-driver/latest/guides/android-predicate/',
   },
   [ALL_STRATEGIES.ANDROID_CLASS_CHAIN]: {
     docs: 'https://appium.github.io/appium-uiautomator2-driver/latest/guides/android-class-chain/',

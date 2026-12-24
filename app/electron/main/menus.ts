@@ -1,4 +1,5 @@
 import {app, dialog, Menu, shell} from 'electron';
+import type {BrowserWindow, MenuItemConstructorOptions} from 'electron';
 
 import webdriverPackageJson from '../../../node_modules/webdriver/package.json';
 import {isDev, t} from './helpers.js';
@@ -11,9 +12,9 @@ const APPIUM_FORUM_URL = 'https://discuss.appium.io';
 const GITHUB_ISSUES_URL = 'https://github.com/appium/appium-inspector/issues';
 const CROWDIN_URL = 'https://crowdin.com/project/appium-desktop';
 
-const separator = {type: 'separator'};
+const separator: MenuItemConstructorOptions = {type: 'separator'};
 
-export function rebuildMenus(mainWindow) {
+export function rebuildMenus(mainWindow: BrowserWindow) {
   const isMac = process.platform === 'darwin';
 
   const menu = Menu.buildFromTemplate(menuTemplate(isMac));
@@ -36,21 +37,21 @@ function showAppInfoPopup() {
   });
 }
 
-function optionAbout() {
+function optionAbout(): MenuItemConstructorOptions {
   return {
     label: t('About Appium Inspector'),
     click: () => showAppInfoPopup(),
   };
 }
 
-function optionCheckForUpdates() {
+function optionCheckForUpdates(): MenuItemConstructorOptions {
   return {
     label: t('Check for Updates…'),
     click: () => checkForUpdates(),
   };
 }
 
-function dropdownApp() {
+function dropdownApp(): MenuItemConstructorOptions {
   return {
     label: t('appiumInspector'),
     submenu: [
@@ -66,8 +67,8 @@ function dropdownApp() {
   };
 }
 
-function dropdownFile(isMac) {
-  const submenu = [
+function dropdownFile(isMac: boolean): MenuItemConstructorOptions {
+  const submenu: MenuItemConstructorOptions[] = [
     {label: t('New Window'), accelerator: 'CmdOrCtrl+N', click: launchNewSessionWindow},
     {label: t('Close Window'), role: 'close'},
   ];
@@ -82,7 +83,7 @@ function dropdownFile(isMac) {
   };
 }
 
-function dropdownEdit() {
+function dropdownEdit(): MenuItemConstructorOptions {
   return {
     label: t('Edit'),
     submenu: [
@@ -98,8 +99,8 @@ function dropdownEdit() {
   };
 }
 
-function dropdownView() {
-  const submenu = [
+function dropdownView(): MenuItemConstructorOptions {
+  const submenu: MenuItemConstructorOptions[] = [
     {label: t('Toggle Full Screen'), role: 'togglefullscreen'},
     {label: t('Reset Zoom Level'), role: 'resetZoom'},
     {label: t('Zoom In'), role: 'zoomIn'},
@@ -108,11 +109,9 @@ function dropdownView() {
 
   if (isDev) {
     submenu.push(
-      ...[
-        separator,
-        {label: t('Reload'), role: 'reload'},
-        {label: t('Toggle Developer Tools'), role: 'toggleDevTools'},
-      ],
+      separator,
+      {label: t('Reload'), role: 'reload'},
+      {label: t('Toggle Developer Tools'), role: 'toggleDevTools'},
     );
   }
 
@@ -122,7 +121,7 @@ function dropdownView() {
   };
 }
 
-function dropdownWindow() {
+function dropdownWindow(): MenuItemConstructorOptions {
   return {
     label: t('Window'),
     submenu: [
@@ -134,7 +133,7 @@ function dropdownWindow() {
   };
 }
 
-function dropdownHelp() {
+function dropdownHelp(): MenuItemConstructorOptions {
   return {
     label: t('Help'),
     submenu: [
@@ -148,7 +147,7 @@ function dropdownHelp() {
   };
 }
 
-function menuTemplate(isMac) {
+function menuTemplate(isMac: boolean): MenuItemConstructorOptions[] {
   return [
     ...(isMac ? [dropdownApp()] : []),
     dropdownFile(isMac),

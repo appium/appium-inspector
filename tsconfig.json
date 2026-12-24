@@ -16,5 +16,5 @@
       "#local-polyfills": ["./app/web/polyfills"]
     }
   },
-  "include": ["app/common", "app/web", "app/electron/renderer", "test"]
+  "include": ["app/common", "app/web", "app/electron/renderer", "app/electron/preload", "test"]
 }

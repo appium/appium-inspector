@@ -8,5 +8,5 @@
       "#local-polyfills": ["./app/electron/renderer/polyfills"]
     }
   },
-  "include": ["app/electron/main", "app/electron/preload"]
+  "include": ["app/electron/main"]
 }

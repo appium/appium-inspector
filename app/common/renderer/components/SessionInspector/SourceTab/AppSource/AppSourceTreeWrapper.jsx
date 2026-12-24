@@ -47,7 +47,7 @@ const AppSourceTreeWrapper = ({
   };
 
   const updateImportantAttrs = async (attrs) => {
-    const sortedAttrs = [...attrs].sort();
+    const sortedAttrs = [...attrs].sort((a, b) => a.localeCompare(b));
     setImportantAttrs(sortedAttrs);
     // New sessions remount this component without reloading the module.
     retrievedAttrs = sortedAttrs;

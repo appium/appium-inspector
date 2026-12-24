@@ -1,3 +1,4 @@
+import type {Options} from '@wdio/types';
 import sanitize from 'sanitize-filename';
 
 import {
@@ -15,13 +16,26 @@ import {
   SESSION_BUILDER_TABS,
   SESSION_FILE_VERSIONS,
 } from '../constants/session-builder.js';
+import type {ServerType, SessionBuilderTab} from '../constants/session-builder.js';
 import {APP_MODE} from '../constants/session-inspector.js';
 import {DEFAULT_SERVER_PROPS} from '../constants/webdriver.js';
 import i18n from '../i18next.js';
+import type WDSessionDriver from '../lib/appium/session-driver.js';
 import WDSessionStarter from '../lib/appium/session-starter.js';
+import type {VendorProperties} from '../lib/vendor/base.js';
 import {VENDOR_MAP} from '../lib/vendor/map.js';
 import {getSetting, loadSessionFileIfOpened, setSetting} from '../polyfills.js';
-import {fetchSessionInformation, formatSeleniumGridSessions} from '../utils/attaching-to-session.js';
+import type {AppThunk} from '../store.js';
+import type {CapabilityEntry} from '../types/capabilities.js';
+import type {ParsedSessionFile, SessionBuilderState} from '../types/session-builder.js';
+import type {ServerDetails} from '../types/session-inspector.js';
+import type {SavedSession, SessionCapabilities, SessionServer} from '../types/session.js';
+import {
+  fetchSessionInformation,
+  formatSeleniumGridSessions,
+  unwrapTestMuAICaps,
+} from '../utils/attaching-to-session.js';
+import type {KeySessionCaps, RunningSession} from '../utils/attaching-to-session.js';
 import {isEmpty, omit} from '../utils/common.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {log} from '../utils/logger.js';
@@ -101,28 +115,11 @@ const CONN_TIMEOUT = 5 * 60 * 1000;
 // 1 hour default newCommandTimeout
 const NEW_COMMAND_TIMEOUT_SEC = 3600;
 
-/**
- * Unwraps nested capability structures returned by the TestMu AI server.
- * The server may wrap capabilities under a 'capabilities' key and/or a 'desired' key.
- */
-function unwrapTestMuAICaps(caps) {
-  if (!caps) {
-    return caps;
-  }
-  if ('capabilities' in caps) {
-    caps = caps.capabilities;
-  }
-  if ('desired' in caps) {
-    caps = caps.desired;
-  }
-  return caps;
-}
-
 let isFirstRun = true; // we only want to auto start a session on a first run
 
-const JSON_TYPES = ['object', 'number', 'boolean'];
+const JSON_TYPES: (string | undefined)[] = ['object', 'number', 'boolean'];
 
-export function getCapsObject(caps) {
+export function getCapsObject(caps: CapabilityEntry[]): SessionCapabilities {
   return Object.assign(
     {},
     ...caps
@@ -130,19 +127,33 @@ export function getCapsObject(caps) {
       .map((cap) => {
         if (JSON_TYPES.indexOf(cap.type) !== -1) {
           try {
-            let obj = JSON.parse(cap.value);
-            return {[cap.name]: obj};
+            let obj = JSON.parse(cap.value as string);
+            return {[String(cap.name)]: obj};
           } catch {}
         }
-        return {[cap.name]: cap.value};
+        return {[String(cap.name)]: cap.value};
       }),
   );
 }
 
-export function showError(e, params = {methodName: null, secs: 5, url: null}) {
+interface ShowErrorParams {
+  methodName?: string | number | null;
+  secs?: number;
+  url?: string | null;
+}
+
+/** The error properties that are checked to find a message to show */
+interface ErrorLike {
+  message?: string;
+  code?: string;
+  data?: unknown;
+  'jsonwire-error'?: {status: number};
+}
+
+export function showError(e: ErrorLike, params: ShowErrorParams = {methodName: null, secs: 5, url: null}) {
   const {secs, url} = params;
   let {methodName} = params;
-  let errMessage;
+  let errMessage: unknown;
   if (e['jsonwire-error'] && e['jsonwire-error'].status === 7) {
     // FIXME: we probably should set 'findElement' as the method name
     // if it is also number.
@@ -155,10 +166,11 @@ export function showError(e, params = {methodName: null, secs: 5, url: null}) {
     }
   } else if (e.data) {
     try {
-      e.data = JSON.parse(e.data);
+      e.data = JSON.parse(e.data as string);
     } catch {}
-    if (e.data.value?.message) {
-      errMessage = e.data.value.message;
+    const {value} = e.data as {value?: {message?: string}};
+    if (value?.message) {
+      errMessage = value.message;
     } else {
       errMessage = e.data;
     }
@@ -181,7 +193,7 @@ export function showError(e, params = {methodName: null, secs: 5, url: null}) {
   log.error(errMessage);
   notification.error({
     title: methodName ? i18n.t('callToMethodFailed', {methodName}) : i18n.t('Error'),
-    description: errMessage,
+    description: errMessage as string,
     duration: secs,
   });
 }
@@ -189,14 +201,20 @@ export function showError(e, params = {methodName: null, secs: 5, url: null}) {
 /**
  * Change the caps object, along with the server details and then go back to the new session tab
  */
-export function setCapsAndServer(server, serverType, caps, uuid, name) {
+export function setCapsAndServer(
+  server: SessionServer,
+  serverType: ServerType,
+  caps: CapabilityEntry[],
+  uuid?: string | null,
+  name?: string | null,
+): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name});
   };
 }
 
 /** Replace the current capabilities without changing other session details. */
-export function loadCapabilityTemplate(templateId) {
+export function loadCapabilityTemplate(templateId: string): AppThunk {
   return (dispatch) => {
     const template = CAPABILITY_TEMPLATES.find(({id}) => id === templateId);
     if (template) {
@@ -218,7 +236,7 @@ export function loadCapabilityTemplate(templateId) {
 /**
  * Change a single desired capability
  */
-export function changeCapability(key, value) {
+export function changeCapability(key: string, value: unknown): AppThunk {
   return (dispatch) => {
     dispatch({type: CHANGE_CAPABILITY, key, value});
   };
@@ -227,7 +245,7 @@ export function changeCapability(key, value) {
 /**
  * Push a capability to the list
  */
-export function addCapability() {
+export function addCapability(): AppThunk {
   return (dispatch) => {
     dispatch({type: ADD_CAPABILITY});
   };
@@ -236,7 +254,7 @@ export function addCapability() {
 /**
  * Update value of a capability parameter
  */
-export function setCapabilityParam(id, name, value) {
+export function setCapabilityParam(id: string, name: string, value: unknown): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_CAPABILITY_PARAM, id, name, value});
   };
@@ -245,7 +263,7 @@ export function setCapabilityParam(id, name, value) {
 /**
  * Delete a capability from the list
  */
-export function removeCapability(id) {
+export function removeCapability(id: string): AppThunk {
   return (dispatch) => {
     dispatch({type: REMOVE_CAPABILITY, id});
   };
@@ -254,7 +272,10 @@ export function removeCapability(id) {
 /**
  * Start a new appium session with the given caps
  */
-export function newSession(originalCaps, attachSessId = null) {
+export function newSession(
+  originalCaps: CapabilityEntry[] | null,
+  attachSessId: string | null = null,
+): AppThunk<Promise<boolean>> {
   return async (dispatch, getState) => {
     let session = getState().builder;
 
@@ -262,8 +283,8 @@ export function newSession(originalCaps, attachSessId = null) {
     let prefixedCaps = originalCaps;
     if (!attachSessId && session.addVendorPrefixes) {
       const {server, serverType, capsUUID, capsName} = session;
-      prefixedCaps = addVendorPrefixes(originalCaps);
-      setCapsAndServer(server, serverType, prefixedCaps, capsUUID, capsName)(dispatch);
+      prefixedCaps = addVendorPrefixes(originalCaps as CapabilityEntry[]); // only null when attaching
+      setCapsAndServer(server, serverType, prefixedCaps, capsUUID, capsName)(dispatch, getState);
     }
 
     dispatch({type: NEW_SESSION_REQUESTED});
@@ -292,7 +313,7 @@ export function newSession(originalCaps, attachSessId = null) {
       sessionCaps[CAPS_NEW_COMMAND] = NEW_COMMAND_TIMEOUT_SEC;
     }
 
-    let driver;
+    let driver: Awaited<ReturnType<typeof WDSessionStarter.newSession>>;
     try {
       driver = attachSessId
         ? await attachToRunningSession(attachSessId, session, serverOpts, serverDetails)
@@ -330,17 +351,26 @@ export function newSession(originalCaps, attachSessId = null) {
   };
 }
 
+interface SaveSessionParams {
+  server: SessionServer;
+  serverType: ServerType;
+  caps: CapabilityEntry[];
+  name: string;
+  uuid?: string | null;
+}
+
 /**
  * Saves the caps and server details
  */
-export function saveSession(sessionParams, checkDuplicateName = false) {
-  return async (dispatch) => {
+export function saveSession(sessionParams: SaveSessionParams, checkDuplicateName = false): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
     const {server, serverType, caps, name, uuid: foundUUID} = sessionParams;
-    const savedSessions = structuredClone(await getSetting(SAVED_SESSIONS)) || [];
+    const savedSessions: SavedSession[] = structuredClone(await getSetting(SAVED_SESSIONS)) || [];
     if (checkDuplicateName) {
       const duplicateSessionNameExists = savedSessions.some((session) => session.name === name);
       if (duplicateSessionNameExists) {
-        return dispatch({type: SET_CAPABILITY_NAME_ERROR});
+        dispatch({type: SET_CAPABILITY_NAME_ERROR});
+        return;
       }
     }
     dispatch({type: SAVE_SESSION_REQUESTED});
@@ -371,7 +401,7 @@ export function saveSession(sessionParams, checkDuplicateName = false) {
       }
     }
     await setSetting(SAVED_SESSIONS, savedSessions);
-    await getSavedSessions()(dispatch);
+    await getSavedSessions()(dispatch, getState);
     dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name});
     dispatch({type: SAVE_SESSION_DONE});
   };
@@ -380,7 +410,7 @@ export function saveSession(sessionParams, checkDuplicateName = false) {
 /**
  * Get the sessions saved by the user
  */
-export function getSavedSessions() {
+export function getSavedSessions(): AppThunk<Promise<void>> {
   return async (dispatch) => {
     dispatch({type: GET_SAVED_SESSIONS_REQUESTED});
     let savedSessions = await getSetting(SAVED_SESSIONS);
@@ -391,12 +421,12 @@ export function getSavedSessions() {
 /**
  * Switch to a different Session Builder tab
  */
-export function switchTabs(key) {
-  return (dispatch, getState) => {
+export function switchTabs(key: SessionBuilderTab): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
     dispatch({type: SWITCHED_TABS, key});
     // if switching to Attach to Session tab, also retrieve the running sessions
     if (key === SESSION_BUILDER_TABS.ATTACH_TO_SESSION) {
-      getRunningSessions()(dispatch, getState);
+      await getRunningSessions()(dispatch, getState);
     }
   };
 }
@@ -404,7 +434,7 @@ export function switchTabs(key) {
 /**
  * Open a 'Save As' modal
  */
-export function requestSaveAsModal() {
+export function requestSaveAsModal(): AppThunk {
   return (dispatch) => {
     dispatch({type: SAVE_AS_MODAL_REQUESTED});
   };
@@ -413,7 +443,7 @@ export function requestSaveAsModal() {
 /**
  * Hide the 'Save As' modal
  */
-export function hideSaveAsModal() {
+export function hideSaveAsModal(): AppThunk {
   return (dispatch) => {
     dispatch({type: HIDE_SAVE_AS_MODAL_REQUESTED});
   };
@@ -422,7 +452,7 @@ export function hideSaveAsModal() {
 /**
  * Set the text to save capabilities as
  */
-export function setSaveAsText(saveAsText) {
+export function setSaveAsText(saveAsText: string): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_SAVE_AS_TEXT, saveAsText});
   };
@@ -431,7 +461,7 @@ export function setSaveAsText(saveAsText) {
 /**
  * Delete a saved session
  */
-export function deleteSavedSession(uuid) {
+export function deleteSavedSession(uuid: string): AppThunk<Promise<void>> {
   return async (dispatch) => {
     dispatch({type: DELETE_SAVED_SESSION_REQUESTED, uuid});
     let savedSessions = await getSetting(SAVED_SESSIONS);
@@ -445,7 +475,7 @@ export function deleteSavedSession(uuid) {
 /**
  * Change the server type
  */
-export function changeServerType(serverType) {
+export function changeServerType(serverType: ServerType): AppThunk<Promise<void>> {
   return async (dispatch) => {
     await setSetting(SESSION_SERVER_TYPE, serverType);
     dispatch({type: CHANGE_SERVER_TYPE, serverType});
@@ -455,7 +485,7 @@ export function changeServerType(serverType) {
 /**
  * Set a server parameter (host, port, etc...)
  */
-export function setServerParam(name, value, serverType) {
+export function setServerParam(name: string, value: unknown, serverType?: ServerType): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     serverType = serverType || getState().builder.serverType;
     await setSetting(SESSION_SERVER_TYPE, serverType);
@@ -467,7 +497,7 @@ export function setServerParam(name, value, serverType) {
  * Set the local server hostname and port to whatever was saved in 'actions/StartServer.js' so that it
  * defaults to what the currently running appium server is
  */
-export function setLocalServerParams() {
+export function setLocalServerParams(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     let serverArgs = await getSetting(SERVER_ARGS);
     // Get saved server args from settings and set local server settings to it. If there are no saved args, set local
@@ -510,7 +540,7 @@ export function setLocalServerParams() {
  * Set the server parameters to whatever they were last saved as.
  * Params are saved whenever there's a new session
  */
-export function setSavedServerParams() {
+export function setSavedServerParams(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     let server = await getSetting(SESSION_SERVER_PARAMS);
     let serverType = await getSetting(SESSION_SERVER_TYPE);
@@ -519,7 +549,7 @@ export function setSavedServerParams() {
     if (server) {
       // if we have a cloud provider as a saved server, but for some reason the
       // cloud provider is no longer in the list, revert server type to remote
-      if (Object.values(SERVER_TYPES).includes(serverType) && !currentProviders.includes(serverType)) {
+      if (serverType && Object.values(SERVER_TYPES).includes(serverType) && !currentProviders.includes(serverType)) {
         serverType = SERVER_TYPES.REMOTE;
       }
       dispatch({type: SET_SERVER, server, serverType});
@@ -531,7 +561,7 @@ export function setSavedServerParams() {
  * Checks if the app was launched by opening a file -
  * if yes, switch to capability builder and set the current details from the file contents
  */
-export function initFromSessionFile() {
+export function initFromSessionFile(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     let sessionFileString;
     try {
@@ -540,12 +570,12 @@ export function initFromSessionFile() {
       log.warn(`Error loading session file on startup: ${err.message}`);
     }
     if (!sessionFileString) {
-      return null;
+      return;
     }
     const sessionJSON = parseAndValidateSessionFileString(sessionFileString);
     if (sessionJSON) {
       dispatch({type: SET_STATE_FROM_FILE, sessionJSON});
-      switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER)(dispatch, getState);
+      await switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER)(dispatch, getState);
     } else {
       notification.error({
         title: i18n.t('invalidSessionFile'),
@@ -560,29 +590,28 @@ export function initFromSessionFile() {
  * their details as new session sets.
  * Duplicate session names are intentionally OK
  */
-export function importSessionFiles(fileList) {
-  return async (dispatch) => {
+export function importSessionFiles(fileList: File[]): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
     dispatch({type: SESSION_UPLOAD_REQUESTED});
     const sessions = await readTextFromUploadedFiles(fileList);
-    const invalidSessionFiles = [];
-    const parsedSessions = [];
+    const invalidSessionFiles: string[] = [];
+    const parsedSessions: ParsedSessionFile[] = [];
     for (const session of sessions) {
-      const {fileName, content, error} = session;
       // Some error occurred while reading the uploaded file
-      if (error) {
-        invalidSessionFiles.push(fileName);
+      if (session.error || session.content === undefined) {
+        invalidSessionFiles.push(session.fileName);
         continue;
       }
-      const sessionJSON = parseAndValidateSessionFileString(content);
+      const sessionJSON = parseAndValidateSessionFileString(session.content);
       if (!sessionJSON) {
-        invalidSessionFiles.push(fileName);
+        invalidSessionFiles.push(session.fileName);
         continue;
       }
       parsedSessions.push(sessionJSON);
     }
 
     for (const parsedSession of parsedSessions) {
-      await saveSession(parsedSession)(dispatch);
+      await saveSession(parsedSession)(dispatch, getState);
     }
     dispatch({type: SESSION_UPLOAD_DONE});
 
@@ -598,7 +627,7 @@ export function importSessionFiles(fileList) {
 /**
  * Packages the current server and capability details in an .appiumsession file
  */
-export function exportSavedSession(session) {
+export function exportSavedSession(session: SavedSession): AppThunk<Promise<void>> {
   return async () => {
     const cleanedName = session.name?.trim() || DEFAULT_SESSION_NAME;
     const cleanedServer = {
@@ -622,7 +651,7 @@ export function exportSavedSession(session) {
 /**
  * Retrieve all running sessions for the currently configured server details
  */
-export function getRunningSessions() {
+export function getRunningSessions(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const avoidServerTypes = ['sauce'];
     const state = getState().builder;
@@ -682,39 +711,42 @@ export function getRunningSessions() {
   };
 }
 
-export function startDesiredCapsNameEditor() {
+export function startDesiredCapsNameEditor(): AppThunk {
   return (dispatch) => {
     dispatch({type: ENABLE_DESIRED_CAPS_NAME_EDITOR});
   };
 }
 
-export function abortDesiredCapsNameEditor() {
+export function abortDesiredCapsNameEditor(): AppThunk {
   return (dispatch) => {
     dispatch({type: ABORT_DESIRED_CAPS_NAME_EDITOR});
   };
 }
 
-export function saveDesiredCapsName() {
-  return (dispatch, getState) => {
+export function saveDesiredCapsName(): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
     const {server, serverType, caps, capsUUID, desiredCapsName} = getState().builder;
     dispatch({type: SAVE_DESIRED_CAPS_NAME, name: desiredCapsName});
-    saveSession({server, serverType, caps, name: desiredCapsName, uuid: capsUUID}, true)(dispatch);
+    await saveSession({server, serverType, caps, name: desiredCapsName as string, uuid: capsUUID}, true)(
+      dispatch,
+      getState,
+    );
   };
 }
 
-export function setDesiredCapsName(desiredCapsName) {
+export function setDesiredCapsName(desiredCapsName: string): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_DESIRED_CAPS_NAME, desiredCapsName});
   };
 }
 
-export function startDesiredCapsEditor() {
+export function startDesiredCapsEditor(): AppThunk {
   return (dispatch) => {
     dispatch({type: ENABLE_DESIRED_CAPS_EDITOR});
   };
 }
 
-export function abortDesiredCapsEditor() {
+export function abortDesiredCapsEditor(): AppThunk {
   return (dispatch) => {
     dispatch({type: ABORT_DESIRED_CAPS_EDITOR});
   };
@@ -723,7 +755,7 @@ export function abortDesiredCapsEditor() {
 // Overwrite the current caps array with the raw data:
 // * New caps get a new id, type, and enabled state set to true;
 // * Existing caps keep their id and enabled state, but their type is updated.
-export function saveRawDesiredCaps(currentCapsArray, rawDesiredCaps) {
+export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesiredCaps: string): AppThunk {
   return (dispatch) => {
     try {
       const rawCapsObj = JSON.parse(rawDesiredCaps);
@@ -754,11 +786,11 @@ export function saveRawDesiredCaps(currentCapsArray, rawDesiredCaps) {
   };
 }
 
-export function setRawDesiredCaps(rawDesiredCaps) {
+export function setRawDesiredCaps(rawDesiredCaps: string): AppThunk {
   return (dispatch, getState) => {
     const state = getState().builder;
     let isValidCapsJson = true;
-    let invalidCapsJsonReason;
+    let invalidCapsJsonReason: string | undefined;
     if (state.isValidatingCapsJson) {
       try {
         JSON.parse(rawDesiredCaps);
@@ -771,19 +803,19 @@ export function setRawDesiredCaps(rawDesiredCaps) {
   };
 }
 
-export function addCloudProvider() {
+export function addCloudProvider(): AppThunk {
   return (dispatch) => {
     dispatch({type: IS_ADDING_CLOUD_PROVIDER, isAddingProvider: true});
   };
 }
 
-export function stopAddCloudProvider() {
+export function stopAddCloudProvider(): AppThunk {
   return (dispatch) => {
     dispatch({type: IS_ADDING_CLOUD_PROVIDER, isAddingProvider: false});
   };
 }
 
-export function addVisibleProvider(provider) {
+export function addVisibleProvider(provider: ServerType): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     let currentProviders = getState().builder.visibleProviders;
     const providers = [...new Set([...currentProviders, provider])];
@@ -792,7 +824,7 @@ export function addVisibleProvider(provider) {
   };
 }
 
-export function removeVisibleProvider(provider) {
+export function removeVisibleProvider(provider: ServerType): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const {serverType, visibleProviders} = getState().builder;
     if (serverType === provider) {
@@ -805,14 +837,14 @@ export function removeVisibleProvider(provider) {
   };
 }
 
-export function setVisibleProviders() {
+export function setVisibleProviders(): AppThunk<Promise<void>> {
   return async (dispatch) => {
     const providers = await getSetting(VISIBLE_PROVIDERS);
     dispatch({type: SET_PROVIDERS, providers});
   };
 }
 
-export function bindWindowClose() {
+export function bindWindowClose(): AppThunk {
   return (dispatch, getState) => {
     window.addEventListener('beforeunload', async () => {
       let {driver} = getState().inspector;
@@ -826,7 +858,7 @@ export function bindWindowClose() {
   };
 }
 
-export function setAddVendorPrefixes(addVendorPrefixes) {
+export function setAddVendorPrefixes(addVendorPrefixes: boolean): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_ADD_VENDOR_PREFIXES, addVendorPrefixes});
   };
@@ -837,7 +869,7 @@ export function setAddVendorPrefixes(addVendorPrefixes) {
  * This is useful when the inspector is accessed via the plugin at http://localhost:PORT/inspector
  * The port from the URL takes precedence when running in plugin mode
  */
-export function setPortFromUrl() {
+export function setPortFromUrl(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     if (typeof window === 'undefined' || !window.location) {
       return;
@@ -859,7 +891,9 @@ export function setPortFromUrl() {
   };
 }
 
-export function initFromQueryString(loadNewSession) {
+export function initFromQueryString(
+  loadNewSession: (caps: CapabilityEntry[] | null, attachSessId?: string | null) => unknown,
+): AppThunk<unknown> {
   return (dispatch, getState) => {
     if (!isFirstRun) {
       return;
@@ -907,9 +941,13 @@ export function initFromQueryString(loadNewSession) {
 /**
  * Shared helper to run requests to session endpoints with safe fallbacks and logging
  */
-async function fetchSessionsWithFallback(url, headers, formatter = (res) => res.value ?? []) {
+async function fetchSessionsWithFallback<T = {value?: RunningSession[]}>(
+  url: string,
+  headers: Record<string, string> | undefined,
+  formatter: (res: T) => RunningSession[] = (res) => (res as {value?: RunningSession[]}).value ?? [],
+): Promise<RunningSession[]> {
   try {
-    const res = await fetchSessionInformation({url, headers});
+    const res = await fetchSessionInformation<T>({url, headers});
     const data = formatter(res);
     return Array.isArray(data) ? data : [];
   } catch (err) {
@@ -918,20 +956,27 @@ async function fetchSessionsWithFallback(url, headers, formatter = (res) => res.
   }
 }
 
-function parseAndValidateSessionFileString(sessionFileString) {
-  const sessionJSON = parseSessionFileContents(sessionFileString);
-  if (sessionJSON === null) {
+function parseAndValidateSessionFileString(sessionFileString: string): ParsedSessionFile | null {
+  const sessionFile = parseSessionFileContents(sessionFileString);
+  if (sessionFile === null) {
     return null;
   }
-  sessionJSON.serverType = Object.keys(sessionJSON.server).find((type) => type !== SERVER_TYPES.ADVANCED);
-  sessionJSON.visibleProviders = sessionJSON.serverType !== SERVER_TYPES.REMOTE ? [sessionJSON.serverType] : [];
-  return sessionJSON;
+  const serverType = Object.keys(sessionFile.server).find((type) => type !== SERVER_TYPES.ADVANCED) as ServerType;
+  return {...sessionFile, serverType, visibleProviders: serverType !== SERVER_TYPES.REMOTE ? [serverType] : []};
 }
 
 /**
- * @returns {Promise<VendorProperties | false | {}>}
+ * @returns the vendor properties, or `false` if they could not be determined
  */
-async function retrieveVendorProperties({server, serverType, sessionCaps}) {
+async function retrieveVendorProperties({
+  server,
+  serverType,
+  sessionCaps,
+}: {
+  server: SessionServer;
+  serverType: ServerType;
+  sessionCaps: SessionCapabilities;
+}): Promise<VendorProperties | false> {
   //
   // To register a new session vendor:
   // - Implement a new class inherited from BaseVendor in app/common/renderer/lib/vendor/<vendor_name>.ts
@@ -956,12 +1001,16 @@ async function retrieveVendorProperties({server, serverType, sessionCaps}) {
   }
 }
 
+/** WebDriver server options, plus the client flags that are set when attaching to a session */
+type ServerOptions = Partial<Options.WebDriver> & {isMobile?: boolean; isIOS?: boolean; isAndroid?: boolean};
+
 /**
  * Assemble server options from the vendor properties
- *
- * @returns {{serverOpts: object, serverDetails: object}}
  */
-function buildServerConnection(vendorProperties) {
+function buildServerConnection(vendorProperties: VendorProperties): {
+  serverOpts: ServerOptions;
+  serverDetails: ServerDetails;
+} {
   let {host, port, username, accessKey, https, path, headers} = vendorProperties;
   const protocol = https ? 'https' : 'http';
 
@@ -972,9 +1021,9 @@ function buildServerConnection(vendorProperties) {
 
   const serverUrl = `${protocol}://${host}:${port}${path === '/' ? '' : path}`;
 
-  const serverOpts = {
+  const serverOpts: ServerOptions = {
     hostname: host,
-    port: parseInt(port, 10),
+    port: parseInt(String(port), 10),
     protocol,
     path,
     headers,
@@ -1005,14 +1054,19 @@ function buildServerConnection(vendorProperties) {
 /**
  * Attach to an already running session
  */
-async function attachToRunningSession(attachSessId, session, serverOpts, {serverUrl, headers}) {
+async function attachToRunningSession(
+  attachSessId: string,
+  session: SessionBuilderState,
+  serverOpts: ServerOptions,
+  {serverUrl, headers}: ServerDetails,
+) {
   // When attaching to a session id, webdriver does not fully populate client information, so
   // we should supplement by attaching session capabilities that we are attaching to, if they
   // exist in our cache of running appium sessions. Otherwise (in the case where we are
   // autostarting and attaching to a new session, retrieve session details via a server call)
   serverOpts.isMobile = true;
   const attachedSession = session.runningAppiumSessions.find((session) => session.id === attachSessId);
-  let attachedSessionCaps;
+  let attachedSessionCaps: KeySessionCaps | undefined;
   if (attachedSession) {
     attachedSessionCaps = attachedSession.capabilities;
     if (session.serverType === SERVER_TYPES.TESTMUAI) {
@@ -1021,7 +1075,7 @@ async function attachToRunningSession(attachSessId, session, serverOpts, {server
   } else {
     try {
       const detailsUrl = `${serverUrl}/session/${attachSessId}`;
-      const res = await fetchSessionInformation({
+      const res = await fetchSessionInformation<{value: KeySessionCaps}>({
         url: detailsUrl,
         headers,
         timeout: CONN_TIMEOUT,
@@ -1033,27 +1087,33 @@ async function attachToRunningSession(attachSessId, session, serverOpts, {server
       throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}), {cause: err});
     }
   }
-  serverOpts.isIOS = Boolean(attachedSessionCaps.platformName.match(/iOS/i));
-  serverOpts.isAndroid = Boolean(attachedSessionCaps.platformName.match(/Android/i));
+  const platformName = attachedSessionCaps?.platformName;
+  if (typeof platformName !== 'string') {
+    throw new Error(i18n.t('attachSessionNotRunning', {attachSessId}));
+  }
+  serverOpts.isIOS = Boolean(platformName.match(/iOS/i));
+  serverOpts.isAndroid = Boolean(platformName.match(/Android/i));
   return WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
 }
 
 /**
  * Detect whether the session is native or web/hybrid
  */
-function getAppMode(driver, sessionCaps, attachSessId) {
+function getAppMode(driver: WDSessionDriver, sessionCaps: SessionCapabilities, attachSessId: string | null) {
   // When attaching to an existing session, sessionCaps doesn't carry browserName,
   // so read it from driver.capabilities (populated from the running session after attach).
-  const {browserName = ''} = attachSessId ? driver.capabilities : sessionCaps;
+  const {browserName = ''} = (attachSessId ? driver.capabilities : sessionCaps) as {browserName?: string};
   return browserName.trim() !== '' ? APP_MODE.WEB_HYBRID : APP_MODE.NATIVE;
 }
 
 /**
  * Get the MJPEG screenshot URL from the session capabilities, if there is one
- *
- * @returns {string | null}
  */
-function getMjpegScreenshotUrl(driver, serverType, {protocol, host}) {
+function getMjpegScreenshotUrl(
+  driver: WDSessionDriver,
+  serverType: ServerType,
+  {protocol, host}: ServerDetails['serverUrlParts'],
+): string | null {
   let mjpegScreenshotUrl = driver.capabilities[`appium:${MJPEG_CAP}`] || driver.capabilities[MJPEG_CAP] || null;
 
   let mjpegScreenshotPort =
@@ -1071,7 +1131,7 @@ function getMjpegScreenshotUrl(driver, serverType, {protocol, host}) {
   return mjpegScreenshotUrl;
 }
 
-async function fetchAllSessions(baseUrl, headers) {
+async function fetchAllSessions(baseUrl: string, headers?: Record<string, string>) {
   const appiumSessionsEndpoint = `${baseUrl}appium/sessions`;
   const seleniumSessionsEndpoint = `${baseUrl}status`;
 
@@ -1089,12 +1149,8 @@ async function fetchAllSessions(baseUrl, headers) {
  * Combines the provider's session-list API (derived from the hub host) with the
  * standard /wd/hub/sessions endpoint, tolerating failures from either source so
  * one unavailable endpoint doesn't hide the sessions from the other.
- *
- * @param {string} host
- * @param {object} headers
- * @returns {Promise<object[]>}
  */
-async function fetchTestMuAISessions(host, headers) {
+async function fetchTestMuAISessions(host: string, headers?: Record<string, string>) {
   const sessionListHost = host
     .replace(/^mobile-hub\./, 'api.')
     .replace(/^mobile-hub-/, 'api-')
@@ -1112,16 +1168,14 @@ async function fetchTestMuAISessions(host, headers) {
 
 /**
  * Add custom capabilities
- *
- * @param {object} caps
  */
-function addCustomCaps(caps) {
-  const {platformName = ''} = caps;
-  const androidCustomCaps = {};
+function addCustomCaps(caps: SessionCapabilities): SessionCapabilities {
+  const {platformName = ''} = caps as {platformName?: string};
+  const androidCustomCaps: SessionCapabilities = {};
   // Make sure the screenshot is taken of the whole screen when the ChromeDriver is used
   androidCustomCaps[CAPS_NATIVE_WEB_SCREENSHOT] = true;
 
-  const iosCustomCaps = {};
+  const iosCustomCaps: SessionCapabilities = {};
   // Always add the includeSafariInWebviews for future HTML detection
   // This will ensure that if you use AD to switch between App and browser
   // that it can detect Safari as a webview

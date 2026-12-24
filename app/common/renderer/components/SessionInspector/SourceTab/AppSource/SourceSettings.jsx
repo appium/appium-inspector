@@ -15,7 +15,9 @@ const SourceSettings = ({importantAttrs, updateImportantAttrs, expansionDepth, u
   const settingsLabel = t('Source Settings');
   const expansionDepthLabel = t('Source Expansion Depth');
   const customizeAttrsLabel = t('Customize Visible Attributes');
-  const availableAttrs = [...new Set([...IMPORTANT_SOURCE_ATTRS, ...importantAttrs])].sort();
+  const availableAttrs = [...new Set([...IMPORTANT_SOURCE_ATTRS, ...importantAttrs])].sort((a, b) =>
+    a.localeCompare(b),
+  );
 
   return (
     <>

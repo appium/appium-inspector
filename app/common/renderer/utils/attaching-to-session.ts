@@ -52,6 +52,23 @@ export interface SeleniumGridStatus {
   };
 }
 
+/**
+ * Unwraps nested capability structures returned by the TestMu AI server.
+ * The server may wrap capabilities under a 'capabilities' key and/or a 'desired' key.
+ */
+export function unwrapTestMuAICaps(caps: KeySessionCaps | undefined): KeySessionCaps | undefined {
+  if (!caps) {
+    return caps;
+  }
+  if (caps.capabilities) {
+    caps = caps.capabilities;
+  }
+  if (caps.desired) {
+    caps = caps.desired;
+  }
+  return caps;
+}
+
 class DefaultKeySessionCaps {
   protected readonly caps: KeySessionCaps;
 

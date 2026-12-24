@@ -3,8 +3,8 @@ import {Component} from 'react';
 import {copyToClipboard} from '../../utils/other.js';
 import ErrorMessage from './ErrorMessage.jsx';
 
-const copyTrace = (trace) => {
-  copyToClipboard(trace);
+const copyTrace = async (trace) => {
+  await copyToClipboard(trace);
 };
 
 export default class ErrorBoundary extends Component {

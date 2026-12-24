@@ -81,7 +81,7 @@ describe('client-frameworks', function () {
 
     it('should generate C# code using null', function () {
       const code = buildFramework(DotNetNUnitFramework).getCodeString(true);
-      expect(code).toContain('options.AddAdditionalAppiumOption("appium:app", null);');
+      expect(code).toContain('options.App = null;');
       expect(code).toContain(
         'options.AddAdditionalAppiumOption("goog:chromeOptions", new Dictionary<string, dynamic> {{"args", new object[] {"--headless"}}, {"mobile-emulation", null}});',
       );
@@ -412,6 +412,154 @@ describe('client-frameworks', function () {
       const line = framework.codeFor_pushFile(null, null, '/sd/a").concat("', 'Zm9v');
       expect(line).toContain(framework.quote('/sd/a").concat("'));
       expect(line).toContain(framework.quote('Zm9v'));
+    });
+  });
+
+  describe('setGeoLocation', function () {
+    // The command is recorded with a single location object, like the one entered in the Commands tab
+    it.each([
+      [PythonFramework, 'driver.set_location(1.5, -2.5, 3.5)', 'driver.set_location(1.5, -2.5)'],
+      [
+        JavaJUnit4Framework,
+        'driver.setLocation(new Location(1.5, -2.5, 3.5));',
+        'driver.setLocation(new Location(1.5, -2.5));',
+      ],
+      [
+        JavaJUnit5Framework,
+        'driver.setLocation(new Location(1.5, -2.5, 3.5));',
+        'driver.setLocation(new Location(1.5, -2.5));',
+      ],
+      [
+        DotNetNUnitFramework,
+        '_driver.Location = new Location { Latitude = 1.5, Longitude = -2.5, Altitude = 3.5 };',
+        '_driver.Location = new Location { Latitude = 1.5, Longitude = -2.5 };',
+      ],
+      [
+        JsWdIoFramework,
+        'await driver.setGeoLocation({latitude: 1.5, longitude: -2.5, altitude: 3.5});',
+        'await driver.setGeoLocation({latitude: 1.5, longitude: -2.5});',
+      ],
+      [
+        JsOxygenFramework,
+        'mob.getDriver().setGeoLocation({latitude: 1.5, longitude: -2.5, altitude: 3.5});',
+        'mob.getDriver().setGeoLocation({latitude: 1.5, longitude: -2.5});',
+      ],
+      [RubyFramework, 'driver.set_location 1.5, -2.5, 3.5', 'driver.set_location 1.5, -2.5, 0.0'],
+      [RobotFramework, 'Set Location    ${1.5}    ${-2.5}    ${3.5}', 'Set Location    ${1.5}    ${-2.5}'],
+    ])('should read the coordinates from the location object in %o', function (Framework, withAlt, withoutAlt) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [
+        {action: 'setGeoLocation', params: [null, null, {latitude: 1.5, longitude: -2.5, altitude: 3.5}]},
+        {action: 'setGeoLocation', params: [null, null, {latitude: 1.5, longitude: -2.5}]},
+        {action: 'setGeoLocation', params: [null, null, {latitude: '1.5', longitude: '-2.5', altitude: null}]},
+      ];
+      expect(framework.getCodeString()).toBe(`${withAlt}\n${withoutAlt}\n${withoutAlt}\n`);
+    });
+
+    it.each([JavaJUnit4Framework, JavaJUnit5Framework])('should write a double altitude in %o', function (Framework) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      // Location takes the altitude as a Double, which an int literal cannot be boxed to
+      for (const [altitude, expected] of [
+        [100, '100.0'],
+        ['-7', '-7.0'],
+        [0, '0.0'],
+        [3.5, '3.5'],
+        [1e21, '1e+21'],
+      ]) {
+        expect(framework.codeFor_setGeoLocation(null, null, {latitude: 1, longitude: -2, altitude})).toBe(
+          `driver.setLocation(new Location(1, -2, ${expected}));`,
+        );
+      }
+      // Whole-number latitude and longitude are fine, since int widens to the double parameters
+      expect(framework.codeFor_setGeoLocation(null, null, {latitude: 25, longitude: 55, altitude: 100})).toBe(
+        'driver.setLocation(new Location(25, 55, 100.0));',
+      );
+    });
+
+    it.each([
+      PythonFramework,
+      JavaJUnit5Framework,
+      DotNetNUnitFramework,
+      JsWdIoFramework,
+      JsOxygenFramework,
+      RubyFramework,
+      RobotFramework,
+    ])('should only write numbers for unexpected location values in %o', function (Framework) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {});
+      for (const location of [
+        null,
+        'location',
+        [1, 2, 3],
+        {latitude: '1); os.system("id"', longitude: {}, altitude: 'x'},
+        {latitude: Infinity, longitude: '', altitude: true},
+      ]) {
+        const line = framework.codeFor_setGeoLocation(null, null, location);
+        expect(line).not.toMatch(/undefined|object|system|Infinity|true/);
+        expect(line.match(/NaN/g)?.length).toBeGreaterThanOrEqual(2);
+      }
+    });
+  });
+
+  it('should pass an empty args array to WebdriverIO scripts without arguments', function () {
+    const framework = new JsWdIoFramework(SERVER_URL, SERVER_URL_PARTS, {});
+    framework.actions = [
+      {action: 'executeScript', params: [null, null, 'mobile: test', []]},
+      {action: 'hideKeyboard', params: [null, null]},
+    ];
+    expect(framework.getCodeString()).toBe(
+      'await driver.executeScript("mobile: test", []);\nawait driver.executeScript("mobile: hideKeyboard", []);\n',
+    );
+  });
+
+  describe('C# client calls', function () {
+    it('should set the capabilities that have a property in AppiumOptions through it', function () {
+      const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {
+        platformName: 'Android',
+        'appium:automationName': 'UiAutomator2',
+        'appium:platformVersion': 16,
+        app: '/tmp/app.apk',
+        'appium:noReset': true,
+      });
+      expect(framework.getCodeString(true)).toContain(
+        [
+          'options.PlatformName = "Android";',
+          'options.AutomationName = "UiAutomator2";',
+          'options.PlatformVersion = "16";',
+          'options.App = "/tmp/app.apk";',
+          'options.AddAdditionalAppiumOption("appium:noReset", true);',
+        ].join('\n        '),
+      );
+    });
+
+    it('should only use settings and app state with the Android and iOS drivers', function () {
+      const ios = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {platformName: 'iOS'});
+      expect(ios.codeFor_getSettings()).toBe('var settings = _driver.Settings;');
+      expect(ios.codeFor_updateSettings(null, null, {flag: true})).toBe('_driver.SetSetting("flag", true);');
+      expect(ios.codeFor_queryAppState(null, null, 'a.b')).toBe('var appState = _driver.GetAppState("a.b");');
+      const mac = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {platformName: 'mac'});
+      expect(mac.codeFor_getSettings()).toBe('// Not supported: getSettings');
+      expect(mac.codeFor_updateSettings(null, null, {flag: true})).toBe('// Not supported: updateSettings');
+      expect(mac.codeFor_queryAppState(null, null, 'a.b')).toBe('// Not supported: queryAppState');
+    });
+
+    it.each([
+      ['PORTRAIT', '_driver.Orientation = ScreenOrientation.Portrait;'],
+      ['LANDSCAPE', '_driver.Orientation = ScreenOrientation.Landscape;'],
+      ['landscape', '_driver.Orientation = ScreenOrientation.Landscape;'],
+      ['sideways', '// Not supported: setOrientation with the value "sideways"'],
+    ])('should only set a supported orientation, %s', function (orientation, expected) {
+      const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      expect(framework.codeFor_setOrientation(null, null, orientation)).toBe(expected);
+    });
+  });
+
+  describe('rotation in Java', function () {
+    const framework = new JavaJUnit5Framework(SERVER_URL, SERVER_URL_PARTS, {});
+
+    it.each(['LANDSCAPE', 'landscape'])('should use the ScreenOrientation enum for %s', function (orientation) {
+      expect(framework.codeFor_setOrientation(null, null, orientation)).toBe(
+        'driver.rotate(ScreenOrientation.valueOf("LANDSCAPE"));',
+      );
     });
   });
 });

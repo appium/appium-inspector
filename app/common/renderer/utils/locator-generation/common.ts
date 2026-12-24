@@ -2,7 +2,7 @@ import type {Document, Element} from '@xmldom/xmldom';
 
 import {ALL_STRATEGIES, getDriverStrategies} from '../../constants/locator-strategies.js';
 import type {LocatorStrategy} from '../../constants/locator-strategies.js';
-import type {SuggestedLocators} from '../../types/locator.js';
+import type {SuggestedLocatorList, SuggestedLocators} from '../../types/locator.js';
 import type {SourceNode} from '../../types/source.js';
 import {findDOMNodeByPath, xmlToDOM} from '../source-parsing.js';
 import {getOptimalClassChain} from './class-chain.js';
@@ -25,7 +25,7 @@ export function getSuggestedLocators(
   sourceXML: string,
   isNative: boolean,
   automationName: string,
-): [LocatorStrategy, string][] {
+): SuggestedLocatorList {
   const simpleLocElementProps = {
     tag: selectedElement.tagName,
     attributes: selectedElement.attributes,
@@ -33,7 +33,7 @@ export function getSuggestedLocators(
   const sourceDoc = xmlToDOM(sourceXML);
   const simpleLocators = getSimpleSuggestedLocators(simpleLocElementProps, sourceDoc, automationName, isNative);
   const complexLocators = getComplexSuggestedLocators(selectedElement.path, sourceDoc, isNative, automationName);
-  return Object.entries({...simpleLocators, ...complexLocators}) as [LocatorStrategy, string][];
+  return Object.entries({...simpleLocators, ...complexLocators}) as SuggestedLocatorList;
 }
 
 /**
