@@ -15,8 +15,8 @@ export class WebmateVendor extends BaseVendor {
       const customHost = (webmate.seleniumHost as string | undefined)?.trim();
       this._checkInputPropertyPresence(vendorName, [{name: 'Host', val: customHost}]);
       const customHostDefined = customHost as string;
-      // The scheme is optional, as the field asks for a host
-      const hasScheme = /^https?:/i.test(customHostDefined);
+      // The scheme is optional, as the field asks for a host. URL() also accepts http(s) with a single slash
+      const hasScheme = /^([a-z][a-z\d+.-]*:\/\/|https?:[\\/])/i.test(customHostDefined);
       host = this._validateUrl(hasScheme ? customHostDefined : `https://${customHostDefined}`).hostname;
     }
     const path = '/wd/hub';
