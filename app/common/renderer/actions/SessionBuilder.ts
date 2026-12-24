@@ -119,21 +119,18 @@ let isFirstRun = true; // we only want to auto start a session on a first run
 
 const JSON_TYPES: (string | undefined)[] = ['object', 'number', 'boolean'];
 
+// The capability builder edits object values as JSON text, so parse them back
+export function getCapValue({type, value}: CapabilityEntry): unknown {
+  if (typeof value === 'string' && JSON_TYPES.includes(type)) {
+    try {
+      return JSON.parse(value);
+    } catch {}
+  }
+  return value;
+}
+
 export function getCapsObject(caps: CapabilityEntry[]): SessionCapabilities {
-  return Object.assign(
-    {},
-    ...caps
-      .filter((cap) => cap.enabled)
-      .map((cap) => {
-        if (JSON_TYPES.indexOf(cap.type) !== -1) {
-          try {
-            let obj = JSON.parse(cap.value as string);
-            return {[String(cap.name)]: obj};
-          } catch {}
-        }
-        return {[String(cap.name)]: cap.value};
-      }),
-  );
+  return Object.assign({}, ...caps.filter((cap) => cap.enabled).map((cap) => ({[String(cap.name)]: getCapValue(cap)})));
 }
 
 interface ShowErrorParams {
@@ -777,7 +774,8 @@ export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesir
         ...currentCapsObj[name], // overrides id and enabled, if present
         type: typeof value === 'string' ? 'text' : typeof value,
         name,
-        value,
+        // The capability builder edits object values as JSON text
+        value: typeof value === 'object' ? JSON.stringify(value) : value,
       }));
       dispatch({type: SAVE_RAW_DESIRED_CAPS, caps: newCapsArray});
     } catch (e) {
