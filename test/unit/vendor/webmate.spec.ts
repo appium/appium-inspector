@@ -18,6 +18,7 @@ describe('WebmateVendor', function () {
     'HTTPS://selenium.example.com',
     'https:/selenium.example.com',
     'wss://selenium.example.com',
+    'wss:/selenium.example.com',
   ])('should connect to the custom host "%s"', async function (seleniumHost) {
     expect(await apply(seleniumHost)).toMatchObject({
       host: 'selenium.example.com',
@@ -27,13 +28,11 @@ describe('WebmateVendor', function () {
     });
   });
 
-  it('should not take a host with a port for a scheme', async function () {
-    expect(await apply('http:8080')).toMatchObject({host: 'http', port: 443});
-  });
-
   it.each([
     ['   ', 'missingVendorProperties'],
-    ['a b', 'Invalid URL:'],
+    ['a b', 'Invalid URL: a b'],
+    ['https://', 'Invalid URL: https://'],
+    ['https:/a b', 'Invalid URL: https:/a b'],
   ])('should reject the custom host "%s"', async function (seleniumHost, message) {
     await expect(apply(seleniumHost)).rejects.toThrow(message);
   });

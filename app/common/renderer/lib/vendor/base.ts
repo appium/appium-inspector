@@ -73,11 +73,11 @@ export abstract class BaseVendor {
     }
   }
 
-  protected _validateUrl(url: string): URL {
+  protected _validateUrl(url: string, input = url): URL {
     try {
       return new URL(url);
     } catch {
-      throw new Error(`${i18n.t('Invalid URL:')} ${url}`);
+      throw new Error(`${i18n.t('Invalid URL:')} ${input}`);
     }
   }
 
