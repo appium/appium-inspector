@@ -5,7 +5,7 @@ import type {ScreenshotInteractionMode} from '../constants/screenshot.js';
 import type {AppMode, ClientFramework, InspectorTab} from '../constants/session-inspector.js';
 import type WDSessionDriver from '../lib/appium/session-driver.js';
 import type {Gesture, SavedGesture} from './gesture.js';
-import type {AppContext, WindowSize} from './inspector-driver.js';
+import type {AppContext, WindowHandles, WindowSize} from './inspector-driver.js';
 import type {SuggestedLocatorList} from './locator.js';
 import type {SessionCapabilities, ServerUrlParts} from './session.js';
 import type {EmptySource, SourceNode} from './source.js';
@@ -53,6 +53,16 @@ export interface ElementBounds {
   size: {width: number; height: number};
 }
 
+/** The state of the visible window selector. The optional fields are only present after the handles are retrieved. */
+export interface WindowHandlePicker {
+  id: number;
+  /** The ID of the request that the current handles come from */
+  requestId?: number;
+  /** The context that the handles were requested in */
+  context?: string;
+  windows?: WindowHandles;
+}
+
 /** The Redux state of the session inspector. The optional fields are only present after their action. */
 export interface SessionInspectorState {
   savedGestures: SavedGesture[];
@@ -71,6 +81,7 @@ export interface SessionInspectorState {
   sessionCaps: SessionCapabilities;
   featureCaps: FeatureCaps;
   sessionSettings: Record<string, unknown>;
+  windowHandlePicker: WindowHandlePicker | null;
   isGestureEditorVisible: boolean;
   isLocatorSearchModalVisible: boolean;
   showCentroids: boolean;
@@ -177,6 +188,8 @@ export interface SessionInspectorActions {
     appMode: AppMode;
     isUsingMjpegMode: boolean;
   };
+  SET_WINDOW_HANDLE_PICKER: {picker: WindowHandlePicker | null};
+  SET_WINDOW_HANDLES: {pickerId: number; requestId: number; windows: WindowHandles; context?: string};
   STORE_SESSION_SETTINGS: {sessionSettings: Record<string, unknown>};
   SHOW_LOCATOR_SEARCH_MODAL: {};
   HIDE_LOCATOR_SEARCH_MODAL: {};

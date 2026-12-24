@@ -145,7 +145,7 @@ export default function inspector(state = INITIAL_STATE, action: SessionInspecto
 
     case SET_WINDOW_HANDLES: {
       const picker = state.windowHandlePicker;
-      if (picker?.id !== action.pickerId || picker.requestId > action.requestId) {
+      if (picker?.id !== action.pickerId || (picker.requestId ?? 0) > action.requestId) {
         return state;
       }
       return {
