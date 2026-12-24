@@ -55,6 +55,8 @@ export interface ExecuteMethodParams {
   skipScreenshot?: boolean;
   /** Whether to request the source before the other refresh requests */
   preferSourceFirst?: boolean;
+  /** Whether to also request the window handles during the refresh */
+  includeWindowHandles?: boolean;
   /** Whether the app is in native or hybrid mode */
   appMode?: AppMode;
 }
@@ -132,8 +134,22 @@ export interface ScreenshotUpdate {
   screenshotError?: unknown;
 }
 
+/** The windows exposed by the driver, or the reason why they could not be listed */
+export interface WindowHandles {
+  handles?: string[];
+  currentHandle?: string;
+  unavailable?: boolean;
+  /** Whether the driver does not implement the command at all */
+  unsupported?: boolean;
+}
+
 /** All updated app data retrieved after a command */
-export type RefreshUpdate = ContextUpdate & SourceUpdate & ScreenshotUpdate & WindowUpdate;
+export type RefreshUpdate = ContextUpdate &
+  SourceUpdate &
+  ScreenshotUpdate &
+  WindowUpdate & {
+    windowHandleUpdate?: Promise<WindowHandles>;
+  };
 
 /** Result of executing a method on the driver or an element, with the optional app data update */
 export type ExecuteMethodResult = Partial<CachedElement> & RefreshUpdate & {commandRes: unknown};

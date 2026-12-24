@@ -66,6 +66,8 @@ import {
   SET_SHOW_CENTROIDS,
   SET_SOURCE_AND_SCREENSHOT,
   SET_USER_WAIT_TIMEOUT,
+  SET_WINDOW_HANDLE_PICKER,
+  SET_WINDOW_HANDLES,
   SHOW_GESTURE_ACTION,
   SHOW_GESTURE_EDITOR,
   SHOW_LOCATOR_SEARCH_MODAL,
@@ -98,6 +100,7 @@ const INITIAL_STATE: SessionInspectorState = {
   sessionCaps: {},
   featureCaps: {},
   sessionSettings: {},
+  windowHandlePicker: null,
   isGestureEditorVisible: false,
   isLocatorSearchModalVisible: false,
   showCentroids: false,
@@ -136,6 +139,25 @@ export default function inspector(state = INITIAL_STATE, action: SessionInspecto
         windowSizeError: action.windowSizeError,
         findElementsExecutionTimes: [],
       };
+
+    case SET_WINDOW_HANDLE_PICKER:
+      return {...state, windowHandlePicker: action.picker};
+
+    case SET_WINDOW_HANDLES: {
+      const picker = state.windowHandlePicker;
+      if (picker?.id !== action.pickerId || (picker.requestId ?? 0) > action.requestId) {
+        return state;
+      }
+      return {
+        ...state,
+        windowHandlePicker: {
+          ...picker,
+          requestId: action.requestId,
+          context: action.context,
+          windows: action.windows,
+        },
+      };
+    }
 
     case QUIT_SESSION_REQUESTED:
       return {
@@ -281,6 +303,7 @@ export default function inspector(state = INITIAL_STATE, action: SessionInspecto
         ...state,
         serverDetails: action.serverDetails,
         driver: action.driver,
+        windowHandlePicker: null,
         sessionCaps: action.sessionCaps,
         featureCaps: action.featureCaps,
         appMode: action.appMode,
