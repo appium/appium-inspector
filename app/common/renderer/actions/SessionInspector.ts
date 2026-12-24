@@ -1,13 +1,33 @@
+import type {StringRecord} from '@appium/types';
 import sanitize from 'sanitize-filename';
 
 import {PREFER_SOURCE_FIRST, SAVED_CLIENT_FRAMEWORK, SET_SAVED_GESTURES} from '../../shared/setting-defs.js';
 import {COMMAND_EXECUTE_SCRIPT, COMMAND_UPDATE_SETTINGS} from '../constants/commands.js';
 import {DRIVERS} from '../constants/common.js';
+import type {LocatorStrategy} from '../constants/locator-strategies.js';
+import type {ScreenshotInteractionMode} from '../constants/screenshot.js';
 import {APP_MODE, NATIVE_APP, UNKNOWN_ERROR} from '../constants/session-inspector.js';
+import type {AppMode, ClientFramework, InspectorTab} from '../constants/session-inspector.js';
 import i18n from '../i18next.js';
 import InspectorDriver from '../lib/appium/inspector-driver.js';
+import type WDSessionDriver from '../lib/appium/session-driver.js';
 import {CLIENT_FRAMEWORK_MAP} from '../lib/client-frameworks/map.js';
 import {getSetting, setSetting} from '../polyfills.js';
+import type {AppThunk} from '../store.js';
+import type {Gesture, SavedGesture} from '../types/gesture.js';
+import type {
+  CachedElement,
+  ExecuteMethodResult,
+  FetchElementResult,
+  FetchElementsResult,
+  InspectorRunParams,
+  InspectorRunResult,
+  WindowSize,
+} from '../types/inspector-driver.js';
+import type {SuggestedLocatorList} from '../types/locator.js';
+import type {ElementBounds, FeatureCaps, FindElementTime, ServerDetails} from '../types/session-inspector.js';
+import type {SessionCapabilities} from '../types/session.js';
+import type {SourceNode} from '../types/source.js';
 import {debounce, isEmpty, omit} from '../utils/common.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {parseGestureFileContents} from '../utils/gesturefile-parsing.js';
@@ -18,6 +38,7 @@ import {notification} from '../utils/notification.js';
 import {getRandomId} from '../utils/other.js';
 import {findDOMNodeByPath, findJSONElementByPath, xmlToDOM, xmlToJSON} from '../utils/source-parsing.js';
 import {newSession, showError} from './SessionBuilder.js';
+import type {ErrorLike} from './SessionBuilder.js';
 
 export const SET_SESSION_DETAILS = 'SET_SESSION_DETAILS';
 export const SET_SOURCE_AND_SCREENSHOT = 'SET_SOURCE_AND_SCREENSHOT';
@@ -112,15 +133,38 @@ export const SET_AUTO_SESSION_RESTART = 'SET_AUTO_SESSION_RESTART';
 const KEEP_ALIVE_PING_INTERVAL = 20 * 1000;
 const NO_NEW_COMMAND_LIMIT = 24 * 60 * 60 * 1000; // Set timeout to 24 hours
 
+type ThunkParams = Parameters<AppThunk>;
+type Dispatch = ThunkParams[0];
+type GetState = ThunkParams[1];
+
+/** Parameters of a client method call */
+export type ClientMethodParams = InspectorRunParams & {autoSessionRestart?: boolean};
+
+/** Result of a client method call: whichever of these fields the called method returns */
+export type ClientMethodResult = Partial<ExecuteMethodResult & FetchElementResult & FetchElementsResult> & {
+  elementId?: string;
+};
+
+/**
+ * Unwraps the result of `callClientMethod`, which is `undefined` if the call failed
+ * (the error is already shown to the user). Throws in that case, so that the callers stop.
+ */
+function requireResult(result: ClientMethodResult | undefined): ClientMethodResult {
+  if (!result) {
+    throw new Error('The client method call failed');
+  }
+  return result;
+}
+
 // Sets the selected element in the source tree/state based on its path, and
 // calculates the locator strategies that can later be used to look it up via Appium.
 // Shared by selectElement and tapElement.
 // Returns the computed strategy map.
-function prepareElementSelection(path, dispatch, getState) {
+function prepareElementSelection(path: string, dispatch: Dispatch, getState: GetState): SuggestedLocatorList {
   const {sourceJSON, sourceXML, expandedPaths, currentContext, featureCaps} = getState().inspector;
   const isNative = currentContext === NATIVE_APP;
   // Set the selected element in the source tree
-  const selectedElement = findJSONElementByPath(path, sourceJSON);
+  const selectedElement = findJSONElementByPath(path, sourceJSON as SourceNode);
   dispatch({type: SELECT_ELEMENT, selectedElement});
 
   // Expand all of this element's ancestors so that it's visible in the source tree
@@ -137,7 +181,12 @@ function prepareElementSelection(path, dispatch, getState) {
   dispatch({type: SET_EXPANDED_PATHS, paths: copiedExpandedPaths});
 
   // Calculate the recommended locator strategies
-  const strategyMap = getSuggestedLocators(selectedElement, sourceXML, isNative, featureCaps.automationName);
+  const strategyMap = getSuggestedLocators(
+    selectedElement,
+    sourceXML as string,
+    isNative,
+    featureCaps.automationName as string,
+  );
   dispatch({type: SET_OPTIMAL_LOCATORS, strategyMap});
 
   return strategyMap;
@@ -146,14 +195,19 @@ function prepareElementSelection(path, dispatch, getState) {
 // Calls Appium's findElement for each candidate strategy/selector until one succeeds,
 // caches the resulting elementId, and returns it (or null if none of them worked).
 // Shared by selectElement (debounced below) and tapElement (called immediately).
-async function resolveElementId(strategyMap, dispatch, getState, path) {
+async function resolveElementId(
+  strategyMap: SuggestedLocatorList,
+  dispatch: Dispatch,
+  getState: GetState,
+  path: string,
+): Promise<string | null> {
   for (let [strategy, selector] of strategyMap) {
     // Get the information about the element
     const action = callClientMethod({
       strategy,
       selector,
     });
-    let {elementId} = await action(dispatch, getState);
+    let {elementId} = requireResult(await action(dispatch, getState));
 
     // Set the elementId for the selected element
     // (check first that the selectedElementPath didn't change, to avoid race conditions)
@@ -172,7 +226,7 @@ async function resolveElementId(strategyMap, dispatch, getState, path) {
 // doesn't trigger a redundant Appium findElement call for each one.
 const debouncedResolveElementId = debounce(resolveElementId, 1000);
 
-export function selectElement(path) {
+export function selectElement(path: string): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const strategyMap = prepareElementSelection(path, dispatch, getState);
 
@@ -181,7 +235,7 @@ export function selectElement(path) {
   };
 }
 
-export function unselectElement() {
+export function unselectElement(): AppThunk {
   return (dispatch) => {
     dispatch({type: UNSELECT_ELEMENT});
   };
@@ -191,7 +245,7 @@ export function unselectElement() {
 // in a single action. Used by the 'Tap By Element' screenshot interaction mode, where
 // every click is a deliberate one-shot action rather than a browsing/hover selection,
 // so (unlike selectElement) this resolves the element right away instead of debouncing.
-export function tapElement(path) {
+export function tapElement(path: string): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const strategyMap = prepareElementSelection(path, dispatch, getState);
 
@@ -206,13 +260,13 @@ export function tapElement(path) {
   };
 }
 
-export function selectCentroid(path) {
+export function selectCentroid(path: string): AppThunk {
   return (dispatch) => {
     dispatch({type: SELECT_CENTROID, path});
   };
 }
 
-export function unselectCentroid() {
+export function unselectCentroid(): AppThunk {
   return (dispatch) => {
     dispatch({type: UNSELECT_CENTROID});
   };
@@ -221,7 +275,7 @@ export function unselectCentroid() {
 /**
  * Requests a method call on appium
  */
-export function applyClientMethod(params) {
+export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppThunk<Promise<T>> {
   return async (dispatch, getState) => {
     const isRecording =
       params.methodName !== 'deleteSession' &&
@@ -246,24 +300,24 @@ export function applyClientMethod(params) {
       variableIndex,
       strategy,
       selector,
-    } = await callAction(dispatch, getState);
+    } = requireResult(await callAction(dispatch, getState));
 
     // TODO: Implement recorder code for gestures
     if (isRecording) {
       // Add 'findAndAssign' line of code. Don't do it for arrays though. Arrays already have 'find' expression
       if (strategy && selector && !variableIndex && variableIndex !== 0) {
-        const findAction = findAndAssign(strategy, selector, variableName, false);
+        const findAction = findAndAssign(strategy, selector, variableName as string, false);
         findAction(dispatch, getState);
       }
 
       // now record the actual action
-      let args = [variableName, variableIndex];
+      let args: unknown[] = [variableName, variableIndex];
       args = args.concat(params.args || []);
       dispatch({type: RECORD_ACTION, action: params.methodName, params: args});
     }
     // If updating settings, store the updated values
     if (params.methodName === COMMAND_UPDATE_SETTINGS) {
-      const storeSettingsAction = storeSessionSettings(params.args[0]);
+      const storeSettingsAction = storeSessionSettings((params.args as unknown[])[0] as Record<string, unknown>);
       await storeSettingsAction(dispatch, getState);
     }
     dispatch({type: METHOD_CALL_DONE});
@@ -285,15 +339,19 @@ export function applyClientMethod(params) {
       });
     }
     window.dispatchEvent(new Event('resize'));
-    return commandRes;
+    return commandRes as T;
   };
 }
 
-export function restartSession(error, params) {
+export function restartSession(
+  error: ErrorLike & {name?: string},
+  params: ClientMethodParams,
+): AppThunk<Promise<ClientMethodResult | undefined>> {
   return async (dispatch, getState) => {
     if (error?.name !== UNKNOWN_ERROR) {
       showError(error, {methodName: params.methodName, secs: 10});
-      return dispatch({type: METHOD_CALL_DONE});
+      dispatch({type: METHOD_CALL_DONE});
+      return {}; // an empty result, so that the callers continue
     }
     showError(error, {methodName: params.methodName, secs: 3});
     notification.info({
@@ -312,30 +370,38 @@ export function restartSession(error, params) {
     await newSes(dispatch, getState);
     await getPageSrc(dispatch, getState);
     await storeSessionSet(dispatch, getState);
-    await getSavedClientFrame(dispatch);
+    await getSavedClientFrame(dispatch, getState);
     runKeepAliveLp(dispatch, getState);
-    setSesTime(dispatch);
+    setSesTime(dispatch, getState);
     dispatch({type: SET_AUTO_SESSION_RESTART, autoSessionRestart: true});
     dispatch({type: METHOD_CALL_DONE});
   };
 }
 
-export function addAssignedVarCache(varName) {
+export function addAssignedVarCache(varName: string): AppThunk {
   return (dispatch) => {
     dispatch({type: ADD_ASSIGNED_VAR_CACHE, varName});
   };
 }
 
-export function setExpandedPaths(paths) {
+export function setExpandedPaths(paths: string[]): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_EXPANDED_PATHS, paths});
   };
 }
 
+interface QuitSessionOptions {
+  reason?: string;
+  manualQuit?: boolean;
+  detachOnly?: boolean;
+}
+
 /**
  * Quit the session and go back to the new session window
  */
-export function quitSession({reason, manualQuit = true, detachOnly = false} = {}) {
+export function quitSession({reason, manualQuit = true, detachOnly = false}: QuitSessionOptions = {}): AppThunk<
+  Promise<void>
+> {
   return async (dispatch, getState) => {
     const killAction = killKeepAliveLoop();
     killAction(dispatch, getState);
@@ -351,33 +417,33 @@ export function quitSession({reason, manualQuit = true, detachOnly = false} = {}
   };
 }
 
-export function startRecording() {
+export function startRecording(): AppThunk {
   return (dispatch) => {
     dispatch({type: START_RECORDING});
   };
 }
 
-export function pauseRecording() {
+export function pauseRecording(): AppThunk {
   return (dispatch) => {
     dispatch({type: PAUSE_RECORDING});
   };
 }
 
-export function clearRecording() {
+export function clearRecording(): AppThunk {
   return (dispatch) => {
     dispatch({type: CLEAR_RECORDING});
     dispatch({type: CLEAR_ASSIGNED_VAR_CACHE}); // Get rid of the variable cache
   };
 }
 
-export function getSavedClientFramework() {
+export function getSavedClientFramework(): AppThunk<Promise<void>> {
   return async (dispatch) => {
     let framework = await getSetting(SAVED_CLIENT_FRAMEWORK);
     dispatch({type: SET_CLIENT_FRAMEWORK, framework});
   };
 }
 
-export function setClientFramework(framework) {
+export function setClientFramework(framework: ClientFramework): AppThunk<Promise<void>> {
   return async (dispatch) => {
     if (!CLIENT_FRAMEWORK_MAP[framework]) {
       throw new Error(i18n.t('frameworkNotSupported', {framework}));
@@ -387,30 +453,45 @@ export function setClientFramework(framework) {
   };
 }
 
-export function recordAction(action, params) {
+export function recordAction(action: string, params: unknown[]): AppThunk {
   return (dispatch) => {
     dispatch({type: RECORD_ACTION, action, params});
   };
 }
 
-export function toggleShowBoilerplate() {
+export function toggleShowBoilerplate(): AppThunk {
   return (dispatch, getState) => {
     const show = !getState().inspector.showBoilerplate;
     dispatch({type: SET_SHOW_BOILERPLATE, show});
   };
 }
 
-export function setSessionDetails({serverDetails, driver, sessionCaps, appMode, isUsingMjpegMode}) {
+interface SessionDetails {
+  serverDetails: ServerDetails;
+  driver: WDSessionDriver;
+  sessionCaps: SessionCapabilities;
+  appMode: AppMode;
+  isUsingMjpegMode: boolean;
+}
+
+export function setSessionDetails({
+  serverDetails,
+  driver,
+  sessionCaps,
+  appMode,
+  isUsingMjpegMode,
+}: SessionDetails): AppThunk {
   return (dispatch) => {
     // Extract several capabilities from the finalised set of caps
     // that may be relevant for enabling specific Inspector features
-    const featureCaps = {};
-    for (const stringCapName of ['automationName', 'browserName', 'platformName']) {
+    const featureCaps: FeatureCaps = {};
+    for (const stringCapName of ['automationName', 'browserName', 'platformName'] as const) {
       featureCaps[stringCapName] = driver.capabilities[stringCapName]?.toLowerCase();
     }
     // Convert platformVersion to a float - even if it is in a semver-style format, where conversion
     // will only retain the first major & minor versions, this is sufficient for feature-gating
-    featureCaps.platformVersion = parseFloat(driver.capabilities.platformVersion, 10) || undefined;
+    featureCaps.platformVersion =
+      parseFloat((driver.capabilities as {platformVersion?: string}).platformVersion as string) || undefined;
 
     dispatch({
       type: SET_SESSION_DETAILS,
@@ -424,11 +505,13 @@ export function setSessionDetails({serverDetails, driver, sessionCaps, appMode, 
   };
 }
 
-export function storeSessionSettings(updatedSessionSettings = null) {
+export function storeSessionSettings(
+  updatedSessionSettings: Record<string, unknown> | null = null,
+): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     let sessionSettings = updatedSessionSettings;
     if (sessionSettings === null) {
-      const action = applyClientMethod({
+      const action = applyClientMethod<Record<string, unknown>>({
         methodName: 'getSettings',
         skipRefresh: true,
       });
@@ -438,49 +521,49 @@ export function storeSessionSettings(updatedSessionSettings = null) {
   };
 }
 
-export function showLocatorSearchModal() {
+export function showLocatorSearchModal(): AppThunk {
   return (dispatch) => {
     dispatch({type: SHOW_LOCATOR_SEARCH_MODAL});
   };
 }
 
-export function hideLocatorSearchModal() {
+export function hideLocatorSearchModal(): AppThunk {
   return (dispatch) => {
     dispatch({type: HIDE_LOCATOR_SEARCH_MODAL});
   };
 }
 
-export function setLocatorSearchValue(locatorSearchValue) {
+export function setLocatorSearchValue(locatorSearchValue: string): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_LOCATOR_SEARCH_VALUE, locatorSearchValue});
   };
 }
 
-export function setLocatorSearchStrategy(locatorSearchStrategy) {
+export function setLocatorSearchStrategy(locatorSearchStrategy: LocatorStrategy): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_LOCATOR_SEARCH_STRATEGY, locatorSearchStrategy});
   };
 }
 
-export function setContext(context) {
+export function setContext(context: string): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_CONTEXT, context});
   };
 }
 
-export function searchForElement(strategy, selector) {
+export function searchForElement(strategy: LocatorStrategy, selector: string): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const isRecording = getState().inspector.isRecording;
     dispatch({type: SEARCHING_FOR_ELEMENTS});
     try {
       const callAction = callClientMethod({strategy, selector, fetchArray: true});
-      let {elements, variableName, executionTime} = await callAction(dispatch, getState);
+      const {elements, variableName, executionTime} = requireResult(await callAction(dispatch, getState));
       if (isRecording) {
-        const findAction = findAndAssign(strategy, selector, variableName, true);
+        const findAction = findAndAssign(strategy, selector, variableName as string, true);
         findAction(dispatch, getState);
       }
-      elements = elements.map((el) => el.id);
-      dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED, elements, executionTime});
+      const elementIds = (elements as CachedElement[]).map((el) => el.id);
+      dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED, elements: elementIds, executionTime});
     } catch (error) {
       dispatch({type: SEARCHING_FOR_ELEMENTS_COMPLETED});
       showError(error, {methodName: 10});
@@ -491,16 +574,16 @@ export function searchForElement(strategy, selector) {
 /**
  * Get all the find element times based on the find data source
  */
-export function getFindElementsTimes(findDataSource) {
+export function getFindElementsTimes(findDataSource: Omit<FindElementTime, 'time'>[]): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     dispatch({type: GET_FIND_ELEMENTS_TIMES});
     try {
-      const findElementsExecutionTimes = [];
+      const findElementsExecutionTimes: FindElementTime[] = [];
       for (const element of findDataSource) {
         const {find, key, selector} = element;
         const action = callClientMethod({strategy: key, selector});
-        const {executionTime} = await action(dispatch, getState);
-        findElementsExecutionTimes.push({find, key, selector, time: executionTime});
+        const {executionTime} = requireResult(await action(dispatch, getState));
+        findElementsExecutionTimes.push({find, key, selector, time: executionTime as number});
       }
 
       dispatch({
@@ -514,7 +597,7 @@ export function getFindElementsTimes(findDataSource) {
   };
 }
 
-export function findAndAssign(strategy, selector, variableName, isArray) {
+export function findAndAssign(strategy: string, selector: string, variableName: string, isArray: boolean): AppThunk {
   return (dispatch, getState) => {
     const {assignedVarCache} = getState().inspector;
 
@@ -530,7 +613,7 @@ export function findAndAssign(strategy, selector, variableName, isArray) {
   };
 }
 
-export function selectLocatedElement(elementId) {
+export function selectLocatedElement(elementId: string | null): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     dispatch({type: SELECT_LOCATED_ELEMENT, elementId});
     dispatch({type: CLEAR_SEARCHED_FOR_ELEMENT_BOUNDS});
@@ -540,9 +623,8 @@ export function selectLocatedElement(elementId) {
           elementId,
           methodName: 'getElementRect',
           skipRefresh: true,
-          skipRecord: true,
         });
-        const {commandRes} = await action(dispatch, getState);
+        const commandRes = requireResult(await action(dispatch, getState)).commandRes as WindowSize;
         dispatch({
           type: SET_SEARCHED_FOR_ELEMENT_BOUNDS,
           location: {x: commandRes.x, y: commandRes.y},
@@ -557,7 +639,12 @@ export function selectLocatedElement(elementId) {
  * Given an element ID found through search, and its bounds,
  * attempt to find and select this element in the source tree
  */
-export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
+export function findLocatedElementInSource(
+  sourceJSON: SourceNode,
+  sourceXML: string,
+  bounds: ElementBounds | null,
+  id: string,
+): AppThunk<Promise<void>> {
   const UPPER_FILTER_LIMIT = 10;
 
   // Parse the source tree and find all nodes whose bounds match the expected bounds
@@ -583,8 +670,8 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
   }
 
   // Recursive function for parsing source tree when elements have 'bounds' property
-  function findPathsFromCoords(trees, coords) {
-    let collectedPaths = [];
+  function findPathsFromCoords(trees: SourceNode[], coords: string): string[] {
+    const collectedPaths: string[] = [];
     for (const tree of trees) {
       if (tree.attributes.bounds === coords) {
         collectedPaths.push(tree.path);
@@ -597,8 +684,8 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
   }
 
   // Recursive function for parsing source tree when elements have 'x/y/height/width' properties
-  function findPathsFromBounds(trees, bounds) {
-    let collectedPaths = [];
+  function findPathsFromBounds(trees: SourceNode[], bounds: Record<string, string>): string[] {
+    const collectedPaths: string[] = [];
     for (const tree of trees) {
       if (
         tree.attributes.x === bounds.x &&
@@ -617,7 +704,11 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
 
   // If findPathsMatchingBounds found multiple items,
   // use Appium findElement to filter further by element ID
-  async function filterFoundPaths(foundPaths, dispatch, getState) {
+  async function filterFoundPaths(
+    foundPaths: string[] | null,
+    dispatch: Dispatch,
+    getState: GetState,
+  ): Promise<string | null> {
     if (!foundPaths) {
       return null;
     }
@@ -631,13 +722,17 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
 
   // For each provided path, get its xpath and call Appium findElement
   // Return the path of the element whose ID matches the expected ID
-  async function findElementWithMatchingId(foundPaths, dispatch, getState) {
+  async function findElementWithMatchingId(
+    foundPaths: string[],
+    dispatch: Dispatch,
+    getState: GetState,
+  ): Promise<string | null> {
     const sourceDoc = xmlToDOM(sourceXML);
     for (const path of foundPaths) {
       const domNode = findDOMNodeByPath(path, sourceDoc);
-      const xpath = getOptimalXPath(sourceDoc, domNode);
-      const action = callClientMethod({strategy: 'xpath', selector: xpath});
-      const {el} = await action(dispatch, getState);
+      const xpath = getOptimalXPath(sourceDoc, domNode as NonNullable<typeof domNode>);
+      const action = callClientMethod({strategy: 'xpath', selector: xpath as string});
+      const {el} = requireResult(await action(dispatch, getState));
       if (el && el.elementId === id) {
         return path;
       }
@@ -659,32 +754,32 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
   };
 }
 
-export function clearSearchResults() {
+export function clearSearchResults(): AppThunk {
   return (dispatch) => {
     dispatch({type: CLEAR_SEARCH_RESULTS});
     dispatch({type: CLEAR_SEARCHED_FOR_ELEMENT_BOUNDS});
   };
 }
 
-export function setMjpegState(targetMjpegState) {
+export function setMjpegState(targetMjpegState: boolean): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_MJPEG_STATE, targetMjpegState});
   };
 }
 
-export function selectScreenshotInteractionMode(screenshotInteractionMode) {
+export function selectScreenshotInteractionMode(screenshotInteractionMode: ScreenshotInteractionMode): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_SCREENSHOT_INTERACTION_MODE, screenshotInteractionMode});
   };
 }
 
-export function setRefreshingState(refreshStates) {
+export function setRefreshingState(refreshStates: {source: boolean}): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_REFRESHING_STATE, refreshStates});
   };
 }
 
-export function selectAppMode(mode) {
+export function selectAppMode(mode: AppMode): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const {appMode} = getState().inspector;
     dispatch({type: SET_APP_MODE, mode});
@@ -700,7 +795,7 @@ export function selectAppMode(mode) {
   };
 }
 
-export function toggleShowCentroids() {
+export function toggleShowCentroids(): AppThunk {
   return (dispatch, getState) => {
     const {showCentroids} = getState().inspector;
     const show = !showCentroids;
@@ -708,12 +803,12 @@ export function toggleShowCentroids() {
   };
 }
 
-export function getActiveAppId(automationName) {
+export function getActiveAppId(automationName: string): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     try {
       if (automationName === DRIVERS.XCUITEST) {
         // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
-        const action = applyClientMethod({
+        const action = applyClientMethod<{bundleId: string}>({
           methodName: COMMAND_EXECUTE_SCRIPT,
           args: ['mobile:activeAppInfo', []],
           skipRefresh: true,
@@ -721,9 +816,9 @@ export function getActiveAppId(automationName) {
         const {bundleId} = await action(dispatch, getState);
         dispatch({type: SET_APP_ID, appId: bundleId});
       }
-      if ([DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO].includes(automationName)) {
+      if (([DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO] as string[]).includes(automationName)) {
         // mobile:getCurrentPackage exists since UiA2 2.20 / Espresso 2.23 (Appium 2)
-        const action = applyClientMethod({
+        const action = applyClientMethod<string>({
           methodName: COMMAND_EXECUTE_SCRIPT,
           args: ['mobile:getCurrentPackage', []],
           skipRefresh: true,
@@ -737,24 +832,27 @@ export function getActiveAppId(automationName) {
   };
 }
 
-export function getServerStatus() {
+export function getServerStatus(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
-    const status = applyClientMethod({methodName: 'status', skipRefresh: true});
+    const status = applyClientMethod<{build: StringRecord<unknown>}>({methodName: 'status', skipRefresh: true});
     const {build} = await status(dispatch, getState);
     dispatch({type: SET_SERVER_STATUS, status: build});
   };
 }
 
-export function getFlatSessionCaps() {
+export function getFlatSessionCaps(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     try {
-      const action = applyClientMethod({methodName: 'getAppiumSessionCapabilities', skipRefresh: true});
+      const action = applyClientMethod<{capabilities: SessionCapabilities}>({
+        methodName: 'getAppiumSessionCapabilities',
+        skipRefresh: true,
+      });
       const getCapsResponse = await action(dispatch, getState);
       const flatSessionCaps = getCapsResponse.capabilities;
       dispatch({type: SET_FLAT_SESSION_CAPS, flatSessionCaps});
     } catch {
       // No longer supported since Appium 4
-      const action = applyClientMethod({methodName: 'getSession', skipRefresh: true});
+      const action = applyClientMethod<SessionCapabilities>({methodName: 'getSession', skipRefresh: true});
       const flatSessionCaps = await action(dispatch, getState);
       dispatch({type: SET_FLAT_SESSION_CAPS, flatSessionCaps});
     }
@@ -762,42 +860,42 @@ export function getFlatSessionCaps() {
 }
 
 // Start the session timer once session starts
-export function setSessionTime(time) {
+export function setSessionTime(time: number): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_SESSION_TIME, sessionStartTime: time});
   };
 }
 
-export function setCoordStart(coordStartX, coordStartY) {
+export function setCoordStart(coordStartX: number, coordStartY: number): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_COORD_START, coordStartX, coordStartY});
   };
 }
 
-export function setCoordEnd(coordEndX, coordEndY) {
+export function setCoordEnd(coordEndX: number, coordEndY: number): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_COORD_END, coordEndX, coordEndY});
   };
 }
 
-export function clearCoordAction() {
+export function clearCoordAction(): AppThunk {
   return (dispatch) => {
     dispatch({type: CLEAR_COORD_ACTION});
   };
 }
 
-export function selectInspectorTab(interaction) {
+export function selectInspectorTab(interaction: InspectorTab): AppThunk {
   return (dispatch) => {
     dispatch({type: SELECT_INSPECTOR_TAB, interaction});
   };
 }
 
-export function getSupportedSessionMethods() {
+export function getSupportedSessionMethods(): AppThunk<Promise<{commands: unknown; executeMethods: unknown}>> {
   return async (dispatch, getState) => {
-    async function safelyCallCommand(methodName) {
+    async function safelyCallCommand(methodName: string): Promise<unknown> {
       try {
         const action = executeDriverCommand({methodName});
-        const {commandRes} = await action(dispatch, getState);
+        const {commandRes} = (await action(dispatch, getState)) as ExecuteMethodResult;
         return commandRes;
       } catch {
         return [];
@@ -812,7 +910,7 @@ export function getSupportedSessionMethods() {
   };
 }
 
-export function setUserWaitTimeout(userWaitTimeout) {
+export function setUserWaitTimeout(userWaitTimeout: ReturnType<typeof setTimeout> | null): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_USER_WAIT_TIMEOUT, userWaitTimeout});
   };
@@ -821,7 +919,7 @@ export function setUserWaitTimeout(userWaitTimeout) {
 /**
  * Ping server every 30 seconds to prevent `newCommandTimeout` from killing session
  */
-export function runKeepAliveLoop() {
+export function runKeepAliveLoop(): AppThunk {
   return (dispatch, getState) => {
     dispatch({type: SET_LAST_ACTIVE_MOMENT, lastActiveMoment: Date.now()});
     const {driver} = getState().inspector;
@@ -830,12 +928,12 @@ export function runKeepAliveLoop() {
       const {lastActiveMoment, showKeepAlivePrompt} = getState().inspector;
       log.info('Pinging Appium server to keep session active');
       try {
-        await driver.getTimeouts(); // Pings the Appium server to keep it alive
+        await driver?.getTimeouts(); // Pings the Appium server to keep it alive
       } catch {}
       const now = Date.now();
 
       // If the new command limit has been surpassed, prompt user if they want to keep session going
-      if (now - lastActiveMoment > NO_NEW_COMMAND_LIMIT && !showKeepAlivePrompt) {
+      if (now - (lastActiveMoment ?? 0) > NO_NEW_COMMAND_LIMIT && !showKeepAlivePrompt) {
         dispatch({type: PROMPT_KEEP_ALIVE});
       }
     }, KEEP_ALIVE_PING_INTERVAL);
@@ -846,10 +944,10 @@ export function runKeepAliveLoop() {
 /**
  * Get rid of the intervals to keep the session alive
  */
-export function killKeepAliveLoop() {
+export function killKeepAliveLoop(): AppThunk {
   return (dispatch, getState) => {
     const {keepAliveInterval} = getState().inspector;
-    clearInterval(keepAliveInterval);
+    clearInterval(keepAliveInterval ?? undefined);
     dispatch({type: SET_KEEP_ALIVE_INTERVAL, keepAliveInterval: null});
   };
 }
@@ -857,7 +955,7 @@ export function killKeepAliveLoop() {
 /**
  * Reset the new command clock and kill the wait for user timeout
  */
-export function keepSessionAlive() {
+export function keepSessionAlive(): AppThunk {
   return (dispatch, getState) => {
     const {userWaitTimeout} = getState().inspector;
     dispatch({type: HIDE_PROMPT_KEEP_ALIVE});
@@ -869,7 +967,10 @@ export function keepSessionAlive() {
   };
 }
 
-export function callClientMethod(params) {
+/**
+ * Calls a client method. Resolves `undefined` if the call failed and the session was not restarted.
+ */
+export function callClientMethod(params: ClientMethodParams): AppThunk<Promise<ClientMethodResult | undefined>> {
   return async (dispatch, getState) => {
     const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart} = getState().inspector;
     params.appMode = appMode;
@@ -890,8 +991,8 @@ export function callClientMethod(params) {
     try {
       const action = keepSessionAlive();
       action(dispatch, getState);
-      const inspectorDriver = InspectorDriver.instance(driver);
-      const res = await inspectorDriver.run(params);
+      const inspectorDriver = InspectorDriver.instance(driver as WDSessionDriver);
+      const res = (await inspectorDriver.run(params)) as ClientMethodResult;
       res.elementId = res.id;
       return res;
     } catch (error) {
@@ -902,52 +1003,52 @@ export function callClientMethod(params) {
       }
       showError(error, {methodName: params.methodName, secs: 10});
       dispatch({type: METHOD_CALL_DONE});
+      return undefined;
     }
   };
 }
 
 // Simple alternative to callClientMethod, for when we only want to
 // run the command without any side-effects
-export function executeDriverCommand(params) {
+export function executeDriverCommand(params: InspectorRunParams): AppThunk<Promise<InspectorRunResult>> {
   return async (_dispatch, getState) => {
     const {driver} = getState().inspector;
     params.skipRefresh = true;
     log.info(`Calling client method with params:`);
     log.info(params);
-    const inspectorDriver = InspectorDriver.instance(driver);
+    const inspectorDriver = InspectorDriver.instance(driver as WDSessionDriver);
     return await inspectorDriver.run(params);
   };
 }
 
-export function setAwaitingMjpegStream(isAwaiting) {
+export function setAwaitingMjpegStream(isAwaiting: boolean): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_AWAITING_MJPEG_STREAM, isAwaiting});
   };
 }
 
-export function importGestureFiles(fileList) {
-  return async (dispatch) => {
+export function importGestureFiles(fileList: File[]): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
     dispatch({type: GESTURE_UPLOAD_REQUESTED});
     const gestures = await readTextFromUploadedFiles(fileList);
-    const invalidGestureFiles = [];
-    const parsedGestures = [];
+    const invalidGestureFiles: string[] = [];
+    const parsedGestures: Gesture[] = [];
     for (const gesture of gestures) {
-      const {fileName, content, error} = gesture;
       // Some error occurred while reading the uploaded file
-      if (error) {
-        invalidGestureFiles.push(fileName);
+      if (gesture.error || gesture.content === undefined) {
+        invalidGestureFiles.push(gesture.fileName);
         continue;
       }
-      const gestureJSON = parseAndValidateGestureFileString(content);
+      const gestureJSON = parseAndValidateGestureFileString(gesture.content);
       if (!gestureJSON) {
-        invalidGestureFiles.push(fileName);
+        invalidGestureFiles.push(gesture.fileName);
         continue;
       }
       parsedGestures.push(gestureJSON);
     }
 
     for (const parsedGesture of parsedGestures) {
-      await saveGesture(parsedGesture)(dispatch);
+      await saveGesture(parsedGesture)(dispatch, getState);
     }
     dispatch({type: GESTURE_UPLOAD_DONE});
 
@@ -960,7 +1061,7 @@ export function importGestureFiles(fileList) {
   };
 }
 
-export function exportSavedGesture(gestureJSON) {
+export function exportSavedGesture(gestureJSON: SavedGesture): AppThunk<Promise<void>> {
   return async () => {
     const cleanedName = `gesture-${gestureJSON.name}`;
     const gestureToExport = omit(gestureJSON, ['id', 'date']);
@@ -971,8 +1072,8 @@ export function exportSavedGesture(gestureJSON) {
   };
 }
 
-export function saveGesture(gesture) {
-  return async (dispatch) => {
+export function saveGesture(gesture: Gesture & {id?: string; date?: number}): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
     const savedGestures = (await getSetting(SET_SAVED_GESTURES)) || [];
 
     if (gesture.id) {
@@ -988,16 +1089,16 @@ export function saveGesture(gesture) {
       // Adding a new gesture
       gesture.id = getRandomId();
       gesture.date = Date.now();
-      savedGestures.push(gesture);
+      savedGestures.push(gesture as SavedGesture);
     }
 
     await setSetting(SET_SAVED_GESTURES, savedGestures);
     const action = getSavedGestures();
-    await action(dispatch);
+    await action(dispatch, getState);
   };
 }
 
-export function getSavedGestures() {
+export function getSavedGestures(): AppThunk<Promise<void>> {
   return async (dispatch) => {
     dispatch({type: GET_SAVED_GESTURES_REQUESTED});
     const savedGestures = await getSetting(SET_SAVED_GESTURES);
@@ -1005,7 +1106,7 @@ export function getSavedGestures() {
   };
 }
 
-export function deleteSavedGesture(id) {
+export function deleteSavedGesture(id: string): AppThunk<Promise<void>> {
   return async (dispatch) => {
     dispatch({type: DELETE_SAVED_GESTURES_REQUESTED, deleteGesture: id});
     const gestures = await getSetting(SET_SAVED_GESTURES);
@@ -1016,45 +1117,45 @@ export function deleteSavedGesture(id) {
   };
 }
 
-export function showGestureEditor() {
+export function showGestureEditor(): AppThunk {
   return (dispatch) => {
     dispatch({type: SHOW_GESTURE_EDITOR});
     dispatch({type: SET_SCREENSHOT_INTERACTION_MODE, screenshotInteractionMode: 'gesture'});
   };
 }
 
-export function hideGestureEditor() {
+export function hideGestureEditor(): AppThunk {
   return (dispatch) => {
     dispatch({type: HIDE_GESTURE_EDITOR});
     dispatch({type: SET_SCREENSHOT_INTERACTION_MODE, screenshotInteractionMode: 'select'});
   };
 }
 
-export function setLoadedGesture(loadedGesture) {
+export function setLoadedGesture(loadedGesture: Gesture): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_LOADED_GESTURE, loadedGesture});
   };
 }
 
-export function removeLoadedGesture() {
+export function removeLoadedGesture(): AppThunk {
   return (dispatch) => {
     dispatch({type: REMOVE_LOADED_GESTURE});
   };
 }
 
-export function displayGesture(showGesture) {
+export function displayGesture(showGesture: Gesture): AppThunk {
   return (dispatch) => {
     dispatch({type: SHOW_GESTURE_ACTION, showGesture});
   };
 }
 
-export function removeGestureDisplay() {
+export function removeGestureDisplay(): AppThunk {
   return (dispatch) => {
     dispatch({type: HIDE_GESTURE_ACTION});
   };
 }
 
-export function selectTick(tick) {
+export function selectTick(tick: string): AppThunk {
   return (dispatch, getState) => {
     const {tickCoordinates} = getState().inspector;
 
@@ -1066,36 +1167,36 @@ export function selectTick(tick) {
   };
 }
 
-export function unselectTick() {
+export function unselectTick(): AppThunk {
   return (dispatch) => {
     dispatch({type: CLEAR_TAP_COORDINATES});
     dispatch({type: UNSELECT_TICK_ELEMENT});
   };
 }
 
-export function tapTickCoordinates(x, y) {
+export function tapTickCoordinates(x?: number, y?: number): AppThunk {
   return (dispatch) => {
     dispatch({type: SET_GESTURE_TAP_COORDS_MODE, x, y});
   };
 }
 
-export function toggleShowAttributes() {
+export function toggleShowAttributes(): AppThunk {
   return (dispatch) => {
     dispatch({type: TOGGLE_SHOW_ATTRIBUTES});
   };
 }
 
-export function toggleAutoSessionRestart() {
+export function toggleAutoSessionRestart(): AppThunk {
   return (dispatch, getState) => {
     const autoSessionRestart = !getState().inspector.autoSessionRestart;
     dispatch({type: SET_AUTO_SESSION_RESTART, autoSessionRestart});
   };
 }
 
-function parseAndValidateGestureFileString(gestureFileString) {
+function parseAndValidateGestureFileString(gestureFileString: string): Gesture | null {
   const gestureJSON = parseGestureFileContents(gestureFileString);
   if (gestureJSON === null) {
     return null;
   }
-  return omit(gestureJSON, ['id', 'date']);
+  return omit(gestureJSON as Gesture & {id?: string; date?: number}, ['id', 'date']);
 }
