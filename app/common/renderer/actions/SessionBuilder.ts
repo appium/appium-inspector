@@ -16,7 +16,7 @@ import {
   SESSION_BUILDER_TABS,
   SESSION_FILE_VERSIONS,
 } from '../constants/session-builder.js';
-import type {ServerType, SessionBuilderTab} from '../constants/session-builder.js';
+import type {CapabilityType, ServerType, SessionBuilderTab} from '../constants/session-builder.js';
 import {APP_MODE} from '../constants/session-inspector.js';
 import {DEFAULT_SERVER_PROPS} from '../constants/webdriver.js';
 import i18n from '../i18next.js';
@@ -119,7 +119,10 @@ let isFirstRun = true; // we only want to auto start a session on a first run
 
 const JSON_TYPES: (string | undefined)[] = ['object', 'number', 'boolean'];
 
-// The capability builder edits object values as JSON text, so parse them back
+/**
+ * Get the value of a capability as it is sent to the server.
+ * The capability builder edits object values as JSON text, so parse them back.
+ */
 export function getCapValue({type, value}: CapabilityEntry): unknown {
   if (typeof value === 'string' && JSON_TYPES.includes(type)) {
     try {
@@ -127,6 +130,16 @@ export function getCapValue({type, value}: CapabilityEntry): unknown {
     } catch {}
   }
   return value;
+}
+
+/**
+ * Convert an object value to the JSON text that the capability builder edits.
+ * Files, links and sets saved by earlier versions can have the object itself as the value.
+ */
+export function withTextValue(cap: CapabilityEntry): CapabilityEntry {
+  return cap.type === CAPABILITY_TYPES.OBJECT && typeof cap.value === 'object'
+    ? {...cap, value: JSON.stringify(cap.value)}
+    : cap;
 }
 
 export function getCapsObject(caps: CapabilityEntry[]): SessionCapabilities {
@@ -751,7 +764,8 @@ export function abortDesiredCapsEditor(): AppThunk {
 
 // Overwrite the current caps array with the raw data:
 // * New caps get a new id, type, and enabled state set to true;
-// * Existing caps keep their id and enabled state, but their type is updated.
+// * Existing caps keep their id and enabled state, but their type is updated;
+// * Object values that did not change keep their text, including its formatting.
 export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesiredCaps: string): AppThunk {
   return (dispatch) => {
     try {
@@ -768,15 +782,22 @@ export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesir
       const currentCapsObj = Object.fromEntries(currentCapsArray.map((cap) => [cap.name, omit(cap, 'name')]));
 
       // Translate the raw caps JSON to array format
-      const newCapsArray = Object.entries(rawCapsObj).map(([name, value]) => ({
-        id: getRandomId(),
-        enabled: true,
-        ...currentCapsObj[name], // overrides id and enabled, if present
-        type: typeof value === 'string' ? 'text' : typeof value,
-        name,
-        // The capability builder edits object values as JSON text
-        value: typeof value === 'object' ? JSON.stringify(value) : value,
-      }));
+      const newCapsArray = Object.entries(rawCapsObj).map(([name, value]) => {
+        const currentCap: CapabilityEntry | undefined = currentCapsObj[name];
+        const newCap = withTextValue({
+          id: getRandomId(),
+          enabled: true,
+          ...currentCap, // overrides id and enabled, if present
+          type: (typeof value === 'string' ? 'text' : typeof value) as CapabilityType,
+          name,
+          value,
+        });
+        const isSameObject =
+          newCap.type === CAPABILITY_TYPES.OBJECT &&
+          typeof currentCap?.value === 'string' &&
+          JSON.stringify(getCapValue(currentCap)) === newCap.value;
+        return isSameObject ? {...newCap, value: currentCap.value} : newCap;
+      });
       dispatch({type: SAVE_RAW_DESIRED_CAPS, caps: newCapsArray});
     } catch (e) {
       dispatch({type: SHOW_DESIRED_CAPS_JSON_ERROR, message: e.message});

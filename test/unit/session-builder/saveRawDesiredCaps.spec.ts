@@ -4,6 +4,9 @@ import {
   ENABLE_DESIRED_CAPS_EDITOR,
   getCapsObject,
   saveRawDesiredCaps,
+  SET_CAPS_AND_SERVER,
+  SET_STATE_FROM_FILE,
+  SET_STATE_FROM_URL,
 } from '../../../app/common/renderer/actions/SessionBuilder.js';
 import builder from '../../../app/common/renderer/reducers/SessionBuilder.js';
 import type {CapabilityEntry} from '../../../app/common/renderer/types/capabilities.js';
@@ -90,6 +93,57 @@ describe('capabilities JSON editor', function () {
       expect(getCapsObject([cap])).toEqual({'appium:options': value});
     },
   );
+
+  describe('with an indented object value', function () {
+    const value = '{\n  "args": ["--no-sandbox"]\n}';
+    const cap = {id: 'cap-1', enabled: true, type: 'object', name: 'appium:options', value} as const;
+
+    it('should keep the formatting when saving without edits', function () {
+      expect(saveEditor([cap], openEditor([cap]))).toEqual([cap]);
+    });
+
+    it('should replace the text when the value was edited', function () {
+      const [saved] = saveEditor([cap], '{"appium:options": {"args": []}}');
+      expect(saved).toEqual({...cap, value: '{"args":[]}'});
+    });
+  });
+
+  it('should convert a text capability that was changed to an object', function () {
+    const cap = {id: 'cap-1', enabled: true, type: 'text', name: 'appium:options', value: '{ "a": 1 }'} as const;
+
+    expect(saveEditor([cap], openEditor([cap]))).toEqual([cap]);
+    expect(saveEditor([cap], '{"appium:options": {"a": 1}}')).toEqual([{...cap, type: 'object', value: '{"a":1}'}]);
+  });
+
+  describe.each([
+    ['a saved set', (caps: CapabilityEntry[]) => ({type: SET_CAPS_AND_SERVER, caps, server: {}, serverType: 'remote'})],
+    ['a file', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_FILE, sessionJSON: {caps, serverType: 'remote'}})],
+    ['a link', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_URL, state: {caps}})],
+  ])('loaded from %s', function (_desc, getAction) {
+    const load = (caps: CapabilityEntry[]) => builder(initialState, getAction(caps) as never).caps;
+
+    it.each([
+      [{args: ['--x']}, '{"args":["--x"]}'],
+      [['a', 'b'], '["a","b"]'],
+      [null, 'null'],
+    ])('should convert the object value %j to text', function (value, text) {
+      const cap = {id: 'cap-1', enabled: true, type: 'object', name: 'appium:options', value} as const;
+      const caps = load([cap]);
+
+      expect(caps).toEqual([{...cap, value: text}]);
+      expect(getCapsObject(caps)).toEqual({'appium:options': value});
+    });
+
+    it('should not change other values', function () {
+      const caps: CapabilityEntry[] = [
+        {id: '1', enabled: true, type: 'object', name: 'appium:options', value: '{ "a": 1 }'},
+        {id: '2', enabled: true, type: 'text', name: 'platformName', value: 'Android'},
+        {id: '3', enabled: true, type: 'number', name: 'appium:newCommandTimeout', value: 60},
+        {id: '4', enabled: false, type: 'boolean', name: 'appium:noReset', value: true},
+      ];
+      expect(load(caps)).toEqual(caps);
+    });
+  });
 
   it('should show an object value that is not valid JSON as it was typed', function () {
     const cap = {id: 'cap-1', enabled: true, type: 'object', name: 'appium:options', value: '{"a":'} as const;
