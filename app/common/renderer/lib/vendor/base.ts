@@ -73,12 +73,16 @@ export abstract class BaseVendor {
     }
   }
 
-  protected _validateUrl(url: string): URL {
+  protected _validateUrl(url: string, input = url): URL {
     try {
       return new URL(url);
     } catch {
-      throw new Error(`${i18n.t('Invalid URL:')} ${url}`);
+      throw this._createInvalidUrlError(input);
     }
+  }
+
+  protected _createInvalidUrlError(input: string): Error {
+    return new Error(`${i18n.t('Invalid URL:')} ${input}`);
   }
 
   protected _saveProperties(vendor: MutableVendorSlice, props: VendorProperties): void {
