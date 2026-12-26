@@ -142,6 +142,10 @@ export function withTextValue(cap: CapabilityEntry): CapabilityEntry {
     : cap;
 }
 
+/**
+ * Build the capabilities object that is sent to the server.
+ * Disabled capabilities are left out, and values go through {@link getCapValue}.
+ */
 export function getCapsObject(caps: CapabilityEntry[]): SessionCapabilities {
   return Object.assign({}, ...caps.filter((cap) => cap.enabled).map((cap) => ({[String(cap.name)]: getCapValue(cap)})));
 }
@@ -762,10 +766,12 @@ export function abortDesiredCapsEditor(): AppThunk {
   };
 }
 
-// Overwrite the current caps array with the raw data:
-// * New caps get a new id, type, and enabled state set to true;
-// * Existing caps keep their id and enabled state, but their type is updated;
-// * Object values that did not change keep their text, including its formatting.
+/**
+ * Overwrite the current caps array with the raw data:
+ * - New caps get a new id, type, and enabled state set to true;
+ * - Existing caps keep their id and enabled state, but their type is updated;
+ * - Object values that did not change keep their text, including its formatting.
+ */
 export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesiredCaps: string): AppThunk {
   return (dispatch) => {
     try {
