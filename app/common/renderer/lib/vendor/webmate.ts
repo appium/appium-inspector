@@ -35,6 +35,10 @@ export class WebmateVendor extends BaseVendor {
 
   /** The scheme is optional, as the field asks for a host */
   private _parseHostname(value: string): string {
+    // Chromium encodes a space in the host instead of refusing it
+    if (/\s/.test(value)) {
+      throw this._createInvalidUrlError(value);
+    }
     try {
       const {hostname} = new URL(value);
       // It is empty for `host:443`, as URL() takes the host for the scheme
@@ -42,6 +46,11 @@ export class WebmateVendor extends BaseVendor {
         return hostname;
       }
     } catch {}
-    return this._validateUrl(value.includes(':/') ? value : `https://${value}`, value).hostname;
+    const {hostname, pathname} = this._validateUrl(value.includes(':/') ? value : `https://${value}`, value);
+    // The scheme has no colon, as in `https//host`
+    if (pathname.startsWith('//')) {
+      throw this._createInvalidUrlError(value);
+    }
+    return hostname;
   }
 }

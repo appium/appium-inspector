@@ -77,8 +77,12 @@ export abstract class BaseVendor {
     try {
       return new URL(url);
     } catch {
-      throw new Error(`${i18n.t('Invalid URL:')} ${input}`);
+      throw this._createInvalidUrlError(input);
     }
+  }
+
+  protected _createInvalidUrlError(input: string): Error {
+    return new Error(`${i18n.t('Invalid URL:')} ${input}`);
   }
 
   protected _saveProperties(vendor: MutableVendorSlice, props: VendorProperties): void {

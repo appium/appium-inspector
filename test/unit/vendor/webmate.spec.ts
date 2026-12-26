@@ -33,6 +33,9 @@ describe('WebmateVendor', function () {
     ['a b', 'Invalid URL: a b'],
     ['https://', 'Invalid URL: https://'],
     ['https:/a b', 'Invalid URL: https:/a b'],
+    // Node drops the tab from the host, so this one needs our own check
+    ['selenium\t.example.com', 'Invalid URL: selenium\t.example.com'],
+    ['https//selenium.example.com', 'Invalid URL: https//selenium.example.com'],
   ])('should reject the custom host "%s"', async function (seleniumHost, message) {
     await expect(apply(seleniumHost)).rejects.toThrow(message);
   });
