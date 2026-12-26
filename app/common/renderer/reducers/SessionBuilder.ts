@@ -11,6 +11,7 @@ import {
   GET_SAVED_SESSIONS_REQUESTED,
   GET_SESSIONS_DONE,
   GET_SESSIONS_REQUESTED,
+  getCapValue,
   HIDE_SAVE_AS_MODAL_REQUESTED,
   IS_ADDING_CLOUD_PROVIDER,
   LOAD_CAPABILITY_TEMPLATE,
@@ -39,6 +40,7 @@ import {
   SET_STATE_FROM_URL,
   SHOW_DESIRED_CAPS_JSON_ERROR,
   SWITCHED_TABS,
+  withTextValue,
 } from '../actions/SessionBuilder.js';
 import {SERVER_TYPES, SESSION_BUILDER_TABS} from '../constants/session-builder.js';
 import type {ServerType} from '../constants/session-builder.js';
@@ -141,7 +143,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
           caps: action.caps.map((cap) => ({
             id: getRandomId(),
             enabled: true,
-            ...cap,
+            ...withTextValue(cap),
           })),
           capsUUID: action.uuid,
           capsName: action.name,
@@ -334,7 +336,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
           state.caps.reduce(
             (result, obj) => ({
               ...result,
-              [String(obj.name)]: obj.value,
+              [String(obj.name)]: getCapValue(obj),
             }),
             {},
           ),
@@ -401,6 +403,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
       return {
         ...state,
         ...omit(action.state, ['server']),
+        ...(action.state.caps && {caps: action.state.caps.map(withTextValue)}),
         server: mergeServerState(INITIAL_STATE.server, action.state.server || {}),
         serverType: action.state.serverType || INITIAL_STATE.serverType,
       };
@@ -418,7 +421,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
         caps: action.sessionJSON.caps.map((cap) => ({
           id: getRandomId(),
           enabled: true,
-          ...cap,
+          ...withTextValue(cap),
         })),
         // reset capsName since we now have an unnamed session
         capsName: null,
