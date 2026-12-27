@@ -32,6 +32,13 @@ describe('WebmateVendor', function () {
     });
   });
 
+  it.each(['localhost', 'localhost:443', 'localhost/path', 'localhost:443/path'])(
+    'should accept "%s" as a custom host without a dot',
+    async function (seleniumHost) {
+      expect(await apply(seleniumHost)).toMatchObject({host: 'localhost'});
+    },
+  );
+
   it.each([
     ['   ', 'missingVendorProperties'],
     ['a b', 'Invalid URL: a b'],
@@ -42,6 +49,11 @@ describe('WebmateVendor', function () {
     ['https//selenium.example.com', 'Invalid URL: https//selenium.example.com'],
     ['wss//selenium.example.com', 'Invalid URL: wss//selenium.example.com'],
     ['htps://a b', 'Invalid URL: htps://a b'],
+    ['htps//selenium.example.com', 'Invalid URL: htps//selenium.example.com'],
+    ['htps:/selenium.example.com', 'Invalid URL: htps:/selenium.example.com'],
+    ['s3://a b', 'Invalid URL: s3://a b'],
+    ['localhost//path', 'Invalid URL: localhost//path'],
+    ['grid4//path', 'Invalid URL: grid4//path'],
   ])('should reject the custom host "%s"', async function (seleniumHost, message) {
     await expect(apply(seleniumHost)).rejects.toThrow(message);
   });

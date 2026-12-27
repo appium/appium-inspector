@@ -51,6 +51,13 @@ describe('RobotActionsVendor', function () {
     expect(await apply(host)).toMatchObject({host: 'ws'});
   });
 
+  it.each(['localhost', 'localhost:443', 'localhost/path', 'localhost:443/path'])(
+    'should accept "%s" as a host without a dot',
+    async function (host) {
+      expect(await apply(host)).toMatchObject({host: 'localhost'});
+    },
+  );
+
   it('should prefer the host from the environment', async function () {
     vi.stubEnv('ROBOTACTIONS_WEBDRIVER_URL', 'https://env.example.com/wd/hub');
     expect(await apply('acme.example.com')).toMatchObject({host: 'env.example.com'});
@@ -66,6 +73,11 @@ describe('RobotActionsVendor', function () {
     'wss//acme.example.com',
     'htps:///acme.example.com',
     'htps://a b',
+    'htps//acme.example.com',
+    'htps:/acme.example.com',
+    's3://a b',
+    'localhost//path',
+    'grid4//path',
     'acme\t.example.com',
   ])('should reject the host "%s"', async function (host) {
     await expect(apply(host)).rejects.toThrow(`Invalid URL: ${host}`);
