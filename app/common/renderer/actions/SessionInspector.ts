@@ -278,12 +278,52 @@ export function unselectCentroid(): AppThunk {
   };
 }
 
-function parseSource(source: string): Pick<SessionInspectorState, 'sourceJSON' | 'sourceError'> {
-  try {
-    return {sourceJSON: xmlToJSON(source)};
-  } catch (sourceError) {
-    return {sourceError};
-  }
+function recordClientMethod(params: ClientMethodParams, result: ClientMethodResult): AppThunk {
+  return (dispatch, getState) => {
+    const {variableName, variableIndex, strategy, selector} = result;
+    // Add 'findAndAssign' line of code. Don't do it for arrays though. Arrays already have 'find' expression
+    if (strategy && selector && !variableIndex && variableIndex !== 0) {
+      const findAction = findAndAssign(strategy, selector, variableName as string, false);
+      findAction(dispatch, getState);
+    }
+
+    // now record the actual action
+    let args: unknown[] = [variableName, variableIndex];
+    args = args.concat(params.args || []);
+    dispatch({type: RECORD_ACTION, action: params.methodName, params: args});
+  };
+}
+
+function dispatchRefreshResult(result: ClientMethodResult): AppThunk {
+  return (dispatch) => {
+    const {source} = result;
+    let {sourceError} = result;
+    let sourceJSON: SessionInspectorState['sourceJSON'];
+    if (typeof source === 'string' && !sourceError) {
+      try {
+        sourceJSON = xmlToJSON(source);
+      } catch (err) {
+        sourceError = err;
+      }
+    }
+    if (sourceError) {
+      dispatch({type: UNSELECT_ELEMENT});
+    }
+    dispatch({
+      type: SET_SOURCE_AND_SCREENSHOT,
+      contexts: result.contexts,
+      currentContext: result.currentContext,
+      sourceXML: source,
+      sourceJSON,
+      sourceError,
+      screenshot: result.screenshot,
+      windowSize: result.windowSize,
+      contextsError: result.contextsError,
+      currentContextError: result.currentContextError,
+      screenshotError: result.screenshotError,
+      windowSizeError: result.windowSizeError,
+    });
+  };
 }
 
 /**
@@ -298,36 +338,12 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
       getState().inspector.isRecording;
     dispatch({type: METHOD_CALL_REQUESTED});
     const callAction = callClientMethod(params);
-    const {
-      contexts,
-      contextsError,
-      commandRes,
-      currentContext,
-      currentContextError,
-      source,
-      screenshot,
-      windowSize,
-      sourceError,
-      screenshotError,
-      windowSizeError,
-      variableName,
-      variableIndex,
-      strategy,
-      selector,
-    } = requireResult(await callAction(dispatch, getState));
+    const result = requireResult(await callAction(dispatch, getState));
 
     // TODO: Implement recorder code for gestures
     if (isRecording) {
-      // Add 'findAndAssign' line of code. Don't do it for arrays though. Arrays already have 'find' expression
-      if (strategy && selector && !variableIndex && variableIndex !== 0) {
-        const findAction = findAndAssign(strategy, selector, variableName as string, false);
-        findAction(dispatch, getState);
-      }
-
-      // now record the actual action
-      let args: unknown[] = [variableName, variableIndex];
-      args = args.concat(params.args || []);
-      dispatch({type: RECORD_ACTION, action: params.methodName, params: args});
+      const recordMethodAction = recordClientMethod(params, result);
+      recordMethodAction(dispatch, getState);
     }
     // If updating settings, store the updated values
     if (params.methodName === COMMAND_UPDATE_SETTINGS) {
@@ -337,27 +353,12 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
     dispatch({type: METHOD_CALL_DONE});
 
     // Every refresh returns the source or an error, and other calls return neither
-    if (typeof source === 'string' || sourceError) {
-      const sourceUpdate = typeof source === 'string' && !sourceError ? parseSource(source) : {sourceError};
-      if (sourceUpdate.sourceError) {
-        dispatch({type: UNSELECT_ELEMENT});
-      }
-      dispatch({
-        type: SET_SOURCE_AND_SCREENSHOT,
-        contexts,
-        currentContext,
-        sourceXML: source,
-        ...sourceUpdate,
-        screenshot,
-        windowSize,
-        contextsError,
-        currentContextError,
-        screenshotError,
-        windowSizeError,
-      });
+    if (typeof result.source === 'string' || result.sourceError) {
+      const refreshAction = dispatchRefreshResult(result);
+      refreshAction(dispatch, getState);
     }
     window.dispatchEvent(new Event('resize'));
-    return commandRes as T;
+    return result.commandRes as T;
   };
 }
 

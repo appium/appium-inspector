@@ -237,6 +237,10 @@ export default class InspectorDriver {
     };
   }
 
+  /**
+   * Retrieves the source, screenshot and window size, and in hybrid mode also the contexts.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
   async handleRefresh(
     skipScreenshot?: boolean,
     appMode?: AppMode,
@@ -350,6 +354,10 @@ export default class InspectorDriver {
     };
   }
 
+  /**
+   * Returns the window size, or the error if its retrieval failed.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
   async getWindowUpdate(
     platformName?: string,
     automationName?: string,
@@ -391,10 +399,13 @@ export default class InspectorDriver {
     }
   }
 
-  // Retrieve all detected contexts, as well as the current context
-  // If retrieval of either one fails, return the error(s)
-  // Additionally, if webview is used, adjust the found element positions to fit screenshot
-  // Only called while in hybrid mode
+  /**
+   * Retrieve all detected contexts, as well as the current context. Only called while in hybrid mode.
+   * If retrieval of either one fails, return the error(s)
+   *
+   * Additionally, if webview is used, adjust the found element positions to fit screenshot.
+   * If this fails, return `sourceError`, or throw an `unknown error` with `autoSessionRestart`.
+   */
   async getContextUpdate(
     {windowSize}: WindowUpdate,
     automationName?: string,
@@ -450,6 +461,10 @@ export default class InspectorDriver {
     return {contexts, contextsError, currentContext};
   }
 
+  /**
+   * Returns the source, or the error if its retrieval failed.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
   async getSourceUpdate(autoSessionRestart?: boolean): Promise<SourceUpdate> {
     try {
       const source = parseHtmlSource(await this.driver.getPageSource());
@@ -462,6 +477,10 @@ export default class InspectorDriver {
     }
   }
 
+  /**
+   * Returns the screenshot, or the error if its retrieval failed.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
   async getScreenshotUpdate(autoSessionRestart?: boolean): Promise<ScreenshotUpdate> {
     try {
       const screenshot = await this.driver.takeScreenshot();
