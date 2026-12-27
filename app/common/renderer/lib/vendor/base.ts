@@ -73,16 +73,28 @@ export abstract class BaseVendor {
     }
   }
 
-  protected _validateUrl(url: string, input = url): URL {
-    try {
-      return new URL(url);
-    } catch {
-      throw this._createInvalidUrlError(input);
+  /** With `schemeOptional`, a host is enough, and only the hostname of the result is reliable */
+  protected _validateUrl(url: string, {schemeOptional = false} = {}): URL {
+    const candidates = [url];
+    // After `https://`, a scheme that is already there would become the host, also in `https:/` or `https//host`
+    if (schemeOptional && !/^([a-z][\w+.-]*:\/\/|(https?|wss?|ftp)(:\/|\/\/))/i.test(url)) {
+      candidates.push(`https://${url}`);
     }
+    for (const candidate of candidates) {
+      try {
+        const parsedUrl = new URL(candidate);
+        if (!schemeOptional || this._isValidHostname(parsedUrl.hostname, url)) {
+          return parsedUrl;
+        }
+      } catch {}
+    }
+    throw new Error(`${i18n.t('Invalid URL:')} ${url}`);
   }
 
-  protected _createInvalidUrlError(input: string): Error {
-    return new Error(`${i18n.t('Invalid URL:')} ${input}`);
+  private _isValidHostname(hostname: string, input: string): boolean {
+    // It is empty for `host:443`, as URL() takes the host for the scheme.
+    // URL() also drops tabs and line breaks, and Chromium encodes a space instead of refusing it.
+    return !!hostname && !hostname.includes('%') && !/[\t\r\n]/.test(input);
   }
 
   protected _saveProperties(vendor: MutableVendorSlice, props: VendorProperties): void {

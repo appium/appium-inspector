@@ -19,6 +19,10 @@ describe('WebmateVendor', function () {
     'https:/selenium.example.com',
     'wss://selenium.example.com',
     'wss:/selenium.example.com',
+    'selenium.example.com/a b',
+    'selenium.example.com//wd/hub',
+    'selenium.example.com/a:/b',
+    'selenium.example.com:/wd/hub',
   ])('should connect to the custom host "%s"', async function (seleniumHost) {
     expect(await apply(seleniumHost)).toMatchObject({
       host: 'selenium.example.com',
@@ -36,6 +40,8 @@ describe('WebmateVendor', function () {
     // Node drops the tab from the host, so this one needs our own check
     ['selenium\t.example.com', 'Invalid URL: selenium\t.example.com'],
     ['https//selenium.example.com', 'Invalid URL: https//selenium.example.com'],
+    ['wss//selenium.example.com', 'Invalid URL: wss//selenium.example.com'],
+    ['htps://a b', 'Invalid URL: htps://a b'],
   ])('should reject the custom host "%s"', async function (seleniumHost, message) {
     await expect(apply(seleniumHost)).rejects.toThrow(message);
   });
