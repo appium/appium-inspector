@@ -21,6 +21,7 @@ describe('WebmateVendor', function () {
     'wss:/selenium.example.com',
     'selenium.example.com/a b',
     'selenium.example.com//wd/hub',
+    '//selenium.example.com/wd/hub',
     'selenium.example.com/a:/b',
     'selenium.example.com:/wd/hub',
   ])('should connect to the custom host "%s"', async function (seleniumHost) {
@@ -47,6 +48,10 @@ describe('WebmateVendor', function () {
     // Node drops the tab from the host, so this one needs our own check
     ['selenium\t.example.com', 'Invalid URL: selenium\t.example.com'],
     ['https//selenium.example.com', 'Invalid URL: https//selenium.example.com'],
+    ['https;//selenium.example.com', 'Invalid URL: https;//selenium.example.com'],
+    ['https,//selenium.example.com', 'Invalid URL: https,//selenium.example.com'],
+    ['https.//selenium.example.com', 'Invalid URL: https.//selenium.example.com'],
+    ['ht-tps//selenium.example.com', 'Invalid URL: ht-tps//selenium.example.com'],
     ['wss//selenium.example.com', 'Invalid URL: wss//selenium.example.com'],
     ['htps://a b', 'Invalid URL: htps://a b'],
     ['htps//selenium.example.com', 'Invalid URL: htps//selenium.example.com'],
@@ -54,6 +59,8 @@ describe('WebmateVendor', function () {
     ['s3://a b', 'Invalid URL: s3://a b'],
     ['localhost//path', 'Invalid URL: localhost//path'],
     ['grid4//path', 'Invalid URL: grid4//path'],
+    ['my-host//path', 'Invalid URL: my-host//path'],
+    ['/wd/hub', 'Invalid URL: /wd/hub'],
   ])('should reject the custom host "%s"', async function (seleniumHost, message) {
     await expect(apply(seleniumHost)).rejects.toThrow(message);
   });

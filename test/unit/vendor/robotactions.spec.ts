@@ -26,6 +26,7 @@ describe('RobotActionsVendor', function () {
     'acme.example.com/',
     'acme.example.com/wd/hub',
     'acme.example.com//wd/hub',
+    '//acme.example.com/wd/hub',
     'acme.example.com/a b',
     'acme.example.com/a:/b',
     'acme.example.com:/wd/hub',
@@ -58,6 +59,13 @@ describe('RobotActionsVendor', function () {
     },
   );
 
+  it.each(['my-host', 'my-host:4444', 'my-host/wd/hub'])(
+    'should accept "%s" as a host with a hyphen',
+    async function (host) {
+      expect(await apply(host)).toMatchObject({host: 'my-host'});
+    },
+  );
+
   it('should prefer the host from the environment', async function () {
     vi.stubEnv('ROBOTACTIONS_WEBDRIVER_URL', 'https://env.example.com/wd/hub');
     expect(await apply('acme.example.com')).toMatchObject({host: 'env.example.com'});
@@ -70,6 +78,10 @@ describe('RobotActionsVendor', function () {
     '://acme.example.com',
     'acme.example.com:port',
     'https//acme.example.com',
+    'https;//acme.example.com',
+    'https,//acme.example.com',
+    'https.//acme.example.com',
+    'ht-tps//acme.example.com',
     'wss//acme.example.com',
     'htps:///acme.example.com',
     'htps://a b',
@@ -78,6 +90,10 @@ describe('RobotActionsVendor', function () {
     's3://a b',
     'localhost//path',
     'grid4//path',
+    'my-host//path',
+    'localhost./path',
+    '/',
+    '/wd/hub',
     'acme\t.example.com',
   ])('should reject the host "%s"', async function (host) {
     await expect(apply(host)).rejects.toThrow(`Invalid URL: ${host}`);
