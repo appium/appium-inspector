@@ -15,7 +15,8 @@ import store from '../../app/common/renderer/store.js';
 
 const FAKE_DRIVER_PORT = 12122;
 
-describe('Refresh with failing requests', function () {
+// The webview position fails in the webview for Fake, and in the native context for XCUITest
+describe.each(['Fake', 'XCUITest'])('Refresh with failing requests (%s)', function (automationName) {
   let driver: WDSessionDriver;
   let server: Awaited<ReturnType<typeof startAppiumFakeDriverServer>>;
 
@@ -32,10 +33,12 @@ describe('Refresh with failing requests', function () {
       {hostname: '127.0.0.1', port: FAKE_DRIVER_PORT, path: '/', connectionRetryCount: 0},
       {
         platformName: 'Fake',
+        'appium:automationName': automationName,
         'appium:deviceName': 'Fake',
         'appium:app': path.resolve(__dirname, '..', 'fixtures', 'fake-app.xml'),
       },
     );
+    vi.spyOn(driver, 'getAppiumContext');
   });
 
   afterAll(async function () {
@@ -57,15 +60,30 @@ describe('Refresh with failing requests', function () {
 
   it('should show the screenshot if the webview elements cannot be positioned', async function () {
     await driver.switchAppiumContext('WEBVIEW_1');
-    // The fake driver does not support scripts in webviews
     const {contexts, currentContext, screenshot, sourceJSON, sourceError} = await refresh(APP_MODE.WEB_HYBRID);
+    const driverContext = await driver.getAppiumContext();
     await driver.switchAppiumContext(NATIVE_APP);
 
     expect(contexts).toHaveLength(3);
     expect(currentContext).toBe('WEBVIEW_1');
+    expect(driverContext).toBe('WEBVIEW_1');
     expect(screenshot).toBeTruthy();
     expect(sourceJSON).toBeUndefined();
     expect(sourceError).toMatchObject({message: expect.stringContaining('execute/sync')});
+  });
+
+  it('should show the native context if the webview was closed', async function () {
+    vi.mocked(driver.getAppiumContext).mockResolvedValueOnce('WEBVIEW_2');
+
+    const {currentContext, sourceError} = await refresh(APP_MODE.WEB_HYBRID);
+
+    expect(currentContext).toBe(NATIVE_APP);
+    expect(sourceError).toBeTruthy();
+    expect(await refresh(APP_MODE.WEB_HYBRID)).toMatchObject({
+      currentContext: NATIVE_APP,
+      sourceJSON: expect.anything(),
+      sourceError: undefined,
+    });
   });
 
   it('should replace the source and the screenshot with errors if the session has ended', async function () {

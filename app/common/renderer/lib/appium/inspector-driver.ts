@@ -435,6 +435,14 @@ export default class InspectorDriver {
       if (autoSessionRestart && isUnknownError(err)) {
         throw err;
       }
+      // The driver may still be in the native context, which it cannot leave if the webview was closed
+      try {
+        if ((await this.driver.getAppiumContext()) !== currentContext) {
+          await this.driver.switchAppiumContext(currentContext);
+        }
+      } catch {
+        currentContext = NATIVE_APP;
+      }
       // The element positions in the source are wrong without the recalculation
       return {contexts, contextsError, currentContext, sourceError: err};
     }
