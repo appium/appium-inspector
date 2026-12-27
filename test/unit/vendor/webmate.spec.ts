@@ -1,0 +1,42 @@
+import {describe, expect, it, vi} from 'vitest';
+
+import {WebmateVendor} from '../../../app/common/renderer/lib/vendor/webmate.js';
+
+// Stub the i18n wrapper so the vendor can be imported without the electron/polyfills chain
+vi.mock('../../../app/common/renderer/i18next.js', () => ({default: {t: (key: string) => key}}));
+
+describe('WebmateVendor', function () {
+  function apply(seleniumHost: string) {
+    return new WebmateVendor({webmate: {apiKey: 'key', useCustomHost: true, seleniumHost}}, {}).apply();
+  }
+
+  it.each([
+    'selenium.example.com',
+    ' selenium.example.com ',
+    'selenium.example.com:443',
+    'https://selenium.example.com/wd/hub',
+    'HTTPS://selenium.example.com',
+    'https:/selenium.example.com',
+    'wss://selenium.example.com',
+    'wss:/selenium.example.com',
+  ])('should connect to the custom host "%s"', async function (seleniumHost) {
+    expect(await apply(seleniumHost)).toMatchObject({
+      host: 'selenium.example.com',
+      port: 443,
+      path: '/wd/hub',
+      https: true,
+    });
+  });
+
+  it.each([
+    ['   ', 'missingVendorProperties'],
+    ['a b', 'Invalid URL: a b'],
+    ['https://', 'Invalid URL: https://'],
+    ['https:/a b', 'Invalid URL: https:/a b'],
+    // Node drops the tab from the host, so this one needs our own check
+    ['selenium\t.example.com', 'Invalid URL: selenium\t.example.com'],
+    ['https//selenium.example.com', 'Invalid URL: https//selenium.example.com'],
+  ])('should reject the custom host "%s"', async function (seleniumHost, message) {
+    await expect(apply(seleniumHost)).rejects.toThrow(message);
+  });
+});
