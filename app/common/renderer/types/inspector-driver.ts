@@ -55,6 +55,8 @@ export interface ExecuteMethodParams {
   skipScreenshot?: boolean;
   /** Whether to request the source before the other refresh requests */
   preferSourceFirst?: boolean;
+  /** Whether unknown errors during the refresh must be thrown, so that the session is restarted */
+  autoSessionRestart?: boolean;
   /** Whether the app is in native or hybrid mode */
   appMode?: AppMode;
 }

@@ -132,7 +132,7 @@ export default function inspector(state = INITIAL_STATE, action: SessionInspecto
         sourceError: action.sourceError,
         screenshot: action.screenshot,
         screenshotError: action.screenshotError,
-        windowSize: action.windowSize,
+        windowSize: action.windowSize ?? state.windowSize,
         windowSizeError: action.windowSizeError,
         findElementsExecutionTimes: [],
       };

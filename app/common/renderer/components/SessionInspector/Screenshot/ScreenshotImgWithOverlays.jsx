@@ -117,7 +117,7 @@ const ScreenshotImgWithOverlays = (props) => {
       const newY = offsetY * scaleRatio;
       // screenshot container can exceed the screenshot bounds,
       // so ignore coordinates outside the screenshot bounds
-      if (newX > windowSize.width || newY > windowSize.height) {
+      if (!windowSize || newX > windowSize.width || newY > windowSize.height) {
         return await handleScreenshotLeave();
       }
       setX(Math.round(newX));

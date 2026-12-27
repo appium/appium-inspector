@@ -144,7 +144,7 @@ const Screenshot = (props) => {
       <div className={styles.screenshotContent} ref={screenshotContentElRef}>
         {showScreenshot && <ScreenshotImgWithOverlays {...props} scaleRatio={scaleRatio} imageElRef={imageElRef} />}
         {screenshotError && <ScreenshotErrorLabel screenshotError={screenshotError} />}
-        {!showScreenshot && <ScreenshotOuterSpinner />}
+        {!showScreenshot && !screenshotError && <ScreenshotOuterSpinner />}
       </div>
     </div>
   );

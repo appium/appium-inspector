@@ -34,6 +34,7 @@ const SessionInspectorTabs = (props) => {
     selectInspectorTab,
     isGestureEditorVisible,
     showScreenshot,
+    windowSize,
     applyClientMethod,
     getSupportedSessionMethods,
     featureCaps,
@@ -77,7 +78,7 @@ const SessionInspectorTabs = (props) => {
         t('Gestures')
       ),
       key: INSPECTOR_TABS.GESTURES,
-      disabled: areW3CActionsUnsupported || !showScreenshot,
+      disabled: areW3CActionsUnsupported || !showScreenshot || !windowSize,
       children: isGestureEditorVisible ? (
         <GestureEditor {...props} getItemColspan={getItemColspan} />
       ) : (

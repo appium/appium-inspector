@@ -218,6 +218,14 @@ export function unselectCentroid() {
   };
 }
 
+function parseSource(source) {
+  try {
+    return {sourceJSON: xmlToJSON(source)};
+  } catch (sourceError) {
+    return {sourceError};
+  }
+}
+
 /**
  * Requests a method call on appium
  */
@@ -268,18 +276,22 @@ export function applyClientMethod(params) {
     }
     dispatch({type: METHOD_CALL_DONE});
 
-    if (source) {
+    // Every refresh returns the source or an error, and other calls return neither
+    if (typeof source === 'string' || sourceError) {
+      const sourceUpdate = sourceError ? {sourceError} : parseSource(source);
+      if (sourceUpdate.sourceError) {
+        dispatch({type: UNSELECT_ELEMENT});
+      }
       dispatch({
         type: SET_SOURCE_AND_SCREENSHOT,
         contexts,
         currentContext,
-        sourceJSON: xmlToJSON(source),
         sourceXML: source,
+        ...sourceUpdate,
         screenshot,
         windowSize,
         contextsError,
         currentContextError,
-        sourceError,
         screenshotError,
         windowSizeError,
       });
@@ -563,7 +575,7 @@ export function findLocatedElementInSource(sourceJSON, sourceXML, bounds, id) {
   // Parse the source tree and find all nodes whose bounds match the expected bounds
   // Return the path of each node
   function findPathsMatchingBounds() {
-    if (!bounds || !sourceJSON.children?.[0]?.attributes) {
+    if (!bounds || !sourceJSON?.children?.[0]?.attributes) {
       return null;
     }
     if (sourceJSON.children[0].attributes.bounds) {
