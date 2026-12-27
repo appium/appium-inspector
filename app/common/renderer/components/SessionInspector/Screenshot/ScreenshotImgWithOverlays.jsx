@@ -157,7 +157,8 @@ const ScreenshotImgWithOverlays = (props) => {
             <CoordinatesContainer x={x} y={y} />
           )}
           <img className={styles.screenshotImg} draggable={false} src={screenSrc} id="screenshot" ref={imageElRef} />
-          {(screenshotInteractionMode === SELECT || screenshotInteractionMode === TAP_ELEMENT) && (
+          {/* The elements cannot be positioned without the window size */}
+          {windowSize && (screenshotInteractionMode === SELECT || screenshotInteractionMode === TAP_ELEMENT) && (
             <ElementOverlays {...props} />
           )}
           {screenshotInteractionMode === TAP_SWIPE && (

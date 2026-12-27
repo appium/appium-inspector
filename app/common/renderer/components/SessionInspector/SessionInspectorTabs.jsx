@@ -34,6 +34,7 @@ const SessionInspectorTabs = (props) => {
     selectInspectorTab,
     isGestureEditorVisible,
     showScreenshot,
+    screenshotError,
     windowSize,
     applyClientMethod,
     getSupportedSessionMethods,
@@ -48,19 +49,22 @@ const SessionInspectorTabs = (props) => {
   // Disable the Gestures tab on unsupported platforms
   const areW3CActionsUnsupported = PLATFORMS_WITHOUT_W3C_ACTIONS.includes(featureCaps.platformName);
 
+  // Disable all tabs until the initial data has loaded
+  const isLoading = !showScreenshot && !screenshotError;
+
   const getItemColspan = (breakpoints) => calculateItemColspan(breakpoints, tabWidth);
 
   const inspectorTabItems = [
     {
       label: t('Source'),
       key: INSPECTOR_TABS.SOURCE,
-      disabled: !showScreenshot,
+      disabled: isLoading,
       children: <SourceTab {...props} tabWidth={tabWidth} />,
     },
     {
       label: t('Commands'),
       key: INSPECTOR_TABS.COMMANDS,
-      disabled: !showScreenshot,
+      disabled: isLoading,
       children: (
         <Commands
           applyClientMethod={applyClientMethod}
@@ -88,13 +92,13 @@ const SessionInspectorTabs = (props) => {
     {
       label: t('Recorder'),
       key: INSPECTOR_TABS.RECORDER,
-      disabled: !showScreenshot,
+      disabled: isLoading,
       children: <Recorder {...props} />,
     },
     {
       label: t('Session Information'),
       key: INSPECTOR_TABS.SESSION_INFO,
-      disabled: !showScreenshot,
+      disabled: isLoading,
       children: <SessionInfo {...props} />,
     },
   ];

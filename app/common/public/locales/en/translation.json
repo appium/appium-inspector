@@ -68,6 +68,7 @@
   "locatorStrategy": "Locator Strategy:",
   "selector": "Selector:",
   "couldNotObtainScreenshot": "Could not obtain screenshot: {{screenshotError}}",
+  "couldNotObtainWindowSize": "Could not obtain window size: {{windowSizeError}}",
   "pressDeviceButton": "Press Device Button",
   "Execute Siri Command": "Execute Siri Command",
   "rotateDigitalCrown": "Rotate Digital Crown",

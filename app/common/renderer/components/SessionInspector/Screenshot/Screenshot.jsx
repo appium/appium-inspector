@@ -20,6 +20,15 @@ const ScreenshotErrorLabel = ({screenshotError}) => {
 };
 
 /**
+ * Label shown when the window size could not be retrieved.
+ */
+const WindowSizeErrorLabel = ({windowSizeError}) => {
+  const {t} = useTranslation();
+
+  return t('couldNotObtainWindowSize', {windowSizeError});
+};
+
+/**
  * Spinner shown while the initial screenshot retrieval is in progress.
  */
 const ScreenshotOuterSpinner = () => (
@@ -53,8 +62,10 @@ const updateScreenshotScale = ({sizes, setScaleRatio, suggestScreenshotPanelWidt
   const splitterOverhead = sizes.screenshotPanelWidth - availableWidth;
   suggestScreenshotPanelWidth(bestFitWidth + splitterOverhead);
   // scale ratio is specific to the viewport, so use its width
-  const renderedWidth = Math.min(availableWidth, imageWidthToFitHeight);
-  setScaleRatio(sizes.viewport.width / renderedWidth);
+  if (sizes.viewport?.width) {
+    const renderedWidth = Math.min(availableWidth, imageWidthToFitHeight);
+    setScaleRatio(sizes.viewport.width / renderedWidth);
+  }
 };
 
 /**
@@ -70,6 +81,7 @@ const Screenshot = (props) => {
     isAwaitingMjpegStream,
     setAwaitingMjpegStream,
     windowSize,
+    windowSizeError,
     screenshotPanelWidth,
     suggestScreenshotPanelWidth,
   } = props;
@@ -105,7 +117,7 @@ const Screenshot = (props) => {
   // set up triggers for recalculating the screenshot image scaling factor, upon changes in size
   // for the raw image, MJPEG stream, screenshot panel, and the Inspector window
   useEffect(() => {
-    if (!windowSize?.width || !windowSize?.height) {
+    if (!windowSize && !windowSizeError) {
       return;
     }
     const debouncedUpdateScale = debounce(() => {
@@ -136,11 +148,19 @@ const Screenshot = (props) => {
       }
       debouncedUpdateScale.cancel?.();
     };
-  }, [checkMjpegStream, isUsingMjpegMode, suggestScreenshotPanelWidth, screenshotPanelWidth, windowSize]);
+  }, [
+    checkMjpegStream,
+    isUsingMjpegMode,
+    suggestScreenshotPanelWidth,
+    screenshotPanelWidth,
+    windowSize,
+    windowSizeError,
+  ]);
 
   return (
     <div id="screenshotContainer" className={styles.screenshotContainer}>
       <ScreenshotControls {...props} />
+      {showScreenshot && windowSizeError && <WindowSizeErrorLabel windowSizeError={windowSizeError} />}
       <div className={styles.screenshotContent} ref={screenshotContentElRef}>
         {showScreenshot && <ScreenshotImgWithOverlays {...props} scaleRatio={scaleRatio} imageElRef={imageElRef} />}
         {screenshotError && <ScreenshotErrorLabel screenshotError={screenshotError} />}
