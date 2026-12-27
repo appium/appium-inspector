@@ -96,11 +96,9 @@ describe('client-frameworks', function () {
       expect(code).toContain('Create Dictionary    elementId=${None}    some-key=value');
     });
 
-    it('should pass a top-level null Robot script argument as ${None}', function () {
+    it('should omit a top-level null Robot script argument', function () {
       const framework = new RobotFramework(SERVER_URL, SERVER_URL_PARTS, {});
-      expect(framework.codeFor_executeScriptWithArgs('mobile: test', [null])).toBe(
-        'Execute Script    mobile: test    ${None}',
-      );
+      expect(framework.codeFor_executeScriptWithArgs('mobile: test', [null])).toBe('Execute Script    mobile: test');
     });
 
     it('should generate JavaScript code using null', function () {
@@ -181,7 +179,7 @@ describe('client-frameworks', function () {
       expect(code).toContain('${value0} =    Create List    ${None}    ${True}    ${7}');
       expect(code).toContain('${value1} =    Create Dictionary    items=${value0}');
       expect(code).toContain('&{scriptArgument} =    Create Dictionary    nested=${value1}');
-      expect(code).toContain('Execute Script    mobile: test    ${scriptArgument}');
+      expect(code).toContain('Execute Script    mobile: test    &{scriptArgument}');
       expect(code).not.toContain('[object Object]');
     });
   });
@@ -191,7 +189,7 @@ describe('client-frameworks', function () {
       const framework = new RobotFramework(SERVER_URL, SERVER_URL_PARTS, {});
       expect(framework.codeFor_executeScriptWithArgs('mobile: scroll', [{direction: 'down'}])).toBe(
         '&{scriptArgument} =    Create Dictionary    direction=down\n' +
-          'Execute Script    mobile: scroll    ${scriptArgument}',
+          'Execute Script    mobile: scroll    &{scriptArgument}',
       );
     });
 
@@ -201,7 +199,7 @@ describe('client-frameworks', function () {
       expect(code).toBe(
         '&{scriptArgument} =    Create Dictionary    key=value\n' +
           String.raw`Execute Script    \${command}\x20\x20\x20\x20\#\n\r\t\x7f` +
-          '    ${scriptArgument}',
+          '    &{scriptArgument}',
       );
     });
 
@@ -245,6 +243,43 @@ describe('client-frameworks', function () {
       expect(framework.codeFor_executeScriptWithArgs('mobile: test', [{'a=b': {'': ''}}])).toContain(
         'Create Dictionary    a\\=b=${value0}',
       );
+    });
+  });
+
+  describe('Robot keyword calls', function () {
+    const pointerMove = (x: number, y: number) => ({type: 'pointerMove', duration: 0, x, y});
+
+    it.each([
+      [
+        'tap',
+        [{finger1: [pointerMove(100, 200)]}],
+        ['@{finger} =    Create List    ${100}    ${200}', 'Tap With Positions    100ms    ${finger}'],
+      ],
+      [
+        'swipe',
+        [{finger1: [pointerMove(100, 800), {type: 'pointerDown', button: 0}, pointerMove(150, 200)]}],
+        ['Swipe    start_x=${100}    start_y=${800}    end_x=${150}    end_y=${200}'],
+      ],
+      [
+        'installApp',
+        ['/tmp/app.apk'],
+        [
+          '&{scriptArgument} =    Create Dictionary    app=/tmp/app.apk    appPath=/tmp/app.apk',
+          'Execute Script    mobile: installApp    &{scriptArgument}',
+        ],
+      ],
+      [
+        'pushFile',
+        ['/sdcard/a.txt', 'aGk='],
+        [
+          String.raw`&{scriptArgument} =    Create Dictionary    remotePath=/sdcard/a.txt    payload=aGk\=`,
+          'Execute Script    mobile: pushFile    &{scriptArgument}',
+        ],
+      ],
+    ])('should use the arguments accepted by the library for %s', function (action, params, expected) {
+      const framework = new RobotFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [{action, params: [null, null, ...params]}];
+      expect(framework.getCodeString()).toBe(`${expected.join('\n')}\n`);
     });
   });
 
