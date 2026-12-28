@@ -597,4 +597,18 @@ describe('client-frameworks', function () {
       );
     });
   });
+
+  describe('Python client property accesses', function () {
+    const framework = new PythonFramework(SERVER_URL, SERVER_URL_PARTS, {});
+
+    it.each([
+      ['getSession', 'caps = driver.capabilities'],
+      ['getTimeouts', 'timeouts = driver.timeouts'],
+      ['getLogTypes', 'log_types = driver.log_types'],
+      ['getGeoLocation', 'location = driver.location'],
+    ])('should access the driver property rather than calling it for %s', function (action, expected) {
+      framework.actions = [{action, params: [null, null]}];
+      expect(framework.getCodeString()).toBe(`${expected}\n`);
+    });
+  });
 });
