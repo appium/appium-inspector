@@ -69,6 +69,7 @@ export default class RubyFramework extends CommonClientFramework {
 # Then you can paste this into a file and simply run with Ruby
 
 require 'appium_lib_core'
+require 'base64'
 
 caps = {}
 ${capStr}
@@ -155,11 +156,11 @@ driver.quit`;
   // Session
 
   codeFor_status(): string {
-    return `status = driver.status`;
+    return `status = driver.remote_status`;
   }
 
   codeFor_getSession(): string {
-    return `session_capabilities = driver.session_capabilities`;
+    return `caps = driver.capabilities`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -274,7 +275,8 @@ driver.quit`;
     pathToInstallTo: string,
     fileContentString: string,
   ): string {
-    return `driver.push_file ${this.getRubyString(pathToInstallTo)}, ${this.getRubyString(fileContentString)}`;
+    // The recorded content is already Base64, and push_file encodes filedata again
+    return `driver.push_file ${this.getRubyString(pathToInstallTo)}, Base64.decode64(${this.getRubyString(fileContentString)})`;
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {

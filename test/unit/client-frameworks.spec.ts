@@ -398,7 +398,7 @@ describe('client-frameworks', function () {
         "driver.update_settings({value: '#@x #$x'})",
       );
       expect(framework.codeFor_pushFile(null, null, "a'b", 'line\n#{x}')).toBe(
-        String.raw`driver.push_file 'a\'b', "line\n\#{x}"`,
+        String.raw`driver.push_file 'a\'b', Base64.decode64("line\n\#{x}")`,
       );
     });
 
@@ -608,6 +608,23 @@ describe('client-frameworks', function () {
       ['getGeoLocation', 'location = driver.location'],
     ])('should access the driver property rather than calling it for %s', function (action, expected) {
       framework.actions = [{action, params: [null, null]}];
+      expect(framework.getCodeString()).toBe(`${expected}\n`);
+    });
+  });
+
+  describe('Ruby client calls', function () {
+    const framework = new RubyFramework(SERVER_URL, SERVER_URL_PARTS, {});
+
+    it('should require base64 in the boilerplate', function () {
+      expect(framework.getCodeString(true)).toContain("require 'base64'");
+    });
+
+    it.each([
+      ['status', [null, null], 'status = driver.remote_status'],
+      ['getSession', [null, null], 'caps = driver.capabilities'],
+      ['pushFile', [null, null, '/sdcard/a.txt', 'aGk='], "driver.push_file '/sdcard/a.txt', Base64.decode64('aGk=')"],
+    ])('should use the supported ruby_lib_core call for %s', function (action, params, expected) {
+      framework.actions = [{action, params}];
       expect(framework.getCodeString()).toBe(`${expected}\n`);
     });
   });
