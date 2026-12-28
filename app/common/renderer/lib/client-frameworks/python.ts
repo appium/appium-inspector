@@ -142,7 +142,7 @@ actions.perform()
   }
 
   codeFor_getSession(): string {
-    return `desired_caps = driver.desired_capabilities()`;
+    return `caps = driver.capabilities`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -158,7 +158,7 @@ actions.perform()
   }
 
   codeFor_getTimeouts(): string {
-    return 'timeouts = driver.timeouts()';
+    return 'timeouts = driver.timeouts';
   }
 
   codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
@@ -166,7 +166,7 @@ actions.perform()
   }
 
   codeFor_getLogTypes(): string {
-    return `log_types = driver.log_types()`;
+    return `log_types = driver.log_types`;
   }
 
   codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
@@ -210,7 +210,7 @@ actions.perform()
   }
 
   codeFor_getGeoLocation(): string {
-    return `location = driver.location()`;
+    return `location = driver.location`;
   }
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
