@@ -144,7 +144,7 @@ type Dispatch = ThunkParams[0];
 type GetState = ThunkParams[1];
 
 /** Parameters of a client method call */
-export type ClientMethodParams = InspectorRunParams & {autoSessionRestart?: boolean};
+export type ClientMethodParams = InspectorRunParams;
 
 /** Result of a client method call: whichever of these fields the called method returns */
 export type ClientMethodResult = Partial<ExecuteMethodResult & FetchElementResult & FetchElementsResult> & {

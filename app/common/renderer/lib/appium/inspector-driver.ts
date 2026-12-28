@@ -63,6 +63,13 @@ type DynamicMethod = (...args: unknown[]) => Promise<unknown>;
 
 const isUnknownError = (err: unknown): boolean => (err as Error).name === UNKNOWN_ERROR;
 
+/** Rethrows an `unknown error` with `autoSessionRestart`, so that the session is restarted */
+const rethrowIfReloadable = (err: unknown, autoSessionRestart?: boolean): void => {
+  if (autoSessionRestart && isUnknownError(err)) {
+    throw err;
+  }
+};
+
 let _instance: InspectorDriver | null = null;
 
 /**
@@ -392,9 +399,7 @@ export default class InspectorDriver {
       this.windowSizeCache.adjusted = adjustedWindowSize;
       return {windowSize: adjustedWindowSize};
     } catch (err) {
-      if (autoSessionRestart && isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       return {windowSizeError: err};
     }
   }
@@ -443,9 +448,7 @@ export default class InspectorDriver {
         await this.recalculateWebviewViewports(windowSize, currentContext, automationName);
       }
     } catch (err) {
-      if (autoSessionRestart && isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       // The driver may still be in the native context, which it cannot leave if the webview was closed
       try {
         if ((await this.driver.getAppiumContext()) !== currentContext) {
@@ -470,9 +473,7 @@ export default class InspectorDriver {
       const source = parseHtmlSource(await this.driver.getPageSource());
       return {source};
     } catch (err) {
-      if (autoSessionRestart && isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       return {sourceError: err};
     }
   }
@@ -486,9 +487,7 @@ export default class InspectorDriver {
       const screenshot = await this.driver.takeScreenshot();
       return {screenshot};
     } catch (err) {
-      if (autoSessionRestart && isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       return {screenshotError: err};
     }
   }
