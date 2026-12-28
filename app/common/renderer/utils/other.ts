@@ -1,4 +1,4 @@
-import {STANDARD_W3C_CAPS} from '../constants/session-builder.js';
+import {CAPABILITY_TYPES, STANDARD_W3C_CAPS} from '../constants/session-builder.js';
 import type {CapabilityEntry} from '../types/capabilities.js';
 
 export const copyToClipboard = (text: string) => navigator.clipboard.writeText(text);
@@ -19,6 +19,31 @@ export function addVendorPrefixes(caps: CapabilityEntry[]): CapabilityEntry[] {
     }
     return cap;
   });
+}
+
+const JSON_TYPES: (string | undefined)[] = ['object', 'number', 'boolean'];
+
+/**
+ * Get the value of a capability as it is sent to the server.
+ * The capability builder edits object values as JSON text, so parse them back.
+ */
+export function getCapValue({type, value}: CapabilityEntry): unknown {
+  if (typeof value === 'string' && JSON_TYPES.includes(type)) {
+    try {
+      return JSON.parse(value);
+    } catch {}
+  }
+  return value;
+}
+
+/**
+ * Convert an object value to the JSON text that the capability builder edits.
+ * Files, links and sets saved by earlier versions can have the object itself as the value.
+ */
+export function withTextValue(cap: CapabilityEntry): CapabilityEntry {
+  return cap.type === CAPABILITY_TYPES.OBJECT && typeof cap.value === 'object'
+    ? {...cap, value: JSON.stringify(cap.value)}
+    : cap;
 }
 
 export function pixelsToPercentage(px: number, maxPixels: number): number | undefined {

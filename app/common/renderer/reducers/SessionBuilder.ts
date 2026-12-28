@@ -45,7 +45,7 @@ import type {ServerType} from '../constants/session-builder.js';
 import type {SessionBuilderAction, SessionBuilderState} from '../types/session-builder.js';
 import type {SessionServer} from '../types/session.js';
 import {isPlainObject, omit} from '../utils/common.js';
-import {getRandomId} from '../utils/other.js';
+import {getCapValue, getRandomId, withTextValue} from '../utils/other.js';
 
 const visibleProviders: ServerType[] = []; // Pull this from the VISIBLE_PROVIDERS setting
 
@@ -141,7 +141,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
           caps: action.caps.map((cap) => ({
             id: getRandomId(),
             enabled: true,
-            ...cap,
+            ...withTextValue(cap),
           })),
           capsUUID: action.uuid,
           capsName: action.name,
@@ -334,7 +334,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
           state.caps.reduce(
             (result, obj) => ({
               ...result,
-              [String(obj.name)]: obj.value,
+              [String(obj.name)]: getCapValue(obj),
             }),
             {},
           ),
@@ -401,6 +401,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
       return {
         ...state,
         ...omit(action.state, ['server']),
+        ...(action.state.caps && {caps: action.state.caps.map(withTextValue)}),
         server: mergeServerState(INITIAL_STATE.server, action.state.server || {}),
         serverType: action.state.serverType || INITIAL_STATE.serverType,
       };
@@ -418,7 +419,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
         caps: action.sessionJSON.caps.map((cap) => ({
           id: getRandomId(),
           enabled: true,
-          ...cap,
+          ...withTextValue(cap),
         })),
         // reset capsName since we now have an unnamed session
         capsName: null,
