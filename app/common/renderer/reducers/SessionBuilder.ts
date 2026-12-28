@@ -401,7 +401,7 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
       return {
         ...state,
         ...omit(action.state, ['server']),
-        caps: (action.state.caps ?? state.caps).map(withTextValue),
+        ...(action.state.caps && {caps: action.state.caps.map(withTextValue)}),
         server: mergeServerState(INITIAL_STATE.server, action.state.server || {}),
         serverType: action.state.serverType || INITIAL_STATE.serverType,
       };
