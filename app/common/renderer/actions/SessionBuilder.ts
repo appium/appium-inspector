@@ -40,7 +40,7 @@ import {isEmpty, omit} from '../utils/common.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
-import {addVendorPrefixes, getRandomId} from '../utils/other.js';
+import {addVendorPrefixes, getCapValue, getRandomId, withTextValue} from '../utils/other.js';
 import {parseSessionFileContents} from '../utils/sessionfile-parsing.js';
 import {sanitizeUrlState} from '../utils/url-state.js';
 import {quitSession, setSessionDetails} from './SessionInspector.js';
@@ -116,31 +116,6 @@ const CONN_TIMEOUT = 5 * 60 * 1000;
 const NEW_COMMAND_TIMEOUT_SEC = 3600;
 
 let isFirstRun = true; // we only want to auto start a session on a first run
-
-const JSON_TYPES: (string | undefined)[] = ['object', 'number', 'boolean'];
-
-/**
- * Get the value of a capability as it is sent to the server.
- * The capability builder edits object values as JSON text, so parse them back.
- */
-export function getCapValue({type, value}: CapabilityEntry): unknown {
-  if (typeof value === 'string' && JSON_TYPES.includes(type)) {
-    try {
-      return JSON.parse(value);
-    } catch {}
-  }
-  return value;
-}
-
-/**
- * Convert an object value to the JSON text that the capability builder edits.
- * Files, links and sets saved by earlier versions can have the object itself as the value.
- */
-export function withTextValue(cap: CapabilityEntry): CapabilityEntry {
-  return cap.type === CAPABILITY_TYPES.OBJECT && typeof cap.value === 'object'
-    ? {...cap, value: JSON.stringify(cap.value)}
-    : cap;
-}
 
 /**
  * Build the capabilities object that is sent to the server.

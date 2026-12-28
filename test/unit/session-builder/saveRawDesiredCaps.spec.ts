@@ -145,6 +145,13 @@ describe('capabilities JSON editor', function () {
     });
   });
 
+  it('should keep the current capabilities when a link has none', function () {
+    const caps: CapabilityEntry[] = [{id: '1', enabled: true, type: 'text', name: 'platformName', value: 'Android'}];
+    const action = {type: SET_STATE_FROM_URL, state: {serverType: 'remote'}};
+
+    expect(builder({...initialState, caps}, action as never).caps).toEqual(caps);
+  });
+
   it('should show an object value that is not valid JSON as it was typed', function () {
     const cap = {id: 'cap-1', enabled: true, type: 'object', name: 'appium:options', value: '{"a":'} as const;
 
