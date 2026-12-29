@@ -1,6 +1,6 @@
 import {Col, Row} from 'antd';
 
-import DiscoveredSessionCard from './DiscoveredSessionCard.jsx';
+import DiscoveredSessionCard from './DiscoveredSessionCard.js';
 
 /**
  * Grid container for all discovered sessions.

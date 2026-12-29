@@ -2,7 +2,7 @@ import {Button, Col, Modal, Row} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {BUTTON} from '../../../constants/antd-types.js';
-import CloudProviders from './CloudProviders.jsx';
+import CloudProviders from './CloudProviders.js';
 
 import styles from './ServerDetails.module.css';
 

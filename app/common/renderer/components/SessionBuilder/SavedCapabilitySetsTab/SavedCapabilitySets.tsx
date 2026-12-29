@@ -9,8 +9,8 @@ import {
   SESSION_FILE_EXTENSION,
 } from '../../../constants/session-builder.js';
 import FileUploader from '../../FileUploader.js';
-import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.jsx';
-import CapabilityTemplates from './CapabilityTemplates.jsx';
+import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.js';
+import CapabilityTemplates from './CapabilityTemplates.js';
 
 import styles from './SavedCapabilitySets.module.css';
 

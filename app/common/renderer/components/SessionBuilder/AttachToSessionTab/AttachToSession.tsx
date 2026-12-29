@@ -1,9 +1,9 @@
 import {Empty, Space, Spin} from 'antd';
 import {useTranslation} from 'react-i18next';
 
-import AttachToSessionInstructions from './AttachToSessionInstructions.jsx';
-import DiscoveredSessions from './DiscoveredSessions.jsx';
-import ManualIdInputAndRefreshBtn from './ManualIdInputAndRefreshBtn.jsx';
+import AttachToSessionInstructions from './AttachToSessionInstructions.js';
+import DiscoveredSessions from './DiscoveredSessions.js';
+import ManualIdInputAndRefreshBtn from './ManualIdInputAndRefreshBtn.js';
 
 import styles from './AttachToSession.module.css';
 

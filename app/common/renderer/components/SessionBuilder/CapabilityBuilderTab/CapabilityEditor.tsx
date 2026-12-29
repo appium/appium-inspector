@@ -4,8 +4,8 @@ import {useEffect, useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {CAPABILITY_TYPES} from '../../../constants/session-builder.js';
-import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.jsx';
-import CapabilityControl from './CapabilityControl.jsx';
+import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.js';
+import CapabilityControl from './CapabilityControl.js';
 
 import builderStyles from '../SessionBuilder.module.css';
 import styles from './CapabilityBuilderTab.module.css';

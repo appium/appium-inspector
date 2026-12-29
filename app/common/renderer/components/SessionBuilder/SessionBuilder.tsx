@@ -20,14 +20,14 @@ import {
 import {openLink} from '../../polyfills.js';
 import {isEmpty} from '../../utils/common.js';
 import {log} from '../../utils/logger.js';
-import AppSettings from './AppSettings/AppSettings.jsx';
-import AttachToSession from './AttachToSessionTab/AttachToSession.jsx';
-import CapabilityEditor from './CapabilityBuilderTab/CapabilityEditor.jsx';
-import SavedCapabilitySets from './SavedCapabilitySetsTab/SavedCapabilitySets.jsx';
-import AdvancedServerParams from './ServerDetails/AdvancedServerParams.jsx';
-import CloudProviders from './ServerDetails/CloudProviders.jsx';
-import CloudProviderSelector from './ServerDetails/CloudProviderSelector.jsx';
-import ServerTabCustom from './ServerDetails/ServerTabCustom.jsx';
+import AppSettings from './AppSettings/AppSettings.js';
+import AttachToSession from './AttachToSessionTab/AttachToSession.js';
+import CapabilityEditor from './CapabilityBuilderTab/CapabilityEditor.js';
+import SavedCapabilitySets from './SavedCapabilitySetsTab/SavedCapabilitySets.js';
+import AdvancedServerParams from './ServerDetails/AdvancedServerParams.js';
+import CloudProviders from './ServerDetails/CloudProviders.js';
+import CloudProviderSelector from './ServerDetails/CloudProviderSelector.js';
+import ServerTabCustom from './ServerDetails/ServerTabCustom.js';
 
 import styles from './SessionBuilder.module.css';
 

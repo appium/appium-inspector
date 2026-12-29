@@ -3,9 +3,9 @@ import {Button, Form, Modal, Tooltip} from 'antd';
 import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 
-import ChangeLanguage from './ChangeLanguage.jsx';
-import RefreshOptions from './RefreshOptions.jsx';
-import ToggleTheme from './ToggleTheme.jsx';
+import ChangeLanguage from './ChangeLanguage.js';
+import RefreshOptions from './RefreshOptions.js';
+import ToggleTheme from './ToggleTheme.js';
 
 const AppSettings = () => {
   const [modalOpen, setModalOpen] = useState(false);
