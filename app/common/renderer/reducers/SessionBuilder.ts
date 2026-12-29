@@ -401,7 +401,9 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
       return {
         ...state,
         ...omit(action.state, ['server']),
-        ...(action.state.caps && {caps: action.state.caps.map(withTextValue)}),
+        ...(action.state.caps && {
+          caps: action.state.caps.map((cap) => ({enabled: true, ...withTextValue(cap), id: getRandomId()})),
+        }),
         server: mergeServerState(INITIAL_STATE.server, action.state.server || {}),
         serverType: action.state.serverType || INITIAL_STATE.serverType,
       };
@@ -421,7 +423,8 @@ export default function builder(state = INITIAL_STATE, action: SessionBuilderAct
           enabled: true,
           ...withTextValue(cap),
         })),
-        // reset capsName since we now have an unnamed session
+        // this is now an unnamed session, so 'Save' must not overwrite the previously loaded one
+        capsUUID: null,
         capsName: null,
         server: {
           ...state.server,

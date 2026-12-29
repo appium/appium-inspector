@@ -4,6 +4,10 @@ import {
   NEW_SESSION_DONE,
   NEW_SESSION_LOADING,
   NEW_SESSION_REQUESTED,
+  REMOVE_CAPABILITY,
+  SET_CAPS_AND_SERVER,
+  SET_STATE_FROM_FILE,
+  SET_STATE_FROM_URL,
 } from '../../../app/common/renderer/actions/SessionBuilder.js';
 import builder from '../../../app/common/renderer/reducers/SessionBuilder.js';
 
@@ -36,6 +40,35 @@ describe('session builder reducer', function () {
 
     const done = builder(loading, {type: NEW_SESSION_DONE});
     expect(done).not.toHaveProperty('newSessionLoading');
+  });
+
+  it('should give the capabilities of a link distinct IDs and enable them', function () {
+    const caps = [
+      {id: 'x', type: 'text' as const, name: 'platformName', value: 'Android'},
+      {id: 'x', type: 'text' as const, name: 'appium:app', value: 'app.apk', enabled: false},
+    ];
+    const loaded = builder(initialState, {type: SET_STATE_FROM_URL, state: {caps}});
+    expect(loaded.caps.map(({enabled}) => enabled)).toEqual([true, false]);
+
+    const removed = builder(loaded, {type: REMOVE_CAPABILITY, id: loaded.caps[0].id as string});
+    expect(removed.caps.map(({name}) => name)).toEqual(['appium:app']);
+  });
+
+  it('should forget the loaded saved set when a session file is loaded', function () {
+    const saved = builder(initialState, {
+      type: SET_CAPS_AND_SERVER,
+      server: {},
+      serverType: 'remote',
+      caps: [],
+      uuid: 'saved-id',
+      name: 'Saved set',
+    });
+    const loaded = builder(saved, {
+      type: SET_STATE_FROM_FILE,
+      sessionJSON: {version: 2, name: '', server: {}, serverType: 'remote', visibleProviders: [], caps: []},
+    });
+    expect(loaded.capsUUID).toBeNull();
+    expect(loaded.capsName).toBeNull();
   });
 
   it('should return the same state for unrelated actions', function () {

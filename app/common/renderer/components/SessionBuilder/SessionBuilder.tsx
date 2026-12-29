@@ -89,7 +89,6 @@ const Session = () => {
     bindWindowClose,
     initFromQueryString,
     setPortFromUrl,
-    showError,
   } = props;
 
   const navigate = useNavigate();
@@ -113,13 +112,14 @@ const Session = () => {
   const loadNewSession = useCallback<LoadNewSession>(
     async (caps, attachSessId = null) => {
       if (isCapabilitySetEmpty(caps) && !attachSessId) {
-        return showError(new Error(t('noCapsFound', {url: LINKS.ADD_CAPS_DOCS})), {secs: 0});
+        // not the bound action: `showError` returns nothing that could be dispatched
+        return SessionBuilderActions.showError(new Error(t('noCapsFound', {url: LINKS.ADD_CAPS_DOCS})), {secs: 0});
       }
       if (await newSession(structuredClone(caps), attachSessId)) {
         await navigate('/inspector', {replace: true});
       }
     },
-    [navigate, newSession, showError, t],
+    [navigate, newSession, t],
   );
 
   useEffect(() => {
