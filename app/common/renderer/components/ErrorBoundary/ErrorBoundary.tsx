@@ -1,7 +1,7 @@
 import {Component} from 'react';
 
 import {copyToClipboard} from '../../utils/other.js';
-import ErrorMessage from './ErrorMessage.jsx';
+import ErrorMessage from './ErrorMessage.js';
 
 const copyTrace = async (trace) => {
   await copyToClipboard(trace);

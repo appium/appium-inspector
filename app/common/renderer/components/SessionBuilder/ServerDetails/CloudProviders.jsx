@@ -34,7 +34,7 @@ import TestMuAILogoDark from '../../../assets/images/testmuai_logo_dark.svg';
 import WebmateLogo from '../../../assets/images/webmate_logo.svg';
 import WebmateLogoDark from '../../../assets/images/webmate_logo_dark.svg';
 import {SERVER_TYPES} from '../../../constants/session-builder.js';
-import {useTheme} from '../../../hooks/use-theme.jsx';
+import {useTheme} from '../../../hooks/use-theme.js';
 import ServerTabAstrofarm from './ServerTabAstroFarm.jsx';
 import ServerTabBitbar from './ServerTabBitbar.jsx';
 import ServerTabBrowserstack from './ServerTabBrowserstack.jsx';

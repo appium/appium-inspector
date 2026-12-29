@@ -2,7 +2,7 @@ import {App, ConfigProvider, Layout, theme} from 'antd';
 import {createContext, useMemo, useState} from 'react';
 
 import {PREFERRED_THEME} from '../../shared/setting-defs.js';
-import Notification from '../components/Notification.jsx';
+import Notification from '../components/Notification.js';
 import {getSetting, setSetting, setTheme} from '../polyfills.js';
 
 import darkTheme from '../assets/stylesheets/prism-dark.css?url';
