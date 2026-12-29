@@ -75,9 +75,11 @@ ${code}`;
     return `${this.type}.type(${this.getVarName(varName, varIndex)}, ${JSON.stringify(text)});`;
   }
 
+  // Oxygen's own tap and swipe commands use the touch endpoints that Appium 3 removed,
+  // so gestures are generated as W3C actions
   codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
-    return `${this.startTouchAction()}
+    return `${this.type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})
   .move({ duration: 0, x: ${x}, y: ${y} })
   .down({ button: 0 })
   .pause(50)
@@ -87,7 +89,7 @@ ${code}`;
 
   codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
-    return `${this.startTouchAction()}
+    return `${this.type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})
   .move({ duration: 0, x: ${x1}, y: ${y1} })
   .down({ button: 0 })
   .move({ duration: 1000, x: ${x2}, y: ${y2} })
@@ -296,14 +298,6 @@ ${code}`;
 
   codeFor_createWindow(varNameIgnore: unknown, varIndexIgnore: unknown, type: string): string {
     return `let newWindow = await ${this.type}.getDriver().createWindow(${this.quote(type)});`;
-  }
-
-  /**
-   * Oxygen's own tap and swipe commands use the touch endpoints that Appium 3 removed,
-   * so gestures are generated as W3C actions
-   */
-  private startTouchAction(): string {
-    return `${this.type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})`;
   }
 
   private get type(): 'win' | 'mob' {
