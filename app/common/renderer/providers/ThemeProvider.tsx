@@ -1,8 +1,10 @@
 import {App, ConfigProvider, Layout, theme} from 'antd';
 import {createContext, useMemo, useState} from 'react';
+import type {PropsWithChildren} from 'react';
 
 import {PREFERRED_THEME} from '../../shared/setting-defs.js';
-import Notification from '../components/Notification.jsx';
+import type {Theme} from '../../shared/setting-defs.js';
+import Notification from '../components/Notification.js';
 import {getSetting, setSetting, setTheme} from '../polyfills.js';
 
 import darkTheme from '../assets/stylesheets/prism-dark.css?url';
@@ -12,9 +14,9 @@ const systemPrefersDarkTheme = window.matchMedia('(prefers-color-scheme: dark)')
 const savedTheme = await getSetting(PREFERRED_THEME);
 setTheme(savedTheme);
 
-const loadHighlightTheme = (isDarkTheme) => {
+const loadHighlightTheme = (isDarkTheme: boolean) => {
   const linkId = 'highlight-theme';
-  let link = document.getElementById(linkId);
+  let link = document.getElementById(linkId) as HTMLLinkElement | null;
 
   if (!link) {
     link = document.createElement('link');
@@ -31,9 +33,16 @@ const loadHighlightTheme = (isDarkTheme) => {
   }
 };
 
-export const ThemeContext = createContext(null);
+/** Theme state exposed to `useTheme` consumers. */
+export interface ThemeContextValue {
+  updateTheme: (theme: Theme) => Promise<void>;
+  preferredTheme: Theme;
+  isDarkTheme: boolean;
+}
 
-export const ThemeProvider = ({children}) => {
+export const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+export const ThemeProvider = ({children}: PropsWithChildren) => {
   const [preferredTheme, setPreferredTheme] = useState(savedTheme);
 
   const isDarkTheme = preferredTheme === 'dark' || (preferredTheme === 'system' && systemPrefersDarkTheme);
@@ -50,7 +59,7 @@ export const ThemeProvider = ({children}) => {
 
   handleDarkClass();
 
-  const updateTheme = async (theme) => {
+  const updateTheme = async (theme: Theme) => {
     setTheme(theme);
     setPreferredTheme(theme);
     await setSetting(PREFERRED_THEME, theme);

@@ -8,7 +8,12 @@ import {openLink} from '../../polyfills.js';
 
 import styles from './ErrorMessage.module.css';
 
-const ErrorMessage = ({error, copyTrace}) => {
+interface ErrorMessageProps {
+  error: Error;
+  copyTrace: (trace: string) => void;
+}
+
+const ErrorMessage = ({error, copyTrace}: ErrorMessageProps) => {
   const {t} = useTranslation();
   const copyErrLabel = t('Copy Error Trace');
 
@@ -25,7 +30,14 @@ const ErrorMessage = ({error, copyTrace}) => {
         description={
           <>
             {t('Please report this issue at:')}&nbsp;
-            <a onClick={(e) => e.preventDefault() || openLink(LINKS.CREATE_ISSUE)}>{LINKS.CREATE_ISSUE}</a>
+            <a
+              onClick={(e) => {
+                e.preventDefault();
+                openLink(LINKS.CREATE_ISSUE);
+              }}
+            >
+              {LINKS.CREATE_ISSUE}
+            </a>
             <br />
             {t('Full error trace:')}
             <Tooltip title={copyErrLabel}>
@@ -33,7 +45,7 @@ const ErrorMessage = ({error, copyTrace}) => {
                 aria-label={copyErrLabel}
                 size="small"
                 className={styles.copyTraceBtn}
-                onClick={() => copyTrace(error.stack)}
+                onClick={() => copyTrace(error.stack ?? '')}
                 icon={<IconFiles size={14} />}
               />
             </Tooltip>
