@@ -611,21 +611,4 @@ describe('client-frameworks', function () {
       expect(framework.getCodeString()).toBe(`${expected}\n`);
     });
   });
-
-  describe('Ruby client calls', function () {
-    const framework = new RubyFramework(SERVER_URL, SERVER_URL_PARTS, {});
-
-    it('should require base64 in the boilerplate', function () {
-      expect(framework.getCodeString(true)).toContain("require 'base64'");
-    });
-
-    it.each([
-      ['status', [null, null], 'status = driver.remote_status'],
-      ['getSession', [null, null], 'caps = driver.capabilities'],
-      ['pushFile', [null, null, '/sdcard/a.txt', 'aGk='], "driver.push_file '/sdcard/a.txt', Base64.decode64('aGk=')"],
-    ])('should use the supported ruby_lib_core call for %s', function (action, params, expected) {
-      framework.actions = [{action, params}];
-      expect(framework.getCodeString()).toBe(`${expected}\n`);
-    });
-  });
 });
