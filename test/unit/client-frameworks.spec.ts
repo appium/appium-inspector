@@ -398,7 +398,7 @@ describe('client-frameworks', function () {
         "driver.update_settings({value: '#@x #$x'})",
       );
       expect(framework.codeFor_pushFile(null, null, "a'b", 'line\n#{x}')).toBe(
-        String.raw`driver.push_file 'a\'b', "line\n\#{x}"`,
+        String.raw`driver.push_file 'a\'b', Base64.decode64("line\n\#{x}")`,
       );
     });
 
