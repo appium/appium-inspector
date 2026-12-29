@@ -1,9 +1,11 @@
 import {bindActionCreators} from '@reduxjs/toolkit';
+import type {ActionCreatorsMapObject} from '@reduxjs/toolkit';
 import {IconLink} from '@tabler/icons-react';
 import {Badge, Button, Divider, Space, Spin, Tabs} from 'antd';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {shallowEqual, useDispatch, useSelector} from 'react-redux';
+import {shallowEqual} from 'react-redux';
+import type {ResolveThunks} from 'react-redux';
 import {registerLanguage} from 'react-refractor';
 import {useNavigate} from 'react-router';
 import json from 'refractor/json';
@@ -17,7 +19,11 @@ import {
   SESSION_BUILDER_NARROW_LAYOUT_BREAKPOINT,
   SESSION_BUILDER_TABS,
 } from '../../constants/session-builder.js';
+import type {ServerType} from '../../constants/session-builder.js';
+import {useAppDispatch, useAppSelector} from '../../hooks/redux.js';
 import {openLink} from '../../polyfills.js';
+import type {CapabilityEntry} from '../../types/capabilities.js';
+import type {LoadNewSession, SessionBuilderProps} from '../../types/session-builder.js';
 import {isEmpty} from '../../utils/common.js';
 import {log} from '../../utils/logger.js';
 import AppSettings from './AppSettings/AppSettings.js';
@@ -37,21 +43,34 @@ registerLanguage(json);
 // * Default Inspector state, which has 1 predefined capability without name or value
 // * User-modified state with all capabilities manually removed (empty list)
 // * null, if attachSessId is provided
-const isCapabilitySetEmpty = (caps) =>
-  isEmpty(caps) || (caps.length === 1 && !('name' in caps[0]) && !('value' in caps[0]));
+const isCapabilitySetEmpty = (caps: CapabilityEntry[] | null) =>
+  isEmpty(caps) || (caps?.length === 1 && !('name' in caps[0]) && !('value' in caps[0]));
 
 const Session = () => {
-  const builder = useSelector((state) => state.builder, shallowEqual);
-  const dispatch = useDispatch();
-  const actions = useMemo(() => bindActionCreators(SessionBuilderActions, dispatch), [dispatch]);
-  const props = {...builder, ...actions};
+  const builder = useAppSelector((state) => state.builder, shallowEqual);
+  const dispatch = useAppDispatch();
+  const actions = useMemo(
+    () =>
+      // the module also exports constants, which `bindActionCreators` skips
+      bindActionCreators(
+        SessionBuilderActions as unknown as ActionCreatorsMapObject,
+        dispatch,
+      ) as unknown as ResolveThunks<typeof SessionBuilderActions>,
+    [dispatch],
+  );
+  const props: SessionBuilderProps = {
+    ...builder,
+    ...actions,
+    // the server tabs expect string and boolean settings, which the store keeps as `unknown`
+    server: builder.server as SessionBuilderProps['server'],
+  };
 
   const {
     tabKey,
     switchTabs,
     serverType,
     server,
-    visibleProviders = [],
+    visibleProviders,
     caps,
     capsUUID,
     capsName,
@@ -82,16 +101,16 @@ const Session = () => {
 
   const isAttaching = tabKey === 'attach';
 
-  const handleSelectServerTab = async (tab) => {
+  const handleSelectServerTab = async (tab: string) => {
     const {changeServerType, addCloudProvider} = props;
     if (tab === ADD_CLOUD_PROVIDER_TAB_KEY) {
       addCloudProvider();
       return;
     }
-    await changeServerType(tab);
+    await changeServerType(tab as ServerType);
   };
 
-  const loadNewSession = useCallback(
+  const loadNewSession = useCallback<LoadNewSession>(
     async (caps, attachSessId = null) => {
       if (isCapabilitySetEmpty(caps) && !attachSessId) {
         return showError(new Error(t('noCapsFound', {url: LINKS.ADD_CAPS_DOCS})), {secs: 0});
@@ -107,7 +126,7 @@ const Session = () => {
     void (async () => {
       try {
         bindWindowClose();
-        switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER);
+        void switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER);
         await getSavedSessions();
         await setVisibleProviders();
         await setSavedServerParams();
@@ -152,10 +171,10 @@ const Session = () => {
               key: SERVER_TYPES.REMOTE,
               children: <ServerTabCustom {...props} />,
             },
-            ...visibleProviders.map((providerName) => {
+            ...visibleProviders.flatMap((providerName) => {
               const provider = CloudProviders[providerName];
               if (!provider) {
-                return true;
+                return [];
               }
               return {
                 label: <div>{provider.tabhead()}</div>,
@@ -219,7 +238,7 @@ const Session = () => {
             <Space.Compact>
               {capsUUID && (
                 <Button
-                  onClick={() => saveSession({server, serverType, caps, name: capsName, uuid: capsUUID})}
+                  onClick={() => saveSession({server, serverType, caps, name: capsName as string, uuid: capsUUID})}
                   disabled={!isCapsDirty || isEditingDesiredCaps}
                 >
                   {t('Save')}

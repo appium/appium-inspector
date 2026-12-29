@@ -5,11 +5,18 @@ import {Refractor} from 'react-refractor';
 
 import {getCapsObject} from '../../../actions/SessionBuilder.js';
 import {ALERT} from '../../../constants/antd-types.js';
+import type {CapabilityEntry} from '../../../types/capabilities.js';
+import type {SessionBuilderProps} from '../../../types/session-builder.js';
 
 import builderStyles from '../SessionBuilder.module.css';
 import styles from './CapabilityJSON.module.css';
 
-const CapabilityJSON = (props) => {
+type CapabilityJSONProps = SessionBuilderProps & {
+  /** The name of the loaded capability set; without it the generic heading is shown */
+  title?: string | null;
+};
+
+const CapabilityJSON = (props: CapabilityJSONProps) => {
   const {
     caps,
     title,
@@ -32,7 +39,7 @@ const CapabilityJSON = (props) => {
   const saveLabel = t('Save');
   const editRawLabel = t('Edit Raw JSON');
 
-  const getHighlightedCaps = (caps) => {
+  const getHighlightedCaps = (caps: CapabilityEntry[]) => {
     const formattedJson = JSON.stringify(getCapsObject(caps), null, 2);
     return (
       <Refractor
@@ -54,7 +61,7 @@ const CapabilityJSON = (props) => {
         <Row className={styles.capsEditorTitle}>
           <Input
             onChange={(e) => setDesiredCapsName(e.target.value)}
-            value={desiredCapsName}
+            value={desiredCapsName ?? undefined}
             className={styles.capsEditorTitleInput}
             onPressEnter={saveDesiredCapsName}
             status={isDuplicateCapsName ? 'error' : ''}
@@ -133,7 +140,7 @@ const CapabilityJSON = (props) => {
                 aria-label={saveLabel}
                 color="primary"
                 variant="outlined"
-                onClick={() => saveRawDesiredCaps(caps, rawDesiredCaps)}
+                onClick={() => saveRawDesiredCaps(caps, rawDesiredCaps as string)}
                 icon={<IconDeviceFloppy size={20} />}
                 className={styles.capsEditorButton}
               />
@@ -149,7 +156,7 @@ const CapabilityJSON = (props) => {
           <div className={styles.capsEditor}>
             <Input.TextArea
               onChange={(e) => setRawDesiredCaps(e.target.value)}
-              value={rawDesiredCaps}
+              value={rawDesiredCaps ?? undefined}
               className={`${styles.capsEditorBody} ${
                 isValidCapsJson ? styles.capsEditorBodyFull : styles.capsEditorBodyResized
               }`}

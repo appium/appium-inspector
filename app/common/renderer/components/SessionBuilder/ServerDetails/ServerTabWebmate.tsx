@@ -2,10 +2,11 @@ import {Checkbox, Input, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const ServerTabWebmate = ({server, setServerParam}) => {
+const ServerTabWebmate = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

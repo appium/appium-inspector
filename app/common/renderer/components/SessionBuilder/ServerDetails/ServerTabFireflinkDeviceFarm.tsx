@@ -1,38 +1,40 @@
 import {Input, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const fireflinkDeviceFarmDomainPlaceholder = (t) => {
+const fireflinkDeviceFarmDomainPlaceholder = (t: TFunction) => {
   if (process.env.FIREFLINKDEVICEFARM_DOMAIN) {
     return t('usingDataFoundIn', {environmentVariable: 'FIREFLINKDEVICEFARM_DOMAIN'});
   }
   return t('yourFireflinkDevicefarmDomain');
 };
-const fireflinkDeviceFarmAccessKeyPlaceholder = (t) => {
+const fireflinkDeviceFarmAccessKeyPlaceholder = (t: TFunction) => {
   if (process.env.FIREFLINKDEVICEFARM_ACCESS_KEY) {
     return t('usingDataFoundIn', {environmentVariable: 'FIREFLINKDEVICEFARM_ACCESS_KEY'});
   }
   return t('yourAccessKey');
 };
 
-const fireflinkDeviceFarmLicenseIdPlaceholder = (t) => {
+const fireflinkDeviceFarmLicenseIdPlaceholder = (t: TFunction) => {
   if (process.env.FIREFLINKDEVICEFARM_LICENSE_ID) {
     return t('usingDataFoundIn', {environmentVariable: 'FIREFLINKDEVICEFARM_LICENSE_ID'});
   }
   return t('yourLicenseId');
 };
 
-const fireflinkDeviceFarmprojectNamePlaceholder = (t) => {
+const fireflinkDeviceFarmprojectNamePlaceholder = (t: TFunction) => {
   if (process.env.FIREFLINKDEVICEFARM_PROJECT_ID) {
     return t('usingDataFoundIn', {environmentVariable: 'FIREFLINKDEVICEFARM_PROJECT_ID'});
   }
   return t('yourProjectName');
 };
 
-const ServerTabFireflinkDeviceFarm = ({server, setServerParam}) => {
+const ServerTabFireflinkDeviceFarm = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

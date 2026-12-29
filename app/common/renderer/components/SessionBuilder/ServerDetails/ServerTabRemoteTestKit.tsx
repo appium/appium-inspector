@@ -2,8 +2,9 @@ import {Input, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
-const ServerTabRemoteTestkit = ({server, setServerParam}) => {
+const ServerTabRemoteTestkit = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <Space.Compact block>

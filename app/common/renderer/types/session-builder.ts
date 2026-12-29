@@ -1,3 +1,6 @@
+import type {ResolveThunks} from 'react-redux';
+
+import type * as sessionBuilderActions from '../actions/SessionBuilder.js';
 import type {ServerType, SessionBuilderTab} from '../constants/session-builder.js';
 import type {RunningSession} from '../utils/attaching-to-session.js';
 import type {UrlState} from '../utils/url-state.js';
@@ -41,6 +44,41 @@ export interface SessionBuilderState {
   rawDesiredCaps?: string | null;
   invalidCapsJsonReason?: string | null;
 }
+
+type ServerTextSetting =
+  | 'accessKey'
+  | 'apiKey'
+  | 'dataCenter'
+  | 'host'
+  | 'hostname'
+  | 'licenseId'
+  | 'path'
+  | 'port'
+  | 'projectId'
+  | 'projectName'
+  | 'proxy'
+  | 'scHost'
+  | 'scPort'
+  | 'seleniumHost'
+  | 'token'
+  | 'url'
+  | 'username'
+  | 'webDriverUrl';
+
+type ServerFlagSetting = 'allowUnauthorized' | 'scSsl' | 'ssl' | 'useCustomHost' | 'useProxy' | 'useSCProxy';
+
+/** The settings of one server type, as edited in the server tabs */
+export type ServerFormSettings = Partial<Record<ServerTextSetting, string> & Record<ServerFlagSetting, boolean>>;
+
+/** The builder state and bound actions that are passed down the session builder components */
+export type SessionBuilderProps = Omit<SessionBuilderState, 'server'> &
+  ResolveThunks<typeof sessionBuilderActions> & {server: Record<ServerType, ServerFormSettings>};
+
+/** The props of each server tab */
+export type ServerTabProps = Pick<SessionBuilderProps, 'server' | 'setServerParam'>;
+
+/** Starts a session with the given capabilities, or attaches to a running one */
+export type LoadNewSession = Parameters<typeof sessionBuilderActions.initFromQueryString>[0];
 
 /** A parsed session file, with the server type and providers that the session builder derives from it */
 export interface ParsedSessionFile extends SessionFile {

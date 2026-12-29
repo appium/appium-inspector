@@ -1,13 +1,21 @@
 import {Button, Col, Modal, Row} from 'antd';
+import type {CSSProperties} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {BUTTON} from '../../../constants/antd-types.js';
+import type {ServerType} from '../../../constants/session-builder.js';
+import type {SessionBuilderProps} from '../../../types/session-builder.js';
 import CloudProviders from './CloudProviders.js';
 
 import styles from './ServerDetails.module.css';
 
-const CloudProviderSelector = (props) => {
-  const {visibleProviders = [], isAddingCloudProvider, stopAddCloudProvider} = props;
+type CloudProviderSelectorProps = Pick<
+  SessionBuilderProps,
+  'visibleProviders' | 'isAddingCloudProvider' | 'stopAddCloudProvider' | 'addVisibleProvider' | 'removeVisibleProvider'
+>;
+
+const CloudProviderSelector = (props: CloudProviderSelectorProps) => {
+  const {visibleProviders, isAddingCloudProvider, stopAddCloudProvider} = props;
   const {t} = useTranslation();
 
   const footer = (
@@ -16,8 +24,8 @@ const CloudProviderSelector = (props) => {
     </Button>
   );
   // Converts list of providers into list of pairs of providers
-  const keys = Object.keys(CloudProviders);
-  const providersGrid = keys.reduce((rows, key, i) => {
+  const keys = Object.keys(CloudProviders) as ServerType[];
+  const providersGrid = keys.reduce<ServerType[][]>((rows, key, i) => {
     if (i % 3 === 0) {
       rows.push([key]);
     } else {
@@ -26,12 +34,12 @@ const CloudProviderSelector = (props) => {
     return rows;
   }, []);
 
-  const toggleVisibleProvider = (providerName) => {
+  const toggleVisibleProvider = (providerName: ServerType) => {
     const {addVisibleProvider, removeVisibleProvider} = props;
     if (visibleProviders.includes(providerName)) {
-      removeVisibleProvider(providerName);
+      void removeVisibleProvider(providerName);
     } else {
-      addVisibleProvider(providerName);
+      void addVisibleProvider(providerName);
     }
   };
 
@@ -50,7 +58,7 @@ const CloudProviderSelector = (props) => {
         <Row gutter={16} key={row.join(',')}>
           {row.map((providerName) => {
             const providerIsVisible = visibleProviders.includes(providerName);
-            const style = {};
+            const style: CSSProperties = {};
             if (providerIsVisible) {
               style.borderColor = '#40a9ff';
             }

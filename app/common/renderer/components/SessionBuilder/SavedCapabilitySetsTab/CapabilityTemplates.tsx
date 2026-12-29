@@ -5,11 +5,13 @@ import {useTranslation} from 'react-i18next';
 import {Refractor} from 'react-refractor';
 
 import {CAPABILITY_TEMPLATES} from '../../../constants/capability-templates.js';
+import type {CapabilityTemplate} from '../../../constants/capability-templates.js';
 import {openLink} from '../../../polyfills.js';
+import type {SessionBuilderProps} from '../../../types/session-builder.js';
 
 import builderStyles from '../SessionBuilder.module.css';
 
-const highlightTemplateSyntax = (caps) => {
+const highlightTemplateSyntax = (caps: CapabilityTemplate['caps']) => {
   const formattedJson = JSON.stringify(caps, null, 2);
   return (
     <Refractor
@@ -20,10 +22,12 @@ const highlightTemplateSyntax = (caps) => {
   );
 };
 
-const CapabilityTemplates = ({loadCapabilityTemplate}) => {
+type CapabilityTemplatesProps = Pick<SessionBuilderProps, 'loadCapabilityTemplate'>;
+
+const CapabilityTemplates = ({loadCapabilityTemplate}: CapabilityTemplatesProps) => {
   const {t} = useTranslation();
   const [open, setOpen] = useState(false);
-  const [templateId, setTemplateId] = useState();
+  const [templateId, setTemplateId] = useState<string>();
   const template = CAPABILITY_TEMPLATES.find(({id}) => id === templateId);
 
   const close = () => {

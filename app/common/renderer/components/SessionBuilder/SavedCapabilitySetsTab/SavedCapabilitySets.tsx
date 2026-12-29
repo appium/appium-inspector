@@ -1,6 +1,8 @@
 import {IconEdit, IconFileExport, IconTrash} from '@tabler/icons-react';
 import {Button, Card, Popconfirm, Space, Spin, Splitter, Table, Tooltip} from 'antd';
+import type {TableProps} from 'antd';
 import dayjs from 'dayjs';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {
@@ -8,13 +10,21 @@ import {
   SESSION_BUILDER_TABS,
   SESSION_FILE_EXTENSION,
 } from '../../../constants/session-builder.js';
+import type {SessionBuilderProps} from '../../../types/session-builder.js';
+import type {SavedSession} from '../../../types/session.js';
 import FileUploader from '../../FileUploader.js';
 import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.js';
 import CapabilityTemplates from './CapabilityTemplates.js';
 
 import styles from './SavedCapabilitySets.module.css';
 
-const dataSource = (savedSessions, t) => {
+interface SavedSessionRow {
+  key: string;
+  name: string;
+  date: string;
+}
+
+const dataSource = (savedSessions: SavedSession[], t: TFunction): SavedSessionRow[] => {
   if (!savedSessions) {
     return [];
   }
@@ -25,7 +35,7 @@ const dataSource = (savedSessions, t) => {
   }));
 };
 
-const getSessionById = (savedSessions, id, t) => {
+const getSessionById = (savedSessions: SavedSession[], id: string, t: TFunction) => {
   for (let session of savedSessions) {
     if (session.uuid === id) {
       return session;
@@ -34,7 +44,9 @@ const getSessionById = (savedSessions, id, t) => {
   throw new Error(t('couldNotFindEntryWithId', {id}));
 };
 
-const SavedCapabilitySets = (props) => {
+type SavedCapabilitySetsProps = SessionBuilderProps & {isNarrow: boolean};
+
+const SavedCapabilitySets = (props: SavedCapabilitySetsProps) => {
   const {
     isNarrow,
     savedSessions,
@@ -52,7 +64,7 @@ const SavedCapabilitySets = (props) => {
   const deleteLabel = t('Delete');
   const exportLabel = t('Export to File');
 
-  const handleCapsAndServer = (uuid) => {
+  const handleCapsAndServer = (uuid: string) => {
     const {
       setCapsAndServer,
       server,
@@ -83,12 +95,12 @@ const SavedCapabilitySets = (props) => {
     );
   };
 
-  const findAndExportSavedSession = (uuid) => {
+  const findAndExportSavedSession = (uuid: string) => {
     const session = getSessionById(savedSessions, uuid, t);
-    exportSavedSession(session);
+    void exportSavedSession(session);
   };
 
-  const columns = [
+  const columns: TableProps<SavedSessionRow>['columns'] = [
     {
       title: t('Name'),
       dataIndex: 'name',
@@ -112,7 +124,7 @@ const SavedCapabilitySets = (props) => {
               icon={<IconEdit size={18} />}
               onClick={() => {
                 handleCapsAndServer(record.key);
-                switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER);
+                void switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER);
               }}
             />
           </Tooltip>
@@ -158,7 +170,7 @@ const SavedCapabilitySets = (props) => {
               columns={columns}
               onRow={(row) => ({onClick: () => handleCapsAndServer(row.key)})}
               rowSelection={{
-                selectedRowKeys: [capsUUID],
+                selectedRowKeys: [capsUUID as string],
                 hideSelectAll: true,
                 columnWidth: 0,
                 renderCell: () => null,

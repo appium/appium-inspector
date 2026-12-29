@@ -2,10 +2,13 @@ import {Checkbox, Collapse, Input} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {SERVER_ADVANCED_PARAMS, SERVER_TYPES} from '../../../constants/session-builder.js';
+import type {SessionBuilderProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const AdvancedServerParams = ({server, setServerParam, serverType}) => {
+type AdvancedServerParamsProps = Pick<SessionBuilderProps, 'server' | 'setServerParam' | 'serverType'>;
+
+const AdvancedServerParams = ({server, setServerParam, serverType}: AdvancedServerParamsProps) => {
   const {t} = useTranslation();
 
   return (

@@ -1,25 +1,27 @@
 import {Input, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const kobitonUsernamePlaceholder = (t) => {
+const kobitonUsernamePlaceholder = (t: TFunction) => {
   if (process.env.KOBITON_USERNAME) {
     return t('usingDataFoundIn', {environmentVariable: 'KOBITON_USERNAME'});
   }
   return t('yourUsername');
 };
 
-const kobitonAccessKeyPlaceholder = (t) => {
+const kobitonAccessKeyPlaceholder = (t: TFunction) => {
   if (process.env.KOBITON_ACCESS_KEY) {
     return t('usingDataFoundIn', {environmentVariable: 'KOBITON_ACCESS_KEY'});
   }
   return t('yourAccessKey');
 };
 
-const ServerTabKobiton = ({server, setServerParam}) => {
+const ServerTabKobiton = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

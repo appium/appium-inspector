@@ -15,14 +15,14 @@ const RefreshOptions = () => {
   const [preferSourceFirst, setPreferSourceFirst] = useState(retrievedPreference);
   const orderLabel = t('requestPageSourceBeforeScreenshot');
 
-  const changeRefreshOrder = async (checked) => {
+  const changeRefreshOrder = async (checked: boolean) => {
     await setSetting(PREFER_SOURCE_FIRST, checked);
     retrievedPreference = checked;
     setPreferSourceFirst(checked);
   };
 
   return (
-    <Form.Item styles={{root: {marginBottom: '8px'}}} label={t('refreshOptions')}>
+    <Form.Item label={t('refreshOptions')}>
       <Flex gap={4} justify="space-evenly">
         {orderLabel}
         <Switch aria-label={orderLabel} checked={preferSourceFirst} onChange={changeRefreshOrder} />

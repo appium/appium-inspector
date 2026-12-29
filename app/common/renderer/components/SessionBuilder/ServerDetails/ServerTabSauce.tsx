@@ -1,26 +1,28 @@
 import {Checkbox, Input, Radio, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
 import {SAUCE_DATA_CENTERS} from '../../../constants/session-builder.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const sauceUsernamePlaceholder = (t) => {
+const sauceUsernamePlaceholder = (t: TFunction) => {
   if (process.env.SAUCE_USERNAME) {
     return t('usingDataFoundIn', {environmentVariable: 'SAUCE_USERNAME'});
   }
   return t('yourUsername');
 };
 
-const sauceAccessKeyPlaceholder = (t) => {
+const sauceAccessKeyPlaceholder = (t: TFunction) => {
   if (process.env.SAUCE_ACCESS_KEY) {
     return t('usingDataFoundIn', {environmentVariable: 'SAUCE_ACCESS_KEY'});
   }
   return t('yourAccessKey');
 };
 
-const ServerTabSauce = ({server, setServerParam}) => {
+const ServerTabSauce = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
 
   const dataCenterOptions = SAUCE_DATA_CENTERS.map(({value, labelKey}) => ({
@@ -92,7 +94,7 @@ const ServerTabSauce = ({server, setServerParam}) => {
           <Space.Compact>
             <Space.Addon>{t('Port')}</Space.Addon>
             <Input
-              placeholder={4445}
+              placeholder="4445"
               className={styles.serverPortInputField}
               disabled={!server.sauce.useSCProxy}
               value={server.sauce.scPort}

@@ -2,10 +2,11 @@ import {Checkbox, Input, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {DEFAULT_SERVER_PROPS} from '../../../constants/webdriver.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const ServerTabCustom = ({server, setServerParam}) => {
+const ServerTabCustom = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>
@@ -26,7 +27,7 @@ const ServerTabCustom = ({server, setServerParam}) => {
           <Input
             id="customServerPort"
             className={styles.serverPortInputField}
-            placeholder={DEFAULT_SERVER_PROPS.port}
+            placeholder={String(DEFAULT_SERVER_PROPS.port)}
             value={server.remote.port}
             onChange={(e) => setServerParam('port', e.target.value)}
           />

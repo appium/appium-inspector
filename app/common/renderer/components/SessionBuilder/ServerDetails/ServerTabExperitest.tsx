@@ -2,10 +2,11 @@ import {Input, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {PROVIDER_VALUES} from '../../../constants/session-builder.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const ServerTabExperitest = ({server, setServerParam}) => {
+const ServerTabExperitest = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

@@ -3,15 +3,16 @@ import {useEffect, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {languageList} from '../../../../shared/i18next.config.js';
+import type {LanguageCode} from '../../../../shared/i18next.config.js';
 import {PREFERRED_LANGUAGE} from '../../../../shared/setting-defs.js';
 import {setSetting, updateLanguage} from '../../../polyfills.js';
 
 const ChangeLanguage = () => {
   const {t, i18n} = useTranslation();
-  const [language, setLanguage] = useState(i18n.language);
+  const [language, setLanguage] = useState(i18n.language as LanguageCode);
 
   useEffect(() => {
-    const handler = (lng) => setLanguage(lng);
+    const handler = (lng: LanguageCode) => setLanguage(lng);
     i18n.on('languageChanged', handler);
     return () => i18n.off('languageChanged', handler);
   }, [i18n]);
@@ -21,7 +22,7 @@ const ChangeLanguage = () => {
     label: `${language.name} (${language.original})`,
   }));
 
-  const handleLanguageChange = async (val) => {
+  const handleLanguageChange = async (val: LanguageCode) => {
     setLanguage(val);
     await i18n.changeLanguage(val);
     await setSetting(PREFERRED_LANGUAGE, val);

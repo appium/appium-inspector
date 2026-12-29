@@ -1,11 +1,20 @@
 import {Col, Row} from 'antd';
 
+import type {ServerType} from '../../../constants/session-builder.js';
+import type {LoadNewSession} from '../../../types/session-builder.js';
+import type {RunningSession} from '../../../utils/attaching-to-session.js';
 import DiscoveredSessionCard from './DiscoveredSessionCard.js';
+
+interface DiscoveredSessionsProps {
+  runningAppiumSessions: RunningSession[];
+  serverType: ServerType;
+  loadNewSession: LoadNewSession;
+}
 
 /**
  * Grid container for all discovered sessions.
  */
-const DiscoveredSessions = ({runningAppiumSessions, serverType, loadNewSession}) => {
+const DiscoveredSessions = ({runningAppiumSessions, serverType, loadNewSession}: DiscoveredSessionsProps) => {
   // list is reversed in order to place the most recent sessions at the top
   const sortedRunningSessions = [...runningAppiumSessions].reverse();
 

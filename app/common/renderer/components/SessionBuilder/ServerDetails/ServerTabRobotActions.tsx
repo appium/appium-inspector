@@ -1,18 +1,20 @@
 import {Input, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const robotActionsTokenPlaceholder = (t) => {
+const robotActionsTokenPlaceholder = (t: TFunction) => {
   if (process.env.ROBOTACTIONS_TOKEN) {
     return t('usingDataFoundIn', {environmentVariable: 'ROBOTACTIONS_TOKEN'});
   }
   return t('yourApiKey');
 };
 
-const ServerTabRobotActions = ({server, setServerParam}) => {
+const ServerTabRobotActions = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

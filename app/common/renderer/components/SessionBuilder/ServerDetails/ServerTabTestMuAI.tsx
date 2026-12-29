@@ -1,25 +1,27 @@
 import {Input, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const testMuAIUsernamePlaceholder = (t) => {
+const testMuAIUsernamePlaceholder = (t: TFunction) => {
   if (process.env.LAMBDATEST_USERNAME) {
     return t('usingDataFoundIn', {environmentVariable: 'LAMBDATEST_USERNAME'});
   }
   return t('yourUsername');
 };
 
-const testMuAIAccessKeyPlaceholder = (t) => {
+const testMuAIAccessKeyPlaceholder = (t: TFunction) => {
   if (process.env.LAMBDATEST_ACCESS_KEY) {
     return t('usingDataFoundIn', {environmentVariable: 'LAMBDATEST_ACCESS_KEY'});
   }
   return t('yourAccessKey');
 };
 
-const ServerTabTestMuAI = ({server, setServerParam}) => {
+const ServerTabTestMuAI = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

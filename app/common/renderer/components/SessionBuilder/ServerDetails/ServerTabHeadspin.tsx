@@ -2,10 +2,11 @@ import {Input, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {PROVIDER_VALUES} from '../../../constants/session-builder.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import builderStyles from '../SessionBuilder.module.css';
 
-const ServerTabHeadspin = ({server, setServerParam}) => {
+const ServerTabHeadspin = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <>

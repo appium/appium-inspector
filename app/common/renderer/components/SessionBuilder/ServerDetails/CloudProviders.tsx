@@ -1,3 +1,5 @@
+import type {ComponentType, ReactNode} from 'react';
+
 import AstrofarmLogo from '../../../assets/images/astrofarm_logo.svg';
 import BitBarLogo from '../../../assets/images/bitbar_logo.svg';
 import BrowserStackLogo from '../../../assets/images/browserstack_logo.svg';
@@ -34,7 +36,9 @@ import TestMuAILogoDark from '../../../assets/images/testmuai_logo_dark.svg';
 import WebmateLogo from '../../../assets/images/webmate_logo.svg';
 import WebmateLogoDark from '../../../assets/images/webmate_logo_dark.svg';
 import {SERVER_TYPES} from '../../../constants/session-builder.js';
+import type {ServerType} from '../../../constants/session-builder.js';
 import {useTheme} from '../../../hooks/use-theme.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 import ServerTabAstrofarm from './ServerTabAstroFarm.js';
 import ServerTabBitbar from './ServerTabBitbar.js';
 import ServerTabBrowserstack from './ServerTabBrowserstack.js';
@@ -59,7 +63,18 @@ import ServerTabWebmate from './ServerTabWebmate.js';
 
 import styles from './ServerDetails.module.css';
 
-const providers = {
+interface ProviderDefinition {
+  tab: ComponentType<ServerTabProps>;
+  logos: {light: string; dark: string | null};
+}
+
+interface CloudProvider {
+  tabhead: () => ReactNode;
+  tab: (props: ServerTabProps) => ReactNode;
+  logo: ReactNode;
+}
+
+const providers: Partial<Record<ServerType, ProviderDefinition>> = {
   [SERVER_TYPES.SAUCE]: {
     tab: ServerTabSauce,
     logos: {
@@ -209,9 +224,9 @@ const providers = {
   },
 };
 
-const ProviderLogo = ({serverType}) => {
+const ProviderLogo = ({serverType}: {serverType: ServerType}) => {
   const {isDarkTheme} = useTheme();
-  const {logos} = providers[serverType];
+  const logos = providers[serverType]?.logos;
 
   if (!logos) {
     return null;
@@ -222,16 +237,21 @@ const ProviderLogo = ({serverType}) => {
   return <img src={logo} />;
 };
 
-const CloudProviders = Object.entries(providers).reduce((acc, [serverType, provider]) => {
-  const logo = <ProviderLogo serverType={serverType} />;
+const providerEntries = Object.entries(providers) as [ServerType, ProviderDefinition][];
 
-  acc[serverType] = {
-    tabhead: () => <span className={styles.tabText}>{logo}</span>,
-    tab: (props) => <provider.tab {...props} />,
-    logo,
-  };
+const CloudProviders = providerEntries.reduce<Partial<Record<ServerType, CloudProvider>>>(
+  (acc, [serverType, provider]) => {
+    const logo = <ProviderLogo serverType={serverType} />;
 
-  return acc;
-}, {});
+    acc[serverType] = {
+      tabhead: () => <span className={styles.tabText}>{logo}</span>,
+      tab: (props: ServerTabProps) => <provider.tab {...props} />,
+      logo,
+    };
+
+    return acc;
+  },
+  {},
+);
 
 export default CloudProviders;

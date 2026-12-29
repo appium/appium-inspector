@@ -1,18 +1,26 @@
 import {IconPlus, IconTrash} from '@tabler/icons-react';
 import {Button, Checkbox, Col, Form, Input, Modal, Row, Select, Space, Splitter, Tooltip} from 'antd';
+import type {InputRef} from 'antd';
+import type {TFunction} from 'i18next';
 import {useEffect, useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {CAPABILITY_TYPES} from '../../../constants/session-builder.js';
+import type {CapabilityType} from '../../../constants/session-builder.js';
+import type {CapabilityEntry} from '../../../types/capabilities.js';
+import type {SessionBuilderProps} from '../../../types/session-builder.js';
 import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.js';
 import CapabilityControl from './CapabilityControl.js';
 
 import builderStyles from '../SessionBuilder.module.css';
 import styles from './CapabilityBuilderTab.module.css';
 
+/** A builder row; all get an ID, except ones loaded from a `?state=` link */
+type BuilderCapability = CapabilityEntry & {id: string};
+
 const whitespaces = /^\s|\s$/;
 
-const whitespaceMsg = (value, t) => {
+const whitespaceMsg = (value: string, t: TFunction) => {
   const leadingSpace = /^\s/.test(value);
   const trailingSpace = /\s$/.test(value);
 
@@ -22,7 +30,11 @@ const whitespaceMsg = (value, t) => {
 };
 
 // Callback when the type of a capability is changed
-const handleSetType = (setCapabilityParam, cap, typeVal) => {
+const handleSetType = (
+  setCapabilityParam: SessionBuilderProps['setCapabilityParam'],
+  cap: BuilderCapability,
+  typeVal: CapabilityType,
+) => {
   setCapabilityParam(cap.id, 'type', typeVal);
 
   // Translate the current value to the new type
@@ -38,7 +50,7 @@ const handleSetType = (setCapabilityParam, cap, typeVal) => {
       }
       break;
     case CAPABILITY_TYPES.NUM:
-      translatedValue = parseInt(translatedValue, 10) || 0;
+      translatedValue = parseInt(translatedValue as string, 10) || 0;
       break;
     case CAPABILITY_TYPES.TEXT:
     case CAPABILITY_TYPES.OBJECT:
@@ -50,7 +62,9 @@ const handleSetType = (setCapabilityParam, cap, typeVal) => {
   setCapabilityParam(cap.id, 'value', translatedValue);
 };
 
-const CapabilityEditor = (props) => {
+type CapabilityEditorProps = SessionBuilderProps & {isNarrow: boolean};
+
+const CapabilityEditor = (props: CapabilityEditorProps) => {
   const {
     isNarrow,
     setCapabilityParam,
@@ -74,14 +88,14 @@ const CapabilityEditor = (props) => {
   const addLabel = t('Add');
   const deleteLabel = t('Delete');
 
-  const latestCapFieldRef = useRef(null);
+  const latestCapFieldRef = useRef<InputRef>(null);
 
-  const onSaveAsOk = () => saveSession({server, serverType, caps, name: saveAsText}, true);
+  const onSaveAsOk = () => saveSession({server, serverType, caps, name: saveAsText as string}, true);
 
   // if we have more than one cap and the most recent cap name is empty,
   // it means we've just added a new cap field, so focus that input element
   useEffect(() => {
-    if (caps.length > 1 && latestCapFieldRef.current && !latestCapFieldRef.current.input.value) {
+    if (caps.length > 1 && latestCapFieldRef.current && !latestCapFieldRef.current.input?.value) {
       latestCapFieldRef.current.focus();
     }
   }, [caps.length, latestCapFieldRef]);
@@ -90,11 +104,11 @@ const CapabilityEditor = (props) => {
     <Splitter orientation={isNarrow ? 'vertical' : 'horizontal'}>
       <Splitter.Panel collapsible resizable={false}>
         <Form className={styles.newSessionForm}>
-          {caps.map((cap, index) => (
+          {(caps as BuilderCapability[]).map((cap, index) => (
             <Row gutter={8} key={cap.id}>
               <Col span={7}>
                 <Form.Item>
-                  <Tooltip title={whitespaceMsg(cap.name, t)} open={whitespaces.test(cap.name)}>
+                  <Tooltip title={whitespaceMsg(cap.name as string, t)} open={whitespaces.test(cap.name as string)}>
                     <Input
                       disabled={isEditingDesiredCaps}
                       id={`desiredCapabilityName_${cap.id}`}
@@ -124,7 +138,7 @@ const CapabilityEditor = (props) => {
               </Col>
               <Col flex="1">
                 <Form.Item>
-                  <Tooltip title={whitespaceMsg(cap.value, t)} open={whitespaces.test(cap.value)}>
+                  <Tooltip title={whitespaceMsg(cap.value as string, t)} open={whitespaces.test(cap.value as string)}>
                     <CapabilityControl
                       {...props}
                       cap={cap}

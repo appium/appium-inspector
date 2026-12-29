@@ -1,7 +1,9 @@
 import {IconMoon, IconSun, IconSunMoon} from '@tabler/icons-react';
 import {Button, Col, Form, Row} from 'antd';
+import type {ReactNode} from 'react';
 import {useTranslation} from 'react-i18next';
 
+import type {Theme} from '../../../../shared/setting-defs.js';
 import {BUTTON} from '../../../constants/antd-types.js';
 import {useTheme} from '../../../hooks/use-theme.js';
 
@@ -9,7 +11,7 @@ const ToggleTheme = () => {
   const {preferredTheme, updateTheme} = useTheme();
   const {t} = useTranslation();
 
-  const themes = [
+  const themes: {value: Theme; label: string; icon: ReactNode}[] = [
     {
       value: 'light',
       label: t('Light Theme'),

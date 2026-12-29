@@ -1,20 +1,22 @@
 import {Checkbox, Input, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {PROVIDER_VALUES} from '../../../constants/session-builder.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const portPlaceholder = (server) => (server.perfecto.ssl ? '443' : '80');
+const portPlaceholder = (server: ServerTabProps['server']) => (server.perfecto.ssl ? '443' : '80');
 
-const perfectoTokenPlaceholder = (t) => {
+const perfectoTokenPlaceholder = (t: TFunction) => {
   if (process.env.PERFECTO_TOKEN) {
     return t('usingDataFoundIn', {environmentVariable: 'PERFECTO_TOKEN'});
   }
   return t('Add your token');
 };
 
-const ServerTabPerfecto = ({server, setServerParam}) => {
+const ServerTabPerfecto = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>

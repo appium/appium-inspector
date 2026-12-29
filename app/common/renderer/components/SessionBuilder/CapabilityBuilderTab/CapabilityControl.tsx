@@ -3,10 +3,25 @@ import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
 import {CAPABILITY_TYPES} from '../../../constants/session-builder.js';
+import type {CapabilityEntry} from '../../../types/capabilities.js';
 
 import styles from './CapabilityBuilderTab.module.css';
 
-const CapabilityControl = ({cap, onSetCapabilityParam, onPressEnter, isEditingDesiredCaps, id}) => {
+interface CapabilityControlProps {
+  cap: CapabilityEntry;
+  id: string;
+  isEditingDesiredCaps: boolean;
+  onSetCapabilityParam: (value: unknown) => void;
+  onPressEnter: () => void;
+}
+
+const CapabilityControl = ({
+  cap,
+  onSetCapabilityParam,
+  onPressEnter,
+  isEditingDesiredCaps,
+  id,
+}: CapabilityControlProps) => {
   const {t} = useTranslation();
 
   switch (cap.type) {
@@ -17,7 +32,7 @@ const CapabilityControl = ({cap, onSetCapabilityParam, onPressEnter, isEditingDe
           disabled={isEditingDesiredCaps}
           id={id}
           placeholder={t('Value')}
-          value={cap.value}
+          value={cap.value as string}
           onChange={(e) => onSetCapabilityParam(e.target.value)}
           onPressEnter={onPressEnter}
           className={styles.capsBoxFont}
@@ -30,8 +45,7 @@ const CapabilityControl = ({cap, onSetCapabilityParam, onPressEnter, isEditingDe
           id={id}
           checkedChildren="true"
           unCheckedChildren="false"
-          placeholder={t('Value')}
-          checked={cap.value}
+          checked={cap.value as boolean}
           onChange={(value) => onSetCapabilityParam(value)}
         />
       );
@@ -41,7 +55,7 @@ const CapabilityControl = ({cap, onSetCapabilityParam, onPressEnter, isEditingDe
           disabled={isEditingDesiredCaps}
           id={id}
           placeholder={t('Value')}
-          value={cap.value}
+          value={cap.value as string}
           onChange={(e) =>
             !isNaN(parseInt(e.target.value, 10))
               ? onSetCapabilityParam(parseInt(e.target.value, 10))
@@ -58,9 +72,8 @@ const CapabilityControl = ({cap, onSetCapabilityParam, onPressEnter, isEditingDe
           disabled={isEditingDesiredCaps}
           id={id}
           type={INPUT.TEXTAREA}
-          rows={4}
           placeholder={t('Value')}
-          value={cap.value}
+          value={cap.value as string}
           onChange={(e) => onSetCapabilityParam(e.target.value)}
           className={styles.capsBoxFont}
         />

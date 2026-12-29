@@ -1,32 +1,34 @@
 import {Input, Space} from 'antd';
+import type {TFunction} from 'i18next';
 import {useTranslation} from 'react-i18next';
 
 import {INPUT} from '../../../constants/antd-types.js';
+import type {ServerTabProps} from '../../../types/session-builder.js';
 
 import styles from './ServerDetails.module.css';
 
-const mobitrWebDriverUrlPlaceholder = (t) => {
+const mobitrWebDriverUrlPlaceholder = (t: TFunction) => {
   if (process.env.MOBITRU_WEBDRIVER_URL) {
     return t('usingDataFoundIn', {environmentVariable: 'MOBITRU_WEBDRIVER_URL'});
   }
   return 'https://app.mobitru.com/wd/hub';
 };
 
-const mobitruBillingUnitPlaceholder = (t) => {
+const mobitruBillingUnitPlaceholder = (t: TFunction) => {
   if (process.env.MOBITRU_BILLING_UNIT) {
     return t('usingDataFoundIn', {environmentVariable: 'MOBITRU_BILLING_UNIT'});
   }
   return 'personal';
 };
 
-const mobitruAccessKeyPlaceholder = (t) => {
+const mobitruAccessKeyPlaceholder = (t: TFunction) => {
   if (process.env.MOBITRU_ACCESS_KEY) {
     return t('usingDataFoundIn', {environmentVariable: 'MOBITRU_ACCESS_KEY'});
   }
   return t('yourAccessKey');
 };
 
-const ServerTabMobitru = ({server, setServerParam}) => {
+const ServerTabMobitru = ({server, setServerParam}: ServerTabProps) => {
   const {t} = useTranslation();
   return (
     <div className={styles.serverDetailRow}>
