@@ -33,6 +33,7 @@ const loadHighlightTheme = (isDarkTheme: boolean) => {
   }
 };
 
+/** Theme state exposed to `useTheme` consumers. */
 export interface ThemeContextValue {
   updateTheme: (theme: Theme) => Promise<void>;
   preferredTheme: Theme;
