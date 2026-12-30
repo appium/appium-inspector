@@ -546,6 +546,40 @@ describe('client-frameworks', function () {
     );
   });
 
+  describe('Oxygen client calls', function () {
+    it.each([
+      ['Android', 'mob'],
+      ['Windows', 'win'],
+    ])('should generate gestures as W3C touch actions on %s', function (platformName, type) {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, {platformName});
+      const start = {type: 'pointerMove', x: 1, y: 2};
+      framework.actions = [
+        {action: 'tap', params: [null, null, {finger1: [start]}]},
+        {action: 'swipe', params: [null, null, {finger1: [start, {}, {type: 'pointerMove', x: 3, y: 4}]}]},
+      ];
+      const code = framework.getCodeString();
+      expect(code.split(`${type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})`)).toHaveLength(3);
+      expect(code).not.toMatch(/\.(tap|swipeScreen)\(/);
+    });
+
+    it('should pass the arguments the WebdriverIO driver requires', function () {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [
+        {action: 'hideKeyboard', params: [null, null]},
+        {action: 'rotateDevice', params: [null, null, 0, 0, 90]},
+      ];
+      expect(framework.getCodeString()).toBe(
+        'mob.getDriver().executeScript("mobile: hideKeyboard", []);\nmob.getDriver().rotateDevice(0, 0, 90);\n',
+      );
+    });
+
+    it('should not declare the capabilities of the boilerplate again for getSession', function () {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, CAPS);
+      framework.actions = [{action: 'getSession', params: [null, null]}];
+      expect(framework.getCodeString(true).match(/\b(const|let) caps\b/g)).toEqual(['const caps']);
+    });
+  });
+
   describe('C# client calls', function () {
     it('should set the capabilities that have a property in AppiumOptions through it', function () {
       const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {

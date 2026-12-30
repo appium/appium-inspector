@@ -75,20 +75,33 @@ ${code}`;
     return `${this.type}.type(${this.getVarName(varName, varIndex)}, ${JSON.stringify(text)});`;
   }
 
+  // Oxygen's own tap and swipe commands use the touch endpoints that Appium 3 removed,
+  // so gestures are generated as W3C actions
   codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
-    return `${this.type}.tap(${x}, ${y});`;
+    return `${this.type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})
+  .move({ duration: 0, x: ${x}, y: ${y} })
+  .down({ button: 0 })
+  .pause(50)
+  .up({ button: 0 })
+  .perform();`;
   }
 
   codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
-    return `${this.type}.swipeScreen(${x1}, ${y1}, ${x2}, ${y2});`;
+    return `${this.type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})
+  .move({ duration: 0, x: ${x1}, y: ${y1} })
+  .down({ button: 0 })
+  .move({ duration: 1000, x: ${x2}, y: ${y2} })
+  .up({ button: 0 })
+  .perform();`;
   }
 
   // Top-Level Commands
 
   codeFor_executeScriptNoArgs(scriptCmd: string): string {
-    return `${this.type}.getDriver().executeScript(${JSON.stringify(scriptCmd)});`;
+    // The WebdriverIO driver used by Oxygen requires the args array even if it is empty
+    return `${this.type}.getDriver().executeScript(${JSON.stringify(scriptCmd)}, []);`;
   }
 
   codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[]): string {
@@ -114,19 +127,20 @@ ${code}`;
   }
 
   codeFor_getSession(): string {
-    return `let caps = ${this.type}.getDriver().getSession();`;
+    // 'caps' is already declared in the boilerplate
+    return `let sessionDetails = ${this.type}.getDriver().getSession();`;
   }
 
   codeFor_getAppiumCommands(): string {
-    return `let appiumCommands = ${this.type}.getDriver().getAppiumCommands();`;
+    return this.addComment('Not supported: getAppiumCommands');
   }
 
   codeFor_getAppiumExtensions(): string {
-    return `let appiumExtensions = ${this.type}.getDriver().getAppiumExtensions();`;
+    return this.addComment('Not supported: getAppiumExtensions');
   }
 
   codeFor_getAppiumSessionCapabilities(): string {
-    return `let sessionCaps = ${this.type}.getDriver().getAppiumSessionCapabilities();`;
+    return this.addComment('Not supported: getAppiumSessionCapabilities');
   }
 
   codeFor_getTimeouts(): string {
@@ -191,27 +205,18 @@ ${code}`;
     return `${this.type}.getDriver().setGeoLocation({latitude: ${latitude}, longitude: ${longitude}${altitudeProp}});`;
   }
 
-  codeFor_rotateDevice(
-    varNameIgnore: unknown,
-    varIndexIgnore: unknown,
-    x: number,
-    y: number,
-    radius: number,
-    rotation: number,
-    touchCount: number,
-    duration: number,
-  ): string {
-    return `${this.type}.getDriver().rotateDevice({x: ${x}, y: ${y}, duration: ${duration}, radius: ${radius}, rotation: ${rotation}, touchCount: ${touchCount}});`;
+  codeFor_rotateDevice(varNameIgnore: unknown, varIndexIgnore: unknown, x: number, y: number, z: number): string {
+    return `${this.type}.getDriver().rotateDevice(${x}, ${y}, ${z});`;
   }
 
   // App Management
 
   codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `${this.type}.installApp(${this.quote(app)});`;
+    return `${this.type}.getDriver().installApp(${this.quote(app)});`;
   }
 
   codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `let isAppInstalled = ${this.type}.isAppInstalled(${this.quote(app)});`;
+    return `let isAppInstalled = ${this.type}.getDriver().isAppInstalled(${this.quote(app)});`;
   }
 
   codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
@@ -223,7 +228,7 @@ ${code}`;
   }
 
   codeFor_removeApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `${this.type}.removeApp(${this.quote(app)})`;
+    return `${this.type}.getDriver().removeApp(${this.quote(app)});`;
   }
 
   codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
@@ -252,11 +257,11 @@ ${code}`;
   // Web
 
   codeFor_navigateTo(varNameIgnore: unknown, varIndexIgnore: unknown, url: string): string {
-    return `${this.type}.open(${this.quote(url)});`;
+    return `${this.type}.getDriver().navigateTo(${this.quote(url)});`;
   }
 
   codeFor_getUrl(): string {
-    return `let currentUrl = ${this.type}.getUrl();`;
+    return `let currentUrl = ${this.type}.getDriver().getUrl();`;
   }
 
   codeFor_back(): string {
@@ -272,7 +277,7 @@ ${code}`;
   }
 
   codeFor_getTitle(): string {
-    return `let title = ${this.type}.getTitle();`;
+    return `let title = ${this.type}.getDriver().getTitle();`;
   }
 
   codeFor_getWindowHandle(): string {
@@ -280,7 +285,7 @@ ${code}`;
   }
 
   codeFor_closeWindow(): string {
-    return `${this.type}.closeWindow();`;
+    return `${this.type}.getDriver().closeWindow();`;
   }
 
   codeFor_switchToWindow(varNameIgnore: unknown, varIndexIgnore: unknown, handle: string): string {
