@@ -72,7 +72,7 @@ jobs:
       # Log in to Azure via OIDC so Artifact Signing can authenticate
       # through the Azure CLI credential
       - name: Azure login
-        uses: azure/login@v3.1.0
+        uses: azure/login@v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
