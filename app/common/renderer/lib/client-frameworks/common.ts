@@ -19,6 +19,7 @@ export default abstract class CommonClientFramework {
   actions: RecordedAction[] = [];
   protected localVarCount = 0;
   protected localVarCache: Record<string, string> = {};
+  private readonly resultVarCounts = new Map<string, number>();
 
   constructor(serverUrl: string, serverUrlParts: ServerUrlParts, caps?: SessionCapabilities) {
     this.serverUrl = serverUrl;
@@ -114,6 +115,14 @@ export default abstract class CommonClientFramework {
   protected getNewLocalVar(): string {
     this.localVarCount++;
     return `el${this.localVarCount}`;
+  }
+
+  // The same command can be recorded several times, but some languages do not allow declaring
+  // a variable twice, so any repeated name gets a number: title, title2, title3...
+  protected getResultVar(name: string): string {
+    const count = (this.resultVarCounts.get(name) ?? 0) + 1;
+    this.resultVarCounts.set(name, count);
+    return count === 1 ? name : `${name}${count}`;
   }
 
   protected getVarForFind(strategy: LocatorStrategy, locator: string): [string, boolean] {
