@@ -580,6 +580,25 @@ describe('client-frameworks', function () {
     });
   });
 
+  it('should not declare the same variable twice in WebdriverIO', function () {
+    const framework = new JsWdIoFramework(SERVER_URL, SERVER_URL_PARTS, {});
+    framework.actions = [
+      {action: 'getTitle', params: [null, null]},
+      {action: 'getTitle', params: [null, null]},
+      {action: 'getUrl', params: [null, null]},
+      {action: 'getTitle', params: [null, null]},
+    ];
+    expect(framework.getCodeString()).toBe(
+      [
+        'let title = await driver.getTitle();',
+        'let title2 = await driver.getTitle();',
+        'let currentUrl = await driver.getUrl();',
+        'let title3 = await driver.getTitle();',
+        '',
+      ].join('\n'),
+    );
+  });
+
   describe('C# client calls', function () {
     it('should set the capabilities that have a property in AppiumOptions through it', function () {
       const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {
