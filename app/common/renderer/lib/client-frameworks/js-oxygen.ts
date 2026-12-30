@@ -117,18 +117,18 @@ ${code}`;
   }
 
   codeFor_getSettings(): string {
-    return `let settings = ${this.type}.getDriver().getSettings();`;
+    return `let ${this.getResultVar('settings')} = ${this.type}.getDriver().getSettings();`;
   }
 
   // Session
 
   codeFor_status(): string {
-    return `let status = ${this.type}.getDriver().status();`;
+    return `let ${this.getResultVar('status')} = ${this.type}.getDriver().status();`;
   }
 
   codeFor_getSession(): string {
     // 'caps' is already declared in the boilerplate
-    return `let sessionDetails = ${this.type}.getDriver().getSession();`;
+    return `let ${this.getResultVar('sessionDetails')} = ${this.type}.getDriver().getSession();`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -144,7 +144,7 @@ ${code}`;
   }
 
   codeFor_getTimeouts(): string {
-    return `let timeouts = ${this.type}.getDriver().getTimeouts();`;
+    return `let ${this.getResultVar('timeouts')} = ${this.type}.getDriver().getTimeouts();`;
   }
 
   codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
@@ -152,21 +152,21 @@ ${code}`;
   }
 
   codeFor_getLogTypes(): string {
-    return `let getLogTypes = ${this.type}.getDriver().getLogTypes();`;
+    return `let ${this.getResultVar('getLogTypes')} = ${this.type}.getDriver().getLogTypes();`;
   }
 
   codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
-    return `let logs = ${this.type}.getDriver().getLogs(${this.quote(logType)});`;
+    return `let ${this.getResultVar('logs')} = ${this.type}.getDriver().getLogs(${this.quote(logType)});`;
   }
 
   // Context
 
   codeFor_getAppiumContext(): string {
-    return `let context = ${this.type}.getDriver().getContext();`;
+    return `let ${this.getResultVar('context')} = ${this.type}.getDriver().getContext();`;
   }
 
   codeFor_getAppiumContexts(): string {
-    return `let contexts = ${this.type}.getDriver().getContexts();`;
+    return `let ${this.getResultVar('contexts')} = ${this.type}.getDriver().getContexts();`;
   }
 
   codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
@@ -176,19 +176,19 @@ ${code}`;
   // Device Interaction
 
   codeFor_getWindowRect(): string {
-    return `let windowRect = ${this.type}.getDriver().getWindowRect();`;
+    return `let ${this.getResultVar('windowRect')} = ${this.type}.getDriver().getWindowRect();`;
   }
 
   codeFor_takeScreenshot(): string {
-    return `let screenshot = ${this.type}.takeScreenshot();`;
+    return `let ${this.getResultVar('screenshot')} = ${this.type}.takeScreenshot();`;
   }
 
   codeFor_isKeyboardShown(): string {
-    return `let isKeyboardShown = ${this.type}.getDriver().isKeyboardShown();`;
+    return `let ${this.getResultVar('isKeyboardShown')} = ${this.type}.getDriver().isKeyboardShown();`;
   }
 
   codeFor_getOrientation(): string {
-    return `let orientation = ${this.type}.getDriver().getOrientation();`;
+    return `let ${this.getResultVar('orientation')} = ${this.type}.getDriver().getOrientation();`;
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
@@ -196,7 +196,7 @@ ${code}`;
   }
 
   codeFor_getGeoLocation(): string {
-    return `let location = ${this.type}.getDriver().getGeoLocation();`;
+    return `let ${this.getResultVar('location')} = ${this.type}.getDriver().getGeoLocation();`;
   }
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
@@ -216,7 +216,7 @@ ${code}`;
   }
 
   codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `let isAppInstalled = ${this.type}.getDriver().isAppInstalled(${this.quote(app)});`;
+    return `let ${this.getResultVar('isAppInstalled')} = ${this.type}.getDriver().isAppInstalled(${this.quote(app)});`;
   }
 
   codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
@@ -232,7 +232,7 @@ ${code}`;
   }
 
   codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `let appState = ${this.type}.getDriver().queryAppState(${this.quote(app)});`;
+    return `let ${this.getResultVar('appState')} = ${this.type}.getDriver().queryAppState(${this.quote(app)});`;
   }
 
   // File Transfer
@@ -247,11 +247,11 @@ ${code}`;
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
-    return `let fileBase64 = ${this.type}.getDriver().pullFile(${this.quote(pathToPullFrom)});`;
+    return `let ${this.getResultVar('fileBase64')} = ${this.type}.getDriver().pullFile(${this.quote(pathToPullFrom)});`;
   }
 
   codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
-    return `let fileBase64 = ${this.type}.getDriver().pullFolder(${this.quote(folderToPullFrom)});`;
+    return `let ${this.getResultVar('fileBase64')} = ${this.type}.getDriver().pullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
@@ -261,7 +261,7 @@ ${code}`;
   }
 
   codeFor_getUrl(): string {
-    return `let currentUrl = ${this.type}.getDriver().getUrl();`;
+    return `let ${this.getResultVar('currentUrl')} = ${this.type}.getDriver().getUrl();`;
   }
 
   codeFor_back(): string {
@@ -277,11 +277,11 @@ ${code}`;
   }
 
   codeFor_getTitle(): string {
-    return `let title = ${this.type}.getDriver().getTitle();`;
+    return `let ${this.getResultVar('title')} = ${this.type}.getDriver().getTitle();`;
   }
 
   codeFor_getWindowHandle(): string {
-    return `let windowHandle = ${this.type}.getDriver().getWindowHandle();`;
+    return `let ${this.getResultVar('windowHandle')} = ${this.type}.getDriver().getWindowHandle();`;
   }
 
   codeFor_closeWindow(): string {
@@ -293,11 +293,11 @@ ${code}`;
   }
 
   codeFor_getWindowHandles(): string {
-    return `let windowHandles = ${this.type}.getWindowHandles();`;
+    return `let ${this.getResultVar('windowHandles')} = ${this.type}.getWindowHandles();`;
   }
 
   codeFor_createWindow(varNameIgnore: unknown, varIndexIgnore: unknown, type: string): string {
-    return `let newWindow = await ${this.type}.getDriver().createWindow(${this.quote(type)});`;
+    return `let ${this.getResultVar('newWindow')} = await ${this.type}.getDriver().createWindow(${this.quote(type)});`;
   }
 
   private get type(): 'win' | 'mob' {

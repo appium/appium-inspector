@@ -182,30 +182,37 @@ ${this.indent(code, 8)}
 
   codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
+    const finger = this.getResultVar('finger');
+    const tapPoint = this.getResultVar('tapPoint');
+    const tap = this.getResultVar('tap');
     return `
-var finger = new PointerInputDevice(PointerKind.Touch);
-var tapPoint = new Point(${x}, ${y});
-var tap = new ActionSequence(finger);
-tap.AddAction(finger.CreatePointerMove(CoordinateOrigin.Viewport, tapPoint.X, tapPoint.Y, TimeSpan.Zero));
-tap.AddAction(finger.CreatePointerDown(MouseButton.Left));
-tap.AddAction(finger.CreatePause(TimeSpan.FromMilliseconds(50)));
-tap.AddAction(finger.CreatePointerUp(MouseButton.Left));
-_driver.PerformActions(new List<ActionSequence> { tap });
+var ${finger} = new PointerInputDevice(PointerKind.Touch);
+var ${tapPoint} = new Point(${x}, ${y});
+var ${tap} = new ActionSequence(${finger});
+${tap}.AddAction(${finger}.CreatePointerMove(CoordinateOrigin.Viewport, ${tapPoint}.X, ${tapPoint}.Y, TimeSpan.Zero));
+${tap}.AddAction(${finger}.CreatePointerDown(MouseButton.Left));
+${tap}.AddAction(${finger}.CreatePause(TimeSpan.FromMilliseconds(50)));
+${tap}.AddAction(${finger}.CreatePointerUp(MouseButton.Left));
+_driver.PerformActions(new List<ActionSequence> { ${tap} });
 `;
   }
 
   codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
+    const finger = this.getResultVar('finger');
+    const start = this.getResultVar('start');
+    const end = this.getResultVar('end');
+    const swipe = this.getResultVar('swipe');
     return `
-var finger = new PointerInputDevice(PointerKind.Touch);
-var start = new Point(${x1}, ${y1});
-var end = new Point(${x2}, ${y2});
-var swipe = new ActionSequence(finger);
-swipe.AddAction(finger.CreatePointerMove(CoordinateOrigin.Viewport, start.X, start.Y, TimeSpan.Zero));
-swipe.AddAction(finger.CreatePointerDown(MouseButton.Left));
-swipe.AddAction(finger.CreatePointerMove(CoordinateOrigin.Viewport, end.X, end.Y, TimeSpan.FromMilliseconds(1000)));
-swipe.AddAction(finger.CreatePointerUp(MouseButton.Left));
-_driver.PerformActions(new List<ActionSequence> { swipe });
+var ${finger} = new PointerInputDevice(PointerKind.Touch);
+var ${start} = new Point(${x1}, ${y1});
+var ${end} = new Point(${x2}, ${y2});
+var ${swipe} = new ActionSequence(${finger});
+${swipe}.AddAction(${finger}.CreatePointerMove(CoordinateOrigin.Viewport, ${start}.X, ${start}.Y, TimeSpan.Zero));
+${swipe}.AddAction(${finger}.CreatePointerDown(MouseButton.Left));
+${swipe}.AddAction(${finger}.CreatePointerMove(CoordinateOrigin.Viewport, ${end}.X, ${end}.Y, TimeSpan.FromMilliseconds(1000)));
+${swipe}.AddAction(${finger}.CreatePointerUp(MouseButton.Left));
+_driver.PerformActions(new List<ActionSequence> { ${swipe} });
 `;
   }
 
@@ -247,18 +254,18 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
     if (!this.isAndroidOrIosDriver()) {
       return `// Not supported: getSettings`;
     }
-    return `var settings = _driver.Settings;`;
+    return `var ${this.getResultVar('settings')} = _driver.Settings;`;
   }
 
   // Session
 
   codeFor_status(): string {
     // The client has no named method for this command, so it is sent by its Selenium command name
-    return `var status = _driver.ExecuteCustomDriverCommand(DriverCommand.Status);`;
+    return `var ${this.getResultVar('status')} = _driver.ExecuteCustomDriverCommand(DriverCommand.Status);`;
   }
 
   codeFor_getSession(): string {
-    return `var sessionDetails = _driver.SessionDetails;`;
+    return `var ${this.getResultVar('sessionDetails')} = _driver.SessionDetails;`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -275,7 +282,7 @@ _driver.PerformActions(new List<ActionSequence> { swipe });
 
   codeFor_getTimeouts(): string {
     return `
-var timeouts = new Dictionary<string, TimeSpan>()
+var ${this.getResultVar('timeouts')} = new Dictionary<string, TimeSpan>()
 {
     { "script", _driver.Manage().Timeouts().AsynchronousJavaScript },
     { "pageLoad", _driver.Manage().Timeouts().PageLoad },
@@ -289,21 +296,21 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_getLogTypes(): string {
-    return `var logTypes = _driver.Manage().Logs.AvailableLogTypes;`;
+    return `var ${this.getResultVar('logTypes')} = _driver.Manage().Logs.AvailableLogTypes;`;
   }
 
   codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
-    return `var logs = _driver.Manage().Logs.GetLog(${this.quote(logType)});`;
+    return `var ${this.getResultVar('logs')} = _driver.Manage().Logs.GetLog(${this.quote(logType)});`;
   }
 
   // Context
 
   codeFor_getAppiumContext(): string {
-    return `var context = _driver.Context;`;
+    return `var ${this.getResultVar('context')} = _driver.Context;`;
   }
 
   codeFor_getAppiumContexts(): string {
-    return `var contexts = _driver.Contexts;`;
+    return `var ${this.getResultVar('contexts')} = _driver.Contexts;`;
   }
 
   codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
@@ -313,19 +320,19 @@ var timeouts = new Dictionary<string, TimeSpan>()
   // Device Interaction
 
   codeFor_getWindowRect(): string {
-    return `var windowRect = new Rectangle(_driver.Manage().Window.Position, _driver.Manage().Window.Size);`;
+    return `var ${this.getResultVar('windowRect')} = new Rectangle(_driver.Manage().Window.Position, _driver.Manage().Window.Size);`;
   }
 
   codeFor_takeScreenshot(): string {
-    return `var screenshotBase64 = _driver.GetScreenshot().AsBase64EncodedString;`;
+    return `var ${this.getResultVar('screenshotBase64')} = _driver.GetScreenshot().AsBase64EncodedString;`;
   }
 
   codeFor_isKeyboardShown(): string {
-    return `var isKeyboardShown = _driver.IsKeyboardShown();`;
+    return `var ${this.getResultVar('isKeyboardShown')} = _driver.IsKeyboardShown();`;
   }
 
   codeFor_getOrientation(): string {
-    return `var orientation = _driver.Orientation;`;
+    return `var ${this.getResultVar('orientation')} = _driver.Orientation;`;
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
@@ -340,7 +347,7 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_getGeoLocation(): string {
-    return `var location = _driver.Location;`;
+    return `var ${this.getResultVar('location')} = _driver.Location;`;
   }
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
@@ -360,7 +367,7 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `var isAppInstalled = _driver.IsAppInstalled(${this.quote(app)});`;
+    return `var ${this.getResultVar('isAppInstalled')} = _driver.IsAppInstalled(${this.quote(app)});`;
   }
 
   codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
@@ -379,7 +386,7 @@ var timeouts = new Dictionary<string, TimeSpan>()
     if (!this.isAndroidOrIosDriver()) {
       return `// Not supported: queryAppState`;
     }
-    return `var appState = _driver.GetAppState(${this.quote(app)});`;
+    return `var ${this.getResultVar('appState')} = _driver.GetAppState(${this.quote(app)});`;
   }
 
   // File Transfer
@@ -395,11 +402,11 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
-    return `var fileBytes = _driver.PullFile(${this.quote(pathToPullFrom)});`;
+    return `var ${this.getResultVar('fileBytes')} = _driver.PullFile(${this.quote(pathToPullFrom)});`;
   }
 
   codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
-    return `var zippedFolderBytes = _driver.PullFolder(${this.quote(folderToPullFrom)});`;
+    return `var ${this.getResultVar('zippedFolderBytes')} = _driver.PullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
@@ -409,7 +416,7 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_getUrl(): string {
-    return `var currentUrl = _driver.Url;`;
+    return `var ${this.getResultVar('currentUrl')} = _driver.Url;`;
   }
 
   codeFor_back(): string {
@@ -425,11 +432,11 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_getTitle(): string {
-    return `var title = _driver.Title;`;
+    return `var ${this.getResultVar('title')} = _driver.Title;`;
   }
 
   codeFor_getWindowHandle(): string {
-    return `var windowHandle = _driver.CurrentWindowHandle;`;
+    return `var ${this.getResultVar('windowHandle')} = _driver.CurrentWindowHandle;`;
   }
 
   codeFor_closeWindow(): string {
@@ -441,7 +448,7 @@ var timeouts = new Dictionary<string, TimeSpan>()
   }
 
   codeFor_getWindowHandles(): string {
-    return `var windowHandles = _driver.WindowHandles;`;
+    return `var ${this.getResultVar('windowHandles')} = _driver.WindowHandles;`;
   }
 
   codeFor_createWindow(): string {
