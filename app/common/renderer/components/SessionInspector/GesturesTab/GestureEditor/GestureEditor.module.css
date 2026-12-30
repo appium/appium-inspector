@@ -43,11 +43,6 @@
   height: 32px;
 }
 
-.tickInputBox {
-  display: block;
-  text-align: center;
-}
-
 .tickCardDropTarget {
   outline: 2px solid var(--ant-color-primary);
 }

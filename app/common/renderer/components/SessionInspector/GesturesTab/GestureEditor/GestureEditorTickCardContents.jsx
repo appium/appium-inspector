@@ -1,10 +1,9 @@
-import {Button, Input, Select, Space} from 'antd';
+import {Button, InputNumber, Select, Space} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {POINTER_DOWN_BTNS, POINTER_TYPES, POINTER_TYPES_MAP, TICK_PROPS} from '../../../../constants/gestures.js';
 
 import inspectorStyles from '../../SessionInspector.module.css';
-import styles from './GestureEditor.module.css';
 
 const {POINTER_UP, POINTER_DOWN, PAUSE, POINTER_MOVE} = POINTER_TYPES;
 
@@ -47,6 +46,20 @@ const updateTickValues = (tick, msg, value, getDefaultMoveDuration, pointers, se
 };
 
 /**
+ * A number input for a tick. Unlike a text input with a parsed value,
+ * it keeps a decimal point while the number is still being typed.
+ */
+const TickNumberInput = ({value, placeholder, onChange}) => (
+  <InputNumber
+    styles={{root: {width: '100%'}, input: {textAlign: 'center'}}}
+    value={!isNaN(value) ? value : null}
+    placeholder={placeholder}
+    controls={false}
+    onChange={onChange}
+  />
+);
+
+/**
  * The type selector for a tick.
  */
 const TickTypeSelector = ({tick, selectTick, pointers, setPointers}) => {
@@ -84,13 +97,11 @@ const TickDurationInput = ({tick, getDefaultMoveDuration, pointers, setPointers}
   return (
     <center>
       <Space.Compact block>
-        <Input
-          className={styles.tickInputBox}
-          value={!isNaN(tick.duration) ? tick.duration : null}
+        <TickNumberInput
+          value={tick.duration}
           placeholder={t('Duration')}
-          defaultValue={tick.duration}
-          onChange={(e) =>
-            updateTickValues(tick, TICK_PROPS.DURATION, e.target.value, getDefaultMoveDuration, pointers, setPointers)
+          onChange={(value) =>
+            updateTickValues(tick, TICK_PROPS.DURATION, value, getDefaultMoveDuration, pointers, setPointers)
           }
         />
         <Space.Addon>ms</Space.Addon>
@@ -151,23 +162,15 @@ const TickButtonSelector = ({tick, getDefaultMoveDuration, pointers, setPointers
 const TickCoordsInput = ({tick, getDefaultMoveDuration, pointers, setPointers}) => (
   <center>
     <Space.Compact block>
-      <Input
-        className={styles.tickInputBox}
-        value={!isNaN(tick.x) ? tick.x : ''}
+      <TickNumberInput
+        value={tick.x}
         placeholder="X"
-        defaultValue={tick.x}
-        onChange={(e) =>
-          updateTickValues(tick, TICK_PROPS.X, e.target.value, getDefaultMoveDuration, pointers, setPointers)
-        }
+        onChange={(value) => updateTickValues(tick, TICK_PROPS.X, value, getDefaultMoveDuration, pointers, setPointers)}
       />
-      <Input
-        className={styles.tickInputBox}
-        value={!isNaN(tick.y) ? tick.y : ''}
+      <TickNumberInput
+        value={tick.y}
         placeholder="Y"
-        defaultValue={tick.y}
-        onChange={(e) =>
-          updateTickValues(tick, TICK_PROPS.Y, e.target.value, getDefaultMoveDuration, pointers, setPointers)
-        }
+        onChange={(value) => updateTickValues(tick, TICK_PROPS.Y, value, getDefaultMoveDuration, pointers, setPointers)}
       />
     </Space.Compact>
   </center>
