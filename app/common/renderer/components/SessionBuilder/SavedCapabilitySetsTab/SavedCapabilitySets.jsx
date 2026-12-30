@@ -8,7 +8,7 @@ import {
   SESSION_BUILDER_TABS,
   SESSION_FILE_EXTENSION,
 } from '../../../constants/session-builder.js';
-import FileUploader from '../../FileUploader.jsx';
+import FileUploader from '../../FileUploader.js';
 import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.jsx';
 import CapabilityTemplates from './CapabilityTemplates.jsx';
 

@@ -73,12 +73,20 @@ export abstract class BaseVendor {
     }
   }
 
-  protected _validateUrl(url: string): URL {
-    try {
-      return new URL(url);
-    } catch {
+  /** With `schemeOptional`, a host is enough, and only the hostname of the result is reliable */
+  protected _validateUrl(url: string, {schemeOptional = false} = {}): URL {
+    let parsedUrl = this._parseUrl(url);
+    // `host:443` has no hostname, as URL() takes the host for the scheme.
+    // With `https://` in front, a scheme (`https://`, `https;//host`) or a path (`/wd/hub`) would become the host.
+    const hasScheme = /^[\w-]+[:/;,.]\//.test(url);
+    const isPath = /^\/[^/]/.test(url);
+    if (schemeOptional && !parsedUrl?.hostname && !hasScheme && !isPath) {
+      parsedUrl = this._parseUrl(`https://${url}`);
+    }
+    if (!parsedUrl || (schemeOptional && !this._isValidHostname(parsedUrl.hostname, url))) {
       throw new Error(`${i18n.t('Invalid URL:')} ${url}`);
     }
+    return parsedUrl;
   }
 
   protected _saveProperties(vendor: MutableVendorSlice, props: VendorProperties): void {
@@ -102,6 +110,19 @@ export abstract class BaseVendor {
     } else {
       this._sessionCaps[name] = value;
     }
+  }
+
+  private _parseUrl(url: string): URL | null {
+    try {
+      return new URL(url);
+    } catch {
+      return null;
+    }
+  }
+
+  private _isValidHostname(hostname: string, input: string): boolean {
+    // URL() drops tabs and line breaks, and Chromium encodes a space instead of refusing it
+    return !!hostname && !hostname.includes('%') && !/[\t\r\n]/.test(input);
   }
 
   /**

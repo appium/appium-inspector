@@ -17,7 +17,7 @@ export default defineConfig({
         'react/exhaustive-deps': 'warn',
         'react/hook-use-state': 'error',
         'react/jsx-curly-brace-presence': ['error', {props: 'never', children: 'never', propElementValues: 'always'}],
-        'react/jsx-filename-extension': ['error', 'as-needed'],
+        'react/jsx-filename-extension': ['error', {extensions: ['jsx', 'tsx']}],
         'react/jsx-fragments': 'error',
         'react/jsx-handler-names': 'error',
         'react/jsx-key': 'error',

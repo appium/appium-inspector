@@ -6,7 +6,7 @@ import {useTranslation} from 'react-i18next';
 
 import {POINTER_TYPES, SAVED_GESTURES_TABLE_VALUES} from '../../../constants/gestures.js';
 import {percentageToPixels} from '../../../utils/other.js';
-import FileUploader from '../../FileUploader.jsx';
+import FileUploader from '../../FileUploader.js';
 import SavedGestureActionsCell from './SavedGestureActionsCell.jsx';
 
 import styles from './SavedGestures.module.css';

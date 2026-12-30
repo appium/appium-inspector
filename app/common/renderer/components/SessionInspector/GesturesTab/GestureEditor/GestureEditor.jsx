@@ -1,5 +1,5 @@
 import {Divider} from 'antd';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useEffectEvent, useState} from 'react';
 
 import {
   DEFAULT_POINTER,
@@ -66,32 +66,30 @@ const GestureEditor = (props) => {
   );
 
   // Update tapped coordinates within local state
-  const updateCoordinates = useCallback(
-    (tickKey, updateX, updateY) => {
-      if (updateX == null || updateY == null) {
-        return null;
-      }
-      const {width, height} = windowSize;
-      const copiedPointers = structuredClone(pointers);
-      const currentPointer = copiedPointers.find((pointer) => pointer.id === tickKey[0]);
-      const currentTick = currentPointer.ticks.find((tick) => tick.id === tickKey);
-      const x = parseFloat(updateX);
-      const y = parseFloat(updateY);
-      if (coordType === POINTER_MOVE_COORDS_TYPE.PERCENTAGES) {
-        currentTick.x = pixelsToPercentage(x, width);
-        currentTick.y = pixelsToPercentage(y, height);
-      } else {
-        currentTick.x = x;
-        currentTick.y = y;
-      }
+  // This is an effect event, so that changing the pointers does not apply the same tap again
+  const updateCoordinates = useEffectEvent((tickKey, updateX, updateY) => {
+    if (updateX == null || updateY == null) {
+      return null;
+    }
+    const {width, height} = windowSize;
+    const copiedPointers = structuredClone(pointers);
+    const currentPointer = copiedPointers.find((pointer) => pointer.id === tickKey[0]);
+    const currentTick = currentPointer.ticks.find((tick) => tick.id === tickKey);
+    const x = parseFloat(updateX);
+    const y = parseFloat(updateY);
+    if (coordType === POINTER_MOVE_COORDS_TYPE.PERCENTAGES) {
+      currentTick.x = pixelsToPercentage(x, width);
+      currentTick.y = pixelsToPercentage(y, height);
+    } else {
+      currentTick.x = x;
+      currentTick.y = y;
+    }
 
-      if (currentTick.duration === undefined) {
-        currentTick.duration = getDefaultMoveDuration(currentPointer.ticks, currentTick.id, x, y, true);
-      }
-      setPointers(copiedPointers);
-    },
-    [coordType, getDefaultMoveDuration, pointers, windowSize],
-  );
+    if (currentTick.duration === undefined) {
+      currentTick.duration = getDefaultMoveDuration(currentPointer.ticks, currentTick.id, x, y, true);
+    }
+    setPointers(copiedPointers);
+  });
 
   // Retrieve coordinates when user taps screenshot
   // Defer state updates to the next animation frame to avoid synchronous setState in effect
@@ -103,7 +101,7 @@ const GestureEditor = (props) => {
       updateCoordinates(selectedTick, tickCoordinates.x, tickCoordinates.y);
     });
     return () => cancelAnimationFrame(rafId);
-  }, [selectedTick, tickCoordinates, updateCoordinates]);
+  }, [selectedTick, tickCoordinates]);
 
   return (
     <GestureEditorCard>

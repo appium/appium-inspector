@@ -129,33 +129,33 @@ main().catch(console.log);`;
   }
 
   codeFor_getSettings(): string {
-    return `let settings = await driver.getSettings();`;
+    return `let ${this.getResultVar('settings')} = await driver.getSettings();`;
   }
 
   // Session
 
   codeFor_status(): string {
-    return `let status = await driver.status();`;
+    return `let ${this.getResultVar('status')} = await driver.status();`;
   }
 
   codeFor_getSession(): string {
-    return `let sessionDetails = await driver.getSession();`;
+    return `let ${this.getResultVar('sessionDetails')} = await driver.getSession();`;
   }
 
   codeFor_getAppiumCommands(): string {
-    return `let appiumCommands = await driver.getAppiumCommands();`;
+    return `let ${this.getResultVar('appiumCommands')} = await driver.getAppiumCommands();`;
   }
 
   codeFor_getAppiumExtensions(): string {
-    return `let appiumExtensions = await driver.getAppiumExtensions();`;
+    return `let ${this.getResultVar('appiumExtensions')} = await driver.getAppiumExtensions();`;
   }
 
   codeFor_getAppiumSessionCapabilities(): string {
-    return `let sessionCaps = await driver.getAppiumSessionCapabilities();`;
+    return `let ${this.getResultVar('sessionCaps')} = await driver.getAppiumSessionCapabilities();`;
   }
 
   codeFor_getTimeouts(): string {
-    return `let timeouts = await driver.getTimeouts();`;
+    return `let ${this.getResultVar('timeouts')} = await driver.getTimeouts();`;
   }
 
   codeFor_setTimeouts(/*varNameIgnore, varIndexIgnore, timeoutsJson*/): string {
@@ -163,21 +163,21 @@ main().catch(console.log);`;
   }
 
   codeFor_getLogTypes(): string {
-    return `let logTypes = await driver.getLogTypes();`;
+    return `let ${this.getResultVar('logTypes')} = await driver.getLogTypes();`;
   }
 
   codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
-    return `let logs = await driver.getLogs(${this.quote(logType)});`;
+    return `let ${this.getResultVar('logs')} = await driver.getLogs(${this.quote(logType)});`;
   }
 
   // Context
 
   codeFor_getAppiumContext(): string {
-    return `let context = await driver.getAppiumContext();`;
+    return `let ${this.getResultVar('context')} = await driver.getAppiumContext();`;
   }
 
   codeFor_getAppiumContexts(): string {
-    return `let contexts = await driver.getAppiumContexts();`;
+    return `let ${this.getResultVar('contexts')} = await driver.getAppiumContexts();`;
   }
 
   codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
@@ -187,19 +187,19 @@ main().catch(console.log);`;
   // Device Interaction
 
   codeFor_getWindowRect(): string {
-    return `let windowRect = await driver.getWindowRect();`;
+    return `let ${this.getResultVar('windowRect')} = await driver.getWindowRect();`;
   }
 
   codeFor_takeScreenshot(): string {
-    return `let screenshot = await driver.takeScreenshot();`;
+    return `let ${this.getResultVar('screenshot')} = await driver.takeScreenshot();`;
   }
 
   codeFor_isKeyboardShown(): string {
-    return `let isKeyboardShown = await driver.isKeyboardShown();`;
+    return `let ${this.getResultVar('isKeyboardShown')} = await driver.isKeyboardShown();`;
   }
 
   codeFor_getOrientation(): string {
-    return `let orientation = await driver.getOrientation();`;
+    return `let ${this.getResultVar('orientation')} = await driver.getOrientation();`;
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
@@ -207,7 +207,7 @@ main().catch(console.log);`;
   }
 
   codeFor_getGeoLocation(): string {
-    return `let location = await driver.getGeoLocation();`;
+    return `let ${this.getResultVar('location')} = await driver.getGeoLocation();`;
   }
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
@@ -227,7 +227,7 @@ main().catch(console.log);`;
   }
 
   codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `let isAppInstalled = await driver.isAppInstalled(${this.quote(app)});`;
+    return `let ${this.getResultVar('isAppInstalled')} = await driver.isAppInstalled(${this.quote(app)});`;
   }
 
   codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
@@ -243,7 +243,7 @@ main().catch(console.log);`;
   }
 
   codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `let appState = await driver.queryAppState(${this.quote(app)});`;
+    return `let ${this.getResultVar('appState')} = await driver.queryAppState(${this.quote(app)});`;
   }
 
   // File Transfer
@@ -258,11 +258,11 @@ main().catch(console.log);`;
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
-    return `let fileBase64 = await driver.pullFile(${this.quote(pathToPullFrom)});`;
+    return `let ${this.getResultVar('fileBase64')} = await driver.pullFile(${this.quote(pathToPullFrom)});`;
   }
 
   codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
-    return `let folderBase64 = await driver.pullFolder(${this.quote(folderToPullFrom)});`;
+    return `let ${this.getResultVar('folderBase64')} = await driver.pullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
@@ -272,7 +272,7 @@ main().catch(console.log);`;
   }
 
   codeFor_getUrl(): string {
-    return `let currentUrl = await driver.getUrl();`;
+    return `let ${this.getResultVar('currentUrl')} = await driver.getUrl();`;
   }
 
   codeFor_back(): string {
@@ -288,11 +288,11 @@ main().catch(console.log);`;
   }
 
   codeFor_getTitle(): string {
-    return `let title = await driver.getTitle();`;
+    return `let ${this.getResultVar('title')} = await driver.getTitle();`;
   }
 
   codeFor_getWindowHandle(): string {
-    return `let windowHandle = await driver.getWindowHandle();`;
+    return `let ${this.getResultVar('windowHandle')} = await driver.getWindowHandle();`;
   }
 
   codeFor_closeWindow(): string {
@@ -304,10 +304,10 @@ main().catch(console.log);`;
   }
 
   codeFor_getWindowHandles(): string {
-    return `let windowHandles = await driver.getWindowHandles();`;
+    return `let ${this.getResultVar('windowHandles')} = await driver.getWindowHandles();`;
   }
 
   codeFor_createWindow(varNameIgnore: unknown, varIndexIgnore: unknown, type: string): string {
-    return `let newWindow = await driver.createWindow(${this.quote(type)});`;
+    return `let ${this.getResultVar('newWindow')} = await driver.createWindow(${this.quote(type)});`;
   }
 }

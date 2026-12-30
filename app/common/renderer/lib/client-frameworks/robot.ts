@@ -70,7 +70,7 @@ export default class RobotFramework extends CommonClientFramework {
     const capsParams = Object.entries(this.caps).map(
       ([k, v]) => `${this.escapeRobotString(k)}=${this.getRobotVal(v, variables)}`,
     );
-    return `# This sample code supports Appium Robot client >=2
+    return `# This sample code supports Appium Robot client >=3.1
 # pip install robotframework-appiumlibrary
 # Then you can paste this into a file and simply run with Robot
 #
@@ -118,13 +118,12 @@ ${this.indent(code, 4)}
   codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
     return `@{finger} =    Create List    $\{${x}}    $\{${y}}
-@{positions} =    Create List    $\{finger}
-Tap With Positions    $\{100}    $\{positions}`;
+Tap With Positions    100ms    $\{finger}`;
   }
 
   codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
-    return `Swipe    $\{${x1}}    $\{${y1}}    $\{${x2}}    $\{${y2}}`;
+    return `Swipe    start_x=$\{${x1}}    start_y=$\{${y1}}    end_x=$\{${x2}}    end_y=$\{${y2}}`;
   }
 
   // Top-Level Commands
@@ -134,8 +133,9 @@ Tap With Positions    $\{100}    $\{positions}`;
   }
 
   codeFor_executeScriptWithArgs(scriptCmd: string, jsonArg: unknown[], varAssignment = ''): string {
+    // Execute Script only accepts named arguments, so null cannot be passed
     if (jsonArg[0] === null) {
-      return `${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{None}`;
+      return `${varAssignment}${this.codeFor_executeScriptNoArgs(scriptCmd)}`;
     }
     const variables: string[] = [];
     // change the JSON object into a format accepted by Create Dictionary: a sequence of key=value
@@ -144,7 +144,7 @@ Tap With Positions    $\{100}    $\{positions}`;
       .map(([k, v]) => `${this.escapeRobotString(k)}=${this.getRobotVal(v, variables)}`);
     variables.push(`&{scriptArgument} =    Create Dictionary    ${argsValuesStrings.join('    ')}`);
     return `${variables.join('\n')}
-${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{scriptArgument}`;
+${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    &{scriptArgument}`;
   }
 
   codeFor_updateSettings(): string {
@@ -252,7 +252,9 @@ ${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{scr
   // App Management
 
   codeFor_installApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `Install App    ${this.escapeRobotString(app)}`;
+    // The Install App keyword also requires the app package, which is not recorded.
+    // The app parameter is called 'app' or 'appPath' depending on the driver.
+    return this.codeFor_executeScriptWithArgs('mobile: installApp', [{app, appPath: app}]);
   }
 
   codeFor_isAppInstalled(): string {
@@ -283,7 +285,10 @@ ${varAssignment}Execute Script    ${this.escapeRobotString(scriptCmd)}    $\{scr
     pathToInstallTo: string,
     fileContentString: string,
   ): string {
-    return `Push File    ${this.escapeRobotString(pathToInstallTo)}    ${this.escapeRobotString(fileContentString)}`;
+    // The recorded content is already Base64, which the Push File keyword cannot send
+    return this.codeFor_executeScriptWithArgs('mobile: pushFile', [
+      {remotePath: pathToInstallTo, payload: fileContentString},
+    ]);
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {

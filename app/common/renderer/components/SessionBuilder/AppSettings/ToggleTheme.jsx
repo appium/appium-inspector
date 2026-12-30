@@ -3,7 +3,7 @@ import {Button, Col, Form, Row} from 'antd';
 import {useTranslation} from 'react-i18next';
 
 import {BUTTON} from '../../../constants/antd-types.js';
-import {useTheme} from '../../../hooks/use-theme.jsx';
+import {useTheme} from '../../../hooks/use-theme.js';
 
 const ToggleTheme = () => {
   const {preferredTheme, updateTheme} = useTheme();

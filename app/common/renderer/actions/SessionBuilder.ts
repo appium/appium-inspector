@@ -16,7 +16,7 @@ import {
   SESSION_BUILDER_TABS,
   SESSION_FILE_VERSIONS,
 } from '../constants/session-builder.js';
-import type {ServerType, SessionBuilderTab} from '../constants/session-builder.js';
+import type {CapabilityType, ServerType, SessionBuilderTab} from '../constants/session-builder.js';
 import {APP_MODE} from '../constants/session-inspector.js';
 import {DEFAULT_SERVER_PROPS} from '../constants/webdriver.js';
 import i18n from '../i18next.js';
@@ -40,7 +40,7 @@ import {isEmpty, omit} from '../utils/common.js';
 import {downloadFile, readTextFromUploadedFiles} from '../utils/file-handling.js';
 import {log} from '../utils/logger.js';
 import {notification} from '../utils/notification.js';
-import {addVendorPrefixes, getRandomId} from '../utils/other.js';
+import {addVendorPrefixes, getCapValue, getRandomId, withTextValue} from '../utils/other.js';
 import {parseSessionFileContents} from '../utils/sessionfile-parsing.js';
 import {sanitizeUrlState} from '../utils/url-state.js';
 import {quitSession, setSessionDetails} from './SessionInspector.js';
@@ -117,23 +117,12 @@ const NEW_COMMAND_TIMEOUT_SEC = 3600;
 
 let isFirstRun = true; // we only want to auto start a session on a first run
 
-const JSON_TYPES: (string | undefined)[] = ['object', 'number', 'boolean'];
-
+/**
+ * Build the capabilities object that is sent to the server.
+ * Disabled capabilities are left out, and values go through {@link getCapValue}.
+ */
 export function getCapsObject(caps: CapabilityEntry[]): SessionCapabilities {
-  return Object.assign(
-    {},
-    ...caps
-      .filter((cap) => cap.enabled)
-      .map((cap) => {
-        if (JSON_TYPES.indexOf(cap.type) !== -1) {
-          try {
-            let obj = JSON.parse(cap.value as string);
-            return {[String(cap.name)]: obj};
-          } catch {}
-        }
-        return {[String(cap.name)]: cap.value};
-      }),
-  );
+  return Object.assign({}, ...caps.filter((cap) => cap.enabled).map((cap) => ({[String(cap.name)]: getCapValue(cap)})));
 }
 
 interface ShowErrorParams {
@@ -143,7 +132,7 @@ interface ShowErrorParams {
 }
 
 /** The error properties that are checked to find a message to show */
-interface ErrorLike {
+export interface ErrorLike {
   message?: string;
   code?: string;
   data?: unknown;
@@ -346,7 +335,7 @@ export function newSession(
       appMode,
       isUsingMjpegMode: mjpegScreenshotUrl !== null,
     });
-    action(dispatch);
+    action(dispatch, getState);
     return true;
   };
 }
@@ -752,9 +741,12 @@ export function abortDesiredCapsEditor(): AppThunk {
   };
 }
 
-// Overwrite the current caps array with the raw data:
-// * New caps get a new id, type, and enabled state set to true;
-// * Existing caps keep their id and enabled state, but their type is updated.
+/**
+ * Overwrite the current caps array with the raw data:
+ * - New caps get a new id, type, and enabled state set to true;
+ * - Existing caps keep their id and enabled state, but their type is updated;
+ * - Object values that did not change keep their text, including its formatting.
+ */
 export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesiredCaps: string): AppThunk {
   return (dispatch) => {
     try {
@@ -771,14 +763,22 @@ export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesir
       const currentCapsObj = Object.fromEntries(currentCapsArray.map((cap) => [cap.name, omit(cap, 'name')]));
 
       // Translate the raw caps JSON to array format
-      const newCapsArray = Object.entries(rawCapsObj).map(([name, value]) => ({
-        id: getRandomId(),
-        enabled: true,
-        ...currentCapsObj[name], // overrides id and enabled, if present
-        type: typeof value === 'string' ? 'text' : typeof value,
-        name,
-        value,
-      }));
+      const newCapsArray = Object.entries(rawCapsObj).map(([name, value]) => {
+        const currentCap: CapabilityEntry | undefined = currentCapsObj[name];
+        const newCap = withTextValue({
+          id: getRandomId(),
+          enabled: true,
+          ...currentCap, // overrides id and enabled, if present
+          type: (typeof value === 'string' ? 'text' : typeof value) as CapabilityType,
+          name,
+          value,
+        });
+        const isSameObject =
+          newCap.type === CAPABILITY_TYPES.OBJECT &&
+          typeof currentCap?.value === 'string' &&
+          JSON.stringify(getCapValue(currentCap)) === newCap.value;
+        return isSameObject ? {...newCap, value: currentCap.value} : newCap;
+      });
       dispatch({type: SAVE_RAW_DESIRED_CAPS, caps: newCapsArray});
     } catch (e) {
       dispatch({type: SHOW_DESIRED_CAPS_JSON_ERROR, message: e.message});

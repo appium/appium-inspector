@@ -96,11 +96,9 @@ describe('client-frameworks', function () {
       expect(code).toContain('Create Dictionary    elementId=${None}    some-key=value');
     });
 
-    it('should pass a top-level null Robot script argument as ${None}', function () {
+    it('should omit a top-level null Robot script argument', function () {
       const framework = new RobotFramework(SERVER_URL, SERVER_URL_PARTS, {});
-      expect(framework.codeFor_executeScriptWithArgs('mobile: test', [null])).toBe(
-        'Execute Script    mobile: test    ${None}',
-      );
+      expect(framework.codeFor_executeScriptWithArgs('mobile: test', [null])).toBe('Execute Script    mobile: test');
     });
 
     it('should generate JavaScript code using null', function () {
@@ -181,7 +179,7 @@ describe('client-frameworks', function () {
       expect(code).toContain('${value0} =    Create List    ${None}    ${True}    ${7}');
       expect(code).toContain('${value1} =    Create Dictionary    items=${value0}');
       expect(code).toContain('&{scriptArgument} =    Create Dictionary    nested=${value1}');
-      expect(code).toContain('Execute Script    mobile: test    ${scriptArgument}');
+      expect(code).toContain('Execute Script    mobile: test    &{scriptArgument}');
       expect(code).not.toContain('[object Object]');
     });
   });
@@ -191,7 +189,7 @@ describe('client-frameworks', function () {
       const framework = new RobotFramework(SERVER_URL, SERVER_URL_PARTS, {});
       expect(framework.codeFor_executeScriptWithArgs('mobile: scroll', [{direction: 'down'}])).toBe(
         '&{scriptArgument} =    Create Dictionary    direction=down\n' +
-          'Execute Script    mobile: scroll    ${scriptArgument}',
+          'Execute Script    mobile: scroll    &{scriptArgument}',
       );
     });
 
@@ -201,7 +199,7 @@ describe('client-frameworks', function () {
       expect(code).toBe(
         '&{scriptArgument} =    Create Dictionary    key=value\n' +
           String.raw`Execute Script    \${command}\x20\x20\x20\x20\#\n\r\t\x7f` +
-          '    ${scriptArgument}',
+          '    &{scriptArgument}',
       );
     });
 
@@ -245,6 +243,43 @@ describe('client-frameworks', function () {
       expect(framework.codeFor_executeScriptWithArgs('mobile: test', [{'a=b': {'': ''}}])).toContain(
         'Create Dictionary    a\\=b=${value0}',
       );
+    });
+  });
+
+  describe('Robot keyword calls', function () {
+    const pointerMove = (x: number, y: number) => ({type: 'pointerMove', duration: 0, x, y});
+
+    it.each([
+      [
+        'tap',
+        [{finger1: [pointerMove(100, 200)]}],
+        ['@{finger} =    Create List    ${100}    ${200}', 'Tap With Positions    100ms    ${finger}'],
+      ],
+      [
+        'swipe',
+        [{finger1: [pointerMove(100, 800), {type: 'pointerDown', button: 0}, pointerMove(150, 200)]}],
+        ['Swipe    start_x=${100}    start_y=${800}    end_x=${150}    end_y=${200}'],
+      ],
+      [
+        'installApp',
+        ['/tmp/app.apk'],
+        [
+          '&{scriptArgument} =    Create Dictionary    app=/tmp/app.apk    appPath=/tmp/app.apk',
+          'Execute Script    mobile: installApp    &{scriptArgument}',
+        ],
+      ],
+      [
+        'pushFile',
+        ['/sdcard/a.txt', 'aGk='],
+        [
+          String.raw`&{scriptArgument} =    Create Dictionary    remotePath=/sdcard/a.txt    payload=aGk\=`,
+          'Execute Script    mobile: pushFile    &{scriptArgument}',
+        ],
+      ],
+    ])('should use the arguments accepted by the library for %s', function (action, params, expected) {
+      const framework = new RobotFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [{action, params: [null, null, ...params]}];
+      expect(framework.getCodeString()).toBe(`${expected.join('\n')}\n`);
     });
   });
 
@@ -363,7 +398,7 @@ describe('client-frameworks', function () {
         "driver.update_settings({value: '#@x #$x'})",
       );
       expect(framework.codeFor_pushFile(null, null, "a'b", 'line\n#{x}')).toBe(
-        String.raw`driver.push_file 'a\'b', "line\n\#{x}"`,
+        String.raw`driver.push_file 'a\'b', Base64.decode64("line\n\#{x}")`,
       );
     });
 
@@ -511,6 +546,59 @@ describe('client-frameworks', function () {
     );
   });
 
+  describe('Oxygen client calls', function () {
+    it.each([
+      ['Android', 'mob'],
+      ['Windows', 'win'],
+    ])('should generate gestures as W3C touch actions on %s', function (platformName, type) {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, {platformName});
+      const start = {type: 'pointerMove', x: 1, y: 2};
+      framework.actions = [
+        {action: 'tap', params: [null, null, {finger1: [start]}]},
+        {action: 'swipe', params: [null, null, {finger1: [start, {}, {type: 'pointerMove', x: 3, y: 4}]}]},
+      ];
+      const code = framework.getCodeString();
+      expect(code.split(`${type}.getDriver().action('pointer', {parameters: {pointerType: 'touch'}})`)).toHaveLength(3);
+      expect(code).not.toMatch(/\.(tap|swipeScreen)\(/);
+    });
+
+    it('should pass the arguments the WebdriverIO driver requires', function () {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [
+        {action: 'hideKeyboard', params: [null, null]},
+        {action: 'rotateDevice', params: [null, null, 0, 0, 90]},
+      ];
+      expect(framework.getCodeString()).toBe(
+        'mob.getDriver().executeScript("mobile: hideKeyboard", []);\nmob.getDriver().rotateDevice(0, 0, 90);\n',
+      );
+    });
+
+    it('should not declare the capabilities of the boilerplate again for getSession', function () {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, CAPS);
+      framework.actions = [{action: 'getSession', params: [null, null]}];
+      expect(framework.getCodeString(true).match(/\b(const|let) caps\b/g)).toEqual(['const caps']);
+    });
+  });
+
+  it('should not declare the same variable twice in WebdriverIO', function () {
+    const framework = new JsWdIoFramework(SERVER_URL, SERVER_URL_PARTS, {});
+    framework.actions = [
+      {action: 'getTitle', params: [null, null]},
+      {action: 'getTitle', params: [null, null]},
+      {action: 'getUrl', params: [null, null]},
+      {action: 'getTitle', params: [null, null]},
+    ];
+    expect(framework.getCodeString()).toBe(
+      [
+        'let title = await driver.getTitle();',
+        'let title2 = await driver.getTitle();',
+        'let currentUrl = await driver.getUrl();',
+        'let title3 = await driver.getTitle();',
+        '',
+      ].join('\n'),
+    );
+  });
+
   describe('C# client calls', function () {
     it('should set the capabilities that have a property in AppiumOptions through it', function () {
       const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {
@@ -560,6 +648,20 @@ describe('client-frameworks', function () {
       expect(framework.codeFor_setOrientation(null, null, orientation)).toBe(
         'driver.rotate(ScreenOrientation.valueOf("LANDSCAPE"));',
       );
+    });
+  });
+
+  describe('Python client property accesses', function () {
+    const framework = new PythonFramework(SERVER_URL, SERVER_URL_PARTS, {});
+
+    it.each([
+      ['getSession', 'caps = driver.capabilities'],
+      ['getTimeouts', 'timeouts = driver.timeouts'],
+      ['getLogTypes', 'log_types = driver.log_types'],
+      ['getGeoLocation', 'location = driver.location'],
+    ])('should access the driver property rather than calling it for %s', function (action, expected) {
+      framework.actions = [{action, params: [null, null]}];
+      expect(framework.getCodeString()).toBe(`${expected}\n`);
     });
   });
 });
