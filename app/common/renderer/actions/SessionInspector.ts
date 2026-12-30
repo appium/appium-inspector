@@ -742,15 +742,19 @@ export function findLocatedElementInSource(
 
   return async (dispatch, getState) => {
     dispatch({type: FINDING_ELEMENT_IN_SOURCE});
-    const foundPaths = findPathsMatchingBounds();
-    const foundPath = await filterFoundPaths(foundPaths, dispatch, getState);
-    if (foundPath) {
-      const action = selectElement(foundPath);
-      await action(dispatch, getState);
-    } else {
-      showError(new Error(i18n.t('findingElementInSourceFailed')), {secs: 8});
+    try {
+      const foundPaths = findPathsMatchingBounds();
+      const foundPath = await filterFoundPaths(foundPaths, dispatch, getState);
+      if (foundPath) {
+        const action = selectElement(foundPath);
+        await action(dispatch, getState);
+      } else {
+        showError(new Error(i18n.t('findingElementInSourceFailed')), {secs: 8});
+      }
+    } finally {
+      // Also reached if a client method call fails, otherwise the search results stay blocked
+      dispatch({type: FINDING_ELEMENT_IN_SOURCE_COMPLETED});
     }
-    dispatch({type: FINDING_ELEMENT_IN_SOURCE_COMPLETED});
   };
 }
 

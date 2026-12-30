@@ -1,11 +1,16 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {
+  FINDING_ELEMENT_IN_SOURCE,
+  FINDING_ELEMENT_IN_SOURCE_COMPLETED,
   METHOD_CALL_DONE,
   applyClientMethod,
   callClientMethod,
+  findLocatedElementInSource,
 } from '../../../app/common/renderer/actions/SessionInspector.js';
 import InspectorDriver from '../../../app/common/renderer/lib/appium/inspector-driver.js';
+import type {SourceNode} from '../../../app/common/renderer/types/source.js';
+import {xmlToJSON} from '../../../app/common/renderer/utils/source-parsing.js';
 
 vi.mock('../../../app/common/renderer/utils/logger.js', () => ({
   log: {debug: () => {}, error: () => {}, info: () => {}, warn: () => {}},
@@ -63,6 +68,21 @@ describe('SessionInspector actions', function () {
       await expect(applyClientMethod({methodName: 'getPageSource'})(dispatch, getState, undefined)).rejects.toThrow(
         'The client method call failed',
       );
+    });
+  });
+
+  describe('#findLocatedElementInSource', function () {
+    // Both elements have the same bounds, so they are told apart by calling findElement
+    const sourceXML = '<hierarchy><a bounds="[0,0][10,10]"><b bounds="[0,0][10,10]"/></a></hierarchy>';
+    const sourceJSON = xmlToJSON(sourceXML) as SourceNode;
+    const bounds = {location: {x: 0, y: 0}, size: {width: 10, height: 10}};
+
+    it('should finish the search if the client method call failed', async function () {
+      const {dispatch, getState} = setup(false, new Error('boom'));
+      const action = findLocatedElementInSource(sourceJSON, sourceXML, bounds, 'elementId');
+      await expect(action(dispatch, getState, undefined)).rejects.toThrow('The client method call failed');
+      expect(dispatch).toHaveBeenCalledWith({type: FINDING_ELEMENT_IN_SOURCE});
+      expect(dispatch).toHaveBeenLastCalledWith({type: FINDING_ELEMENT_IN_SOURCE_COMPLETED});
     });
   });
 });
