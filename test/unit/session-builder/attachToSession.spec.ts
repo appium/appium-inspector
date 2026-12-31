@@ -26,8 +26,7 @@ vi.mock('../../../app/common/renderer/lib/appium/session-starter.js', () => ({
   default: {attachToSession: vi.fn<() => unknown>(), newSession: vi.fn<() => unknown>()},
 }));
 
-const NEW_URL = 'http://localhost:4723/session/sess1/appium/capabilities';
-const OLD_URL = 'http://localhost:4723/session/sess1';
+const CAPS_URL = 'http://localhost:4723/session/sess1/appium/capabilities';
 const IOS_CAPS = {platformName: 'iOS', deviceName: 'iPhone'};
 
 const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
@@ -48,16 +47,8 @@ function getState(
   });
 }
 
-// Answers the known paths with the given values, and any other path the way Appium answers an unknown one
-function mockServer(values: Record<string, unknown>) {
-  fetchMock.mockImplementation((request) => {
-    const path = Object.keys(values).find((known) => request.url.endsWith(known));
-    return Promise.resolve(
-      path === undefined
-        ? Response.json({value: {error: 'unknown command', message: '', stacktrace: ''}}, {status: 404})
-        : Response.json({value: values[path]}),
-    );
-  });
+function mockServer(value: unknown, status = 200) {
+  fetchMock.mockImplementation(() => Promise.resolve(Response.json({value}, {status})));
 }
 
 const attach = (state = getState()) =>
@@ -88,7 +79,6 @@ describe('SessionBuilder actions', function () {
     });
 
     afterEach(function () {
-      vi.useRealTimers();
       vi.unstubAllGlobals();
     });
 
@@ -103,48 +93,32 @@ describe('SessionBuilder actions', function () {
       expectAttached(IOS_CAPS, {isIOS: true, isAndroid: false});
     });
 
-    it('should attach to a session on a server without the get session endpoint', async function () {
-      mockServer({'/session/sess1/appium/capabilities': {capabilities: IOS_CAPS}});
+    it('should request the capabilities of a session that was not discovered', async function () {
+      mockServer({capabilities: IOS_CAPS});
       expect(await attach()).toBe(true);
-      expect(getRequestedUrls()).toEqual([NEW_URL]);
+      expect(getRequestedUrls()).toEqual([CAPS_URL]);
       expectAttached(IOS_CAPS, {isIOS: true, isAndroid: false});
     });
 
     it.each([
-      ['is unknown', {}],
-      ['returns nothing', {'/session/sess1/appium/capabilities': null}],
-      ['returns no capabilities', {'/session/sess1/appium/capabilities': {}}],
-      ['returns no platform name', {'/session/sess1/appium/capabilities': {capabilities: {deviceName: 'Pixel'}}}],
-    ])('should use the get session endpoint if the capabilities endpoint %s', async function (_, values) {
-      const caps = {platformName: 'Android'};
-      mockServer({...values, '/session/sess1': caps});
-      expect(await attach()).toBe(true);
-      expect(getRequestedUrls()).toEqual([NEW_URL, OLD_URL]);
-      expectAttached(caps, {isIOS: false, isAndroid: true});
-    });
-
-    it('should fail with an error if neither endpoint knows the session', async function () {
-      mockServer({});
+      ['nothing', null],
+      ['no capabilities', {}],
+      ['no platform name', {capabilities: {deviceName: 'Pixel'}}],
+    ])('should fail with an error if the server returns %s', async function (_, value) {
+      mockServer(value);
       expect(await attach()).toBe(false);
-      expect(getRequestedUrls()).toEqual([NEW_URL, OLD_URL]);
       expectNotRunning();
     });
 
-    it('should not wait for a second endpoint if the server does not answer', async function () {
-      vi.useFakeTimers();
-      fetchMock.mockReturnValue(new Promise(() => {}));
-      const result = attach();
-      await vi.advanceTimersByTimeAsync(6 * 60 * 1000);
-      expect(await result).toBe(false);
-      expect(getRequestedUrls()).toEqual([NEW_URL]);
+    it('should fail with an error if the server does not know the session', async function () {
+      mockServer({error: 'invalid session id', message: '', stacktrace: ''}, 404);
+      expect(await attach()).toBe(false);
+      expect(getRequestedUrls()).toEqual([CAPS_URL]);
       expectNotRunning();
     });
 
-    it.each([
-      ['capabilities', {'/session/sess1/appium/capabilities': {capabilities: {desired: IOS_CAPS}}}],
-      ['get session', {'/session/sess1': {capabilities: {desired: IOS_CAPS}}}],
-    ])('should unwrap TestMu AI capabilities from the %s endpoint', async function (_, values) {
-      mockServer(values);
+    it('should unwrap TestMu AI capabilities', async function () {
+      mockServer({capabilities: {desired: IOS_CAPS}});
       expect(await attach(getState([], 'lambdatest'))).toBe(true);
       expectAttached(IOS_CAPS, {isIOS: true, isAndroid: false});
     });
