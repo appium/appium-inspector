@@ -251,7 +251,7 @@ ${code}`;
   }
 
   codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
-    return `let ${this.getResultVar('fileBase64')} = ${this.type}.getDriver().pullFolder(${this.quote(folderToPullFrom)});`;
+    return `let ${this.getResultVar('folderBase64')} = ${this.type}.getDriver().pullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
