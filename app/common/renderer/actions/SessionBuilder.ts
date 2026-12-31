@@ -1074,13 +1074,14 @@ async function attachToRunningSession(
     }
   } else {
     try {
-      const detailsUrl = `${serverUrl}/session/${attachSessId}`;
-      const res = await fetchSessionInformation<{value: KeySessionCaps}>({
+      const detailsUrl = `${serverUrl}/session/${attachSessId}/appium/capabilities`;
+      const res = await fetchSessionInformation<{value?: {capabilities?: KeySessionCaps} | null}>({
         url: detailsUrl,
         headers,
         timeout: CONN_TIMEOUT,
       });
-      attachedSessionCaps = session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
+      const caps = res.value?.capabilities;
+      attachedSessionCaps = session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(caps) : caps;
     } catch (err) {
       // rethrow the error as session not running, but first log the original error to console
       log.error(err);
