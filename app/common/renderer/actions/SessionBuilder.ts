@@ -1,4 +1,5 @@
 import type {Options} from '@wdio/types';
+import {isTimeoutError} from 'ky';
 import sanitize from 'sanitize-filename';
 
 import {
@@ -1074,13 +1075,7 @@ async function attachToRunningSession(
     }
   } else {
     try {
-      const detailsUrl = `${serverUrl}/session/${attachSessId}`;
-      const res = await fetchSessionInformation<{value: KeySessionCaps}>({
-        url: detailsUrl,
-        headers,
-        timeout: CONN_TIMEOUT,
-      });
-      attachedSessionCaps = session.serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps(res.value) : res.value;
+      attachedSessionCaps = await fetchSessionCaps(`${serverUrl}/session/${attachSessId}`, session.serverType, headers);
     } catch (err) {
       // rethrow the error as session not running, but first log the original error to console
       log.error(err);
@@ -1094,6 +1089,34 @@ async function attachToRunningSession(
   serverOpts.isIOS = Boolean(platformName.match(/iOS/i));
   serverOpts.isAndroid = Boolean(platformName.match(/Android/i));
   return WDSessionStarter.attachToSession(attachSessId, serverOpts, attachedSessionCaps);
+}
+
+/**
+ * Retrieve the capabilities of a running session from the server
+ */
+async function fetchSessionCaps(
+  sessionUrl: string,
+  serverType: ServerType,
+  headers?: Record<string, string>,
+): Promise<KeySessionCaps | undefined> {
+  const unwrapCaps = serverType === SERVER_TYPES.TESTMUAI ? unwrapTestMuAICaps : (caps?: KeySessionCaps) => caps;
+  const params = {headers, timeout: CONN_TIMEOUT};
+  try {
+    const url = `${sessionUrl}/appium/capabilities`;
+    const res = await fetchSessionInformation<{value?: {capabilities?: KeySessionCaps} | null}>({url, ...params});
+    const caps = unwrapCaps(res.value?.capabilities);
+    if (typeof caps?.platformName === 'string') {
+      return caps;
+    }
+  } catch (err) {
+    if (isTimeoutError(err)) {
+      throw err;
+    }
+    log.warn(err);
+  }
+  // Not every server knows the endpoint above, so use the former one, which Appium 4 no longer has
+  const res = await fetchSessionInformation<{value?: KeySessionCaps}>({url: sessionUrl, ...params});
+  return unwrapCaps(res.value);
 }
 
 /**
