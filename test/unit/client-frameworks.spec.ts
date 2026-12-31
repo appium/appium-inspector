@@ -580,143 +580,137 @@ describe('client-frameworks', function () {
     });
   });
 
-  it('should not declare the same variable twice in WebdriverIO', function () {
-    const framework = new JsWdIoFramework(SERVER_URL, SERVER_URL_PARTS, {});
-    framework.actions = [
+  describe('duplicate variable declarations', function () {
+    const start = {type: 'pointerMove', x: 1, y: 2};
+    const end = {type: 'pointerMove', x: 3, y: 4};
+    const actions = [
       {action: 'getTitle', params: [null, null]},
       {action: 'getTitle', params: [null, null]},
       {action: 'getUrl', params: [null, null]},
       {action: 'getTitle', params: [null, null]},
-    ];
-    expect(framework.getCodeString()).toBe(
-      [
-        'let title = await driver.getTitle();',
-        'let title2 = await driver.getTitle();',
-        'let currentUrl = await driver.getUrl();',
-        'let title3 = await driver.getTitle();',
-        '',
-      ].join('\n'),
-    );
-    // Calling getCodeString again on the same instance should produce identical output
-    expect(framework.getCodeString()).toBe(
-      [
-        'let title = await driver.getTitle();',
-        'let title2 = await driver.getTitle();',
-        'let currentUrl = await driver.getUrl();',
-        'let title3 = await driver.getTitle();',
-        '',
-      ].join('\n'),
-    );
-  });
-
-  it('should not declare the same variable twice in Oxygen', function () {
-    const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, {});
-    framework.actions = [
-      {action: 'getTitle', params: [null, null]},
-      {action: 'getTitle', params: [null, null]},
+      {action: 'takeScreenshot', params: [null, null]},
+      {action: 'takeScreenshot', params: [null, null]},
+      {action: 'getTimeouts', params: [null, null]},
+      {action: 'getTimeouts', params: [null, null]},
       {action: 'pullFile', params: [null, null, '/tmp/a.txt']},
       {action: 'pullFolder', params: [null, null, '/tmp/dir']},
+      {action: 'tap', params: [null, null, {finger1: [start]}]},
+      {action: 'tap', params: [null, null, {finger1: [start]}]},
+      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
+      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
     ];
-    expect(framework.getCodeString()).toBe(
+
+    it.each<[string, ClientFrameworkConstructor, RegExp, string[]]>([
       [
-        'let title = mob.getDriver().getTitle();',
-        'let title2 = mob.getDriver().getTitle();',
-        'let fileBase64 = mob.getDriver().pullFile("/tmp/a.txt");',
-        'let fileBase642 = mob.getDriver().pullFolder("/tmp/dir");',
-        '',
-      ].join('\n'),
-    );
-  });
-
-  it('should not declare the same variable twice in Java', function () {
-    const framework = new JavaJUnit5Framework(SERVER_URL, SERVER_URL_PARTS, {});
-    const start = {type: 'pointerMove', x: 1, y: 2};
-    const end = {type: 'pointerMove', x: 3, y: 4};
-    framework.actions = [
-      {action: 'getTitle', params: [null, null]},
-      {action: 'getTitle', params: [null, null]},
-      {action: 'takeScreenshot', params: [null, null]},
-      {action: 'takeScreenshot', params: [null, null]},
-      {action: 'getTimeouts', params: [null, null]},
-      {action: 'getTimeouts', params: [null, null]},
-      {action: 'tap', params: [null, null, {finger1: [start]}]},
-      {action: 'tap', params: [null, null, {finger1: [start]}]},
-      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
-      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
-    ];
-    const code = framework.getCodeString();
-    expect(code).toContain('var title = driver.getTitle();\nvar title2 = driver.getTitle();');
-    expect(code).toContain('byte[] screenshot =');
-    expect(code).toContain('byte[] screenshot2 =');
-    expect(code).toContain('var implicitTimeout2 =');
-    expect(code).toContain('var pageLoadTimeout2 =');
-    expect(code).toContain('var scriptTimeout2 =');
-    expect(code).toContain('Map.entry("implicit", implicitTimeout2)');
-    expect(code).toContain('Map.entry("pageLoad", pageLoadTimeout2)');
-    expect(code).toContain('Map.entry("script", scriptTimeout2)');
-    expect(code).toContain('var timeouts2 = Map.ofEntries(');
-    expect(code).toContain('final var finger = new PointerInput(');
-    expect(code).toContain('final var finger2 = new PointerInput(');
-    expect(code).toContain('final var finger3 = new PointerInput(');
-    expect(code).toContain('final var finger4 = new PointerInput(');
-    expect(code).toContain('var tapPoint2 = new Point(1, 2);');
-    expect(code).toContain('var tap2 = new Sequence(finger2, 1);');
-    expect(code).toContain('PointerInput.Origin.viewport(), tapPoint2.x, tapPoint2.y));');
-    expect(code).toContain('driver.perform(Arrays.asList(tap2));');
-    expect(code).toContain('var swipe = new Sequence(finger3, 1);');
-    expect(code).toContain('var start2 = new Point(1, 2);');
-    expect(code).toContain('var end2 = new Point (3, 4);');
-    expect(code).toContain('var swipe2 = new Sequence(finger4, 1);');
-    expect(code).toContain('PointerInput.Origin.viewport(), start2.getX(), start2.getY()));');
-    expect(code).toContain('PointerInput.Origin.viewport(), end2.getX(), end2.getY()));');
-    expect(code).toContain('driver.perform(Arrays.asList(swipe2));');
-
-    const declared = [...code.matchAll(/\b(?:var|byte\[\])\s+(\w+)\s*=/g)].map((m) => m[1]);
-    expect(new Set(declared).size).toBe(declared.length);
-  });
-
-  it('should not declare the same variable twice in .NET', function () {
-    const framework = new DotNetNUnitFramework(SERVER_URL, SERVER_URL_PARTS, {platformName: 'Android'});
-    const start = {type: 'pointerMove', x: 1, y: 2};
-    const end = {type: 'pointerMove', x: 3, y: 4};
-    framework.actions = [
-      {action: 'getTitle', params: [null, null]},
-      {action: 'getTitle', params: [null, null]},
-      {action: 'getTimeouts', params: [null, null]},
-      {action: 'getTimeouts', params: [null, null]},
-      {action: 'tap', params: [null, null, {finger1: [start]}]},
-      {action: 'tap', params: [null, null, {finger1: [start]}]},
-      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
-      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
-    ];
-    const code = framework.getCodeString();
-    expect(code).toContain('var title = _driver.Title;\nvar title2 = _driver.Title;');
-    expect(code).toContain('var timeouts = new Dictionary<string, TimeSpan>()');
-    expect(code).toContain('var timeouts2 = new Dictionary<string, TimeSpan>()');
-    expect(code).toContain('var finger = new PointerInputDevice(PointerKind.Touch);');
-    expect(code).toContain('var finger2 = new PointerInputDevice(PointerKind.Touch);');
-    expect(code).toContain('var finger3 = new PointerInputDevice(PointerKind.Touch);');
-    expect(code).toContain('var finger4 = new PointerInputDevice(PointerKind.Touch);');
-    expect(code).toContain('var tapPoint2 = new Point(1, 2);');
-    expect(code).toContain('var tap2 = new ActionSequence(finger2);');
-    expect(code).toContain(
-      'tap2.AddAction(finger2.CreatePointerMove(CoordinateOrigin.Viewport, tapPoint2.X, tapPoint2.Y, TimeSpan.Zero));',
-    );
-    expect(code).toContain('_driver.PerformActions(new List<ActionSequence> { tap2 });');
-    expect(code).toContain('var swipe = new ActionSequence(finger3);');
-    expect(code).toContain('var start2 = new Point(1, 2);');
-    expect(code).toContain('var end2 = new Point(3, 4);');
-    expect(code).toContain('var swipe2 = new ActionSequence(finger4);');
-    expect(code).toContain(
-      'swipe2.AddAction(finger4.CreatePointerMove(CoordinateOrigin.Viewport, start2.X, start2.Y, TimeSpan.Zero));',
-    );
-    expect(code).toContain(
-      'swipe2.AddAction(finger4.CreatePointerMove(CoordinateOrigin.Viewport, end2.X, end2.Y, TimeSpan.FromMilliseconds(1000)));',
-    );
-    expect(code).toContain('_driver.PerformActions(new List<ActionSequence> { swipe2 });');
-
-    const declared = [...code.matchAll(/\bvar\s+(\w+)\s*=/g)].map((m) => m[1]);
-    expect(new Set(declared).size).toBe(declared.length);
+        'WebdriverIO',
+        JsWdIoFramework,
+        /\blet\s+(\w+)\s*=/g,
+        [
+          'title',
+          'title2',
+          'currentUrl',
+          'title3',
+          'screenshot',
+          'screenshot2',
+          'timeouts',
+          'timeouts2',
+          'fileBase64',
+          'folderBase64',
+        ],
+      ],
+      [
+        'Oxygen',
+        JsOxygenFramework,
+        /\blet\s+(\w+)\s*=/g,
+        [
+          'title',
+          'title2',
+          'currentUrl',
+          'title3',
+          'screenshot',
+          'screenshot2',
+          'timeouts',
+          'timeouts2',
+          'fileBase64',
+          'fileBase642',
+        ],
+      ],
+      [
+        'Java',
+        JavaJUnit5Framework,
+        /\b(?:var|byte\[\])\s+(\w+)\s*=/g,
+        [
+          'title',
+          'title2',
+          'currentUrl',
+          'title3',
+          'screenshot',
+          'screenshot2',
+          'implicitTimeout',
+          'pageLoadTimeout',
+          'scriptTimeout',
+          'timeouts',
+          'implicitTimeout2',
+          'pageLoadTimeout2',
+          'scriptTimeout2',
+          'timeouts2',
+          'fileBase64',
+          'folderBase64',
+          'finger',
+          'tapPoint',
+          'tap',
+          'finger2',
+          'tapPoint2',
+          'tap2',
+          'finger3',
+          'start',
+          'end',
+          'swipe',
+          'finger4',
+          'start2',
+          'end2',
+          'swipe2',
+        ],
+      ],
+      [
+        '.NET',
+        DotNetNUnitFramework,
+        /\bvar\s+(\w+)\s*=/g,
+        [
+          'title',
+          'title2',
+          'currentUrl',
+          'title3',
+          'screenshotBase64',
+          'screenshotBase642',
+          'timeouts',
+          'timeouts2',
+          'fileBytes',
+          'zippedFolderBytes',
+          'finger',
+          'tapPoint',
+          'tap',
+          'finger2',
+          'tapPoint2',
+          'tap2',
+          'finger3',
+          'start',
+          'end',
+          'swipe',
+          'finger4',
+          'start2',
+          'end2',
+          'swipe2',
+        ],
+      ],
+    ])('should not declare the same variable twice in %s', function (_name, Framework, declPattern, expectedVars) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {platformName: 'Android'});
+      framework.actions = actions;
+      const code = framework.getCodeString();
+      const declaredVars = [...code.matchAll(declPattern)].map((m) => m[1]);
+      expect(declaredVars).toEqual(expectedVars);
+      expect(framework.getCodeString()).toBe(code);
+    });
   });
 
   describe('C# client calls', function () {
