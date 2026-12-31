@@ -12,7 +12,8 @@ export type MethodPair = [string, RestCommandItem];
 
 /**
  * Try to detect if the input value should be a boolean/number/array/object,
- * and if so, convert it to that
+ * and if so, convert it to that.
+ * Numbers that would change in the conversion (e.g. a 20-digit ID) are left as strings.
  *
  * @param value the value of a command parameter
  * @returns the value converted to the type it matches best
@@ -20,10 +21,12 @@ export type MethodPair = [string, RestCommandItem];
 export function adjustParamValueType(value: string): unknown {
   if (value === '') {
     return null;
-  } else if (Number(value).toString() === value) {
+  } else if (Number.isFinite(Number(value)) && Number(value).toString() === value) {
     return Number(value);
   } else if (['true', 'false'].includes(value)) {
     return value === 'true';
+  } else if (isInexactInteger(value)) {
+    return value;
   } else {
     try {
       return JSON.parse(value);
@@ -32,6 +35,9 @@ export function adjustParamValueType(value: string): unknown {
     }
   }
 }
+
+/** Check if the value is an integer that JS would round */
+const isInexactInteger = (value: string): boolean => /^-?\d+$/.test(value) && !Number.isSafeInteger(Number(value));
 
 /**
  * Filter the array of method key-value pairs to only include methods matching the search query.

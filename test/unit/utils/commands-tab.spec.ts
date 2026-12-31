@@ -32,6 +32,13 @@ describe('utils/commands-tab.ts', function () {
       ['01', '01'],
       // Empty string -> null
       ['', null],
+      // Integers that would be rounded stay as string
+      ['89014103211118510720', '89014103211118510720'],
+      ['-12345678901234567', '-12345678901234567'],
+      ['9007199254740991', 9007199254740991],
+      // Values that JSON cannot represent stay as string
+      ['Infinity', 'Infinity'],
+      ['NaN', 'NaN'],
       // Invalid arrays/JSON stay as string
       ['[invalid,]', '[invalid,]'],
       ['{invalid:}', '{invalid:}'],
