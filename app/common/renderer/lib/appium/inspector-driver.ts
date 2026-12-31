@@ -555,8 +555,8 @@ export default class InspectorDriver {
         fallback;
 
     // Only Chrome in the foreground has this layout, so other apps skip the hierarchy dump below
-    const pkg = await this.driver.executeScript<string>('mobile:getCurrentPackage', []);
-    if (!CHROME_PACKAGES.includes(pkg)) {
+    const pkg = await this.driver.executeScript<string>('mobile:getCurrentPackage', []).catch(orNone(undefined));
+    if (!pkg || !CHROME_PACKAGES.includes(pkg)) {
       return undefined;
     }
 
@@ -595,68 +595,78 @@ export default class InspectorDriver {
     let webviewTopOffset: number | undefined;
     let webviewLeftOffset: number | undefined;
 
-    if (automationName && ([DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO] as string[]).includes(automationName)) {
-      // on Android, find the root webview element and use its X and Y startpoints
-      const webview = await this.fetchElement({
-        strategy: 'class name',
-        selector: ANDROID_WEBVIEW_SELECTOR,
-      });
-      if (webview.el) {
-        const {x, y} = await webview.el.getElementRect();
-        webviewTopOffset = y;
-        webviewLeftOffset = x;
-      } else {
-        // Espresso cannot find elements by xpath, and cannot automate Chrome anyway
-        const chromeViewportOrigin =
-          automationName === DRIVERS.UIAUTOMATOR2 ? await this.getChromeViewportOrigin() : undefined;
-        if (chromeViewportOrigin) {
-          webviewTopOffset = chromeViewportOrigin.y;
-          webviewLeftOffset = chromeViewportOrigin.x;
-        } else {
-          // fallback to default top offset value if element retrieval failed
-          // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
-          const systemBars = await this.driver.executeScript<{statusBar: {height: number}}>('mobile:getSystemBars', []);
-          webviewTopOffset = systemBars.statusBar.height;
-        }
-      }
-    } else if (automationName === DRIVERS.XCUITEST) {
-      // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
-      const curBundleId = (await this.driver.executeScript<{bundleId: string}>('mobile:activeAppInfo', [])).bundleId;
-      if (curBundleId === IOS_SAFARI_BUNDLE_ID) {
-        // The window size is unknown if its retrieval failed - assume portrait mode
-        const isLandscape = windowSize !== undefined && windowSize.height < windowSize.width;
-        // Top bar exists for both portrait and landscape modes
-        const topBar = await this.fetchElement({
-          strategy: ALL_STRATEGIES.IOS_CLASS_CHAIN,
-          selector: isLandscape ? IOS_SAFARI_LANDSCAPE_TABBAR_SELECTOR : IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR,
-        });
-        if (topBar.el) {
-          const topBarRect = await topBar.el.getElementRect();
-          // iPhone Duo portrait mode moves this top bar to the right side, in which case no top offset is needed
-          if (topBarRect.width > topBarRect.height) {
-            webviewTopOffset = topBarRect.height;
-          }
-        }
-        if (isLandscape) {
-          // Landscape mode also has side offsets
-          // mobile:deviceScreenInfo exists since XCUITest 3.38.0 (pre-Appium 2)
-          webviewLeftOffset = (
-            await this.driver.executeScript<{statusBarSize: {height: number}}>('mobile:deviceScreenInfo', [])
-          ).statusBarSize.height;
-        }
-      } else {
-        // If we have a non-Safari hybrid view, just find the first WebView element
-        // and use its position as the offset. Unfortunately this doesn't work for Safari
-        const wv = await this.fetchElement({
+    try {
+      if (automationName && ([DRIVERS.UIAUTOMATOR2, DRIVERS.ESPRESSO] as string[]).includes(automationName)) {
+        // on Android, find the root webview element and use its X and Y startpoints
+        const webview = await this.fetchElement({
           strategy: 'class name',
-          selector: 'XCUIElementTypeWebView',
+          selector: ANDROID_WEBVIEW_SELECTOR,
         });
-        if (wv.el) {
-          const {x, y} = await wv.el.getElementRect();
+        if (webview.el) {
+          const {x, y} = await webview.el.getElementRect();
           webviewTopOffset = y;
           webviewLeftOffset = x;
+        } else {
+          // Espresso cannot find elements by xpath, and cannot automate Chrome anyway
+          const chromeViewportOrigin =
+            automationName === DRIVERS.UIAUTOMATOR2 ? await this.getChromeViewportOrigin() : undefined;
+          if (chromeViewportOrigin) {
+            webviewTopOffset = chromeViewportOrigin.y;
+            webviewLeftOffset = chromeViewportOrigin.x;
+          } else {
+            // fallback to default top offset value if element retrieval failed
+            // mobile:getSystemBars exists since UiA2 2.21 / Espresso 2.23 (Appium 2)
+            const systemBars = await this.driver.executeScript<{statusBar: {height: number}}>(
+              'mobile:getSystemBars',
+              [],
+            );
+            webviewTopOffset = systemBars.statusBar.height;
+          }
+        }
+      } else if (automationName === DRIVERS.XCUITEST) {
+        // mobile:activeAppInfo exists since XCUITest 2.126.0 (pre-Appium 2)
+        const curBundleId = (await this.driver.executeScript<{bundleId: string}>('mobile:activeAppInfo', [])).bundleId;
+        if (curBundleId === IOS_SAFARI_BUNDLE_ID) {
+          // The window size is unknown if its retrieval failed - assume portrait mode
+          const isLandscape = windowSize !== undefined && windowSize.height < windowSize.width;
+          // Top bar exists for both portrait and landscape modes
+          const topBar = await this.fetchElement({
+            strategy: ALL_STRATEGIES.IOS_CLASS_CHAIN,
+            selector: isLandscape ? IOS_SAFARI_LANDSCAPE_TABBAR_SELECTOR : IOS_SAFARI_PORTRAIT_TOPBAR_SELECTOR,
+          });
+          if (topBar.el) {
+            const topBarRect = await topBar.el.getElementRect();
+            // iPhone Duo portrait mode moves this top bar to the right side, in which case no top offset is needed
+            if (topBarRect.width > topBarRect.height) {
+              webviewTopOffset = topBarRect.height;
+            }
+          }
+          if (isLandscape) {
+            // Landscape mode also has side offsets
+            // mobile:deviceScreenInfo exists since XCUITest 3.38.0 (pre-Appium 2)
+            webviewLeftOffset = (
+              await this.driver.executeScript<{statusBarSize: {height: number}}>('mobile:deviceScreenInfo', [])
+            ).statusBarSize.height;
+          }
+        } else {
+          // If we have a non-Safari hybrid view, just find the first WebView element
+          // and use its position as the offset. Unfortunately this doesn't work for Safari
+          const wv = await this.fetchElement({
+            strategy: 'class name',
+            selector: 'XCUIElementTypeWebView',
+          });
+          if (wv.el) {
+            const {x, y} = await wv.el.getElementRect();
+            webviewTopOffset = y;
+            webviewLeftOffset = x;
+          }
         }
       }
+    } catch (err) {
+      if (isUnknownError(err)) {
+        throw err;
+      }
+      log.warn(`Could not calculate webview viewport offsets: ${err}`);
     }
 
     // if not using iOS or Android, or if iOS element retrieval failed for any reason

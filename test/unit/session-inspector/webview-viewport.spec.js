@@ -216,4 +216,45 @@ describe('InspectorDriver webview viewport on Android', function () {
     expect(driver.executeScript).not.toHaveBeenCalledWith('mobile:getCurrentPackage', []);
     expect(driver.findElements).not.toHaveBeenCalled();
   });
+
+  it('falls back to the status bar height when mobile:getCurrentPackage fails', async function () {
+    driver.executeScript.mockImplementation(async (script) => {
+      if (script === 'mobile:getCurrentPackage') {
+        throw webdriverError('unknown command');
+      }
+      if (script === 'mobile:getSystemBars') {
+        return {statusBar: {height: STATUS_BAR_HEIGHT}};
+      }
+      return undefined;
+    });
+
+    await recalculate();
+
+    expect(appliedOffsets()).toEqual({top: STATUS_BAR_HEIGHT, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+  });
+
+  it('restores the webview context and applies zero offsets when a non-fatal native offset lookup fails', async function () {
+    webview = failingElement(webdriverError('stale element reference'));
+
+    await recalculate();
+
+    expect(appliedOffsets()).toEqual({top: 0, left: 0});
+    expect(driver.switchAppiumContext).toHaveBeenLastCalledWith('CHROMIUM');
+  });
+
+  it('rethrows fatal unknown errors during native offset calculation', async function () {
+    found[CONTENT_VIEW_KEY] = [];
+    driver.executeScript.mockImplementation(async (script) => {
+      if (script === 'mobile:getCurrentPackage') {
+        return 'com.example.hybrid';
+      }
+      if (script === 'mobile:getSystemBars') {
+        throw webdriverError(UNKNOWN_ERROR);
+      }
+      return undefined;
+    });
+
+    await expect(recalculate()).rejects.toMatchObject({name: UNKNOWN_ERROR});
+  });
 });
