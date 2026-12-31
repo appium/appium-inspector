@@ -21,12 +21,12 @@ export type MethodPair = [string, RestCommandItem];
 export function adjustParamValueType(value: string): unknown {
   if (value === '') {
     return null;
-  } else if (isInexactNumber(value)) {
-    return value;
-  } else if (Number(value).toString() === value) {
+  } else if (Number.isFinite(Number(value)) && Number(value).toString() === value) {
     return Number(value);
   } else if (['true', 'false'].includes(value)) {
     return value === 'true';
+  } else if (isInexactInteger(value)) {
+    return value;
   } else {
     try {
       return JSON.parse(value);
@@ -36,9 +36,8 @@ export function adjustParamValueType(value: string): unknown {
   }
 }
 
-/** Check if the value is an integer that JS would round, or a number that JSON cannot represent */
-const isInexactNumber = (value: string): boolean =>
-  ['NaN', 'Infinity', '-Infinity'].includes(value) || (/^-?\d+$/.test(value) && !Number.isSafeInteger(Number(value)));
+/** Check if the value is an integer that JS would round */
+const isInexactInteger = (value: string): boolean => /^-?\d+$/.test(value) && !Number.isSafeInteger(Number(value));
 
 /**
  * Filter the array of method key-value pairs to only include methods matching the search query.
