@@ -580,23 +580,52 @@ describe('client-frameworks', function () {
     });
   });
 
-  it('should not declare the same variable twice in WebdriverIO', function () {
-    const framework = new JsWdIoFramework(SERVER_URL, SERVER_URL_PARTS, {});
-    framework.actions = [
+  describe('duplicate variable declarations', function () {
+    const start = {type: 'pointerMove', x: 1, y: 2};
+    const end = {type: 'pointerMove', x: 3, y: 4};
+    const actions = [
       {action: 'getTitle', params: [null, null]},
       {action: 'getTitle', params: [null, null]},
       {action: 'getUrl', params: [null, null]},
       {action: 'getTitle', params: [null, null]},
+      {action: 'tap', params: [null, null, {finger1: [start]}]},
+      {action: 'tap', params: [null, null, {finger1: [start]}]},
+      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
+      {action: 'swipe', params: [null, null, {finger1: [start, {}, end]}]},
     ];
-    expect(framework.getCodeString()).toBe(
-      [
-        'let title = await driver.getTitle();',
-        'let title2 = await driver.getTitle();',
-        'let currentUrl = await driver.getUrl();',
-        'let title3 = await driver.getTitle();',
-        '',
-      ].join('\n'),
-    );
+
+    const getterVars = ['title', 'title2', 'currentUrl', 'title3'];
+    const gestureVars = [
+      'finger',
+      'tapPoint',
+      'tap',
+      'finger2',
+      'tapPoint2',
+      'tap2',
+      'finger3',
+      'start',
+      'end',
+      'swipe',
+      'finger4',
+      'start2',
+      'end2',
+      'swipe2',
+    ];
+
+    it.each<[string, ClientFrameworkConstructor, RegExp, string[]]>([
+      ['WebdriverIO', JsWdIoFramework, /\blet\s+(\w+)\s*=/g, getterVars],
+      ['Oxygen', JsOxygenFramework, /\blet\s+(\w+)\s*=/g, getterVars],
+      ['Java', JavaJUnit5Framework, /\bvar\s+(\w+)\s*=/g, [...getterVars, ...gestureVars]],
+      ['.NET', DotNetNUnitFramework, /\bvar\s+(\w+)\s*=/g, [...getterVars, ...gestureVars]],
+    ])('should not declare the same variable twice in %s', function (_name, Framework, declPattern, expectedVars) {
+      const framework = new Framework(SERVER_URL, SERVER_URL_PARTS, {platformName: 'Android'});
+      framework.actions = actions;
+      const code = framework.getCodeString();
+      const declaredVars = [...code.matchAll(declPattern)].map((m) => m[1]);
+      expect(declaredVars).toEqual(expectedVars);
+      // Validate that variable names are not incremented in subsequent getCodeString calls
+      expect(framework.getCodeString()).toBe(code);
+    });
   });
 
   describe('C# client calls', function () {

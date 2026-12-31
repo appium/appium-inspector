@@ -112,33 +112,40 @@ export default abstract class JavaFramework extends CommonClientFramework {
 
   codeFor_tap(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x, y} = this.getTapCoordinatesFromPointerActions(pointerActions);
+    const finger = this.getResultVar('finger');
+    const tapPoint = this.getResultVar('tapPoint');
+    const tap = this.getResultVar('tap');
     return `
-final var finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
-var tapPoint = new Point(${x}, ${y});
-var tap = new Sequence(finger, 1);
-tap.addAction(finger.createPointerMove(Duration.ofMillis(0),
-    PointerInput.Origin.viewport(), tapPoint.x, tapPoint.y));
-tap.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
-tap.addAction(new Pause(finger, Duration.ofMillis(50)));
-tap.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
-driver.perform(Arrays.asList(tap));
+final var ${finger} = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+var ${tapPoint} = new Point(${x}, ${y});
+var ${tap} = new Sequence(${finger}, 1);
+${tap}.addAction(${finger}.createPointerMove(Duration.ofMillis(0),
+    PointerInput.Origin.viewport(), ${tapPoint}.x, ${tapPoint}.y));
+${tap}.addAction(${finger}.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+${tap}.addAction(new Pause(${finger}, Duration.ofMillis(50)));
+${tap}.addAction(${finger}.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+driver.perform(Arrays.asList(${tap}));
     `;
   }
 
   codeFor_swipe(varNameIgnore: unknown, varIndexIgnore: unknown, pointerActions: PointerActions): string {
     const {x1, y1, x2, y2} = this.getSwipeCoordinatesFromPointerActions(pointerActions);
+    const finger = this.getResultVar('finger');
+    const start = this.getResultVar('start');
+    const end = this.getResultVar('end');
+    const swipe = this.getResultVar('swipe');
     return `
-final var finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
-var start = new Point(${x1}, ${y1});
-var end = new Point (${x2}, ${y2});
-var swipe = new Sequence(finger, 1);
-swipe.addAction(finger.createPointerMove(Duration.ofMillis(0),
-    PointerInput.Origin.viewport(), start.getX(), start.getY()));
-swipe.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
-swipe.addAction(finger.createPointerMove(Duration.ofMillis(1000),
-    PointerInput.Origin.viewport(), end.getX(), end.getY()));
-swipe.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
-driver.perform(Arrays.asList(swipe));
+final var ${finger} = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+var ${start} = new Point(${x1}, ${y1});
+var ${end} = new Point (${x2}, ${y2});
+var ${swipe} = new Sequence(${finger}, 1);
+${swipe}.addAction(${finger}.createPointerMove(Duration.ofMillis(0),
+    PointerInput.Origin.viewport(), ${start}.getX(), ${start}.getY()));
+${swipe}.addAction(${finger}.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+${swipe}.addAction(${finger}.createPointerMove(Duration.ofMillis(1000),
+    PointerInput.Origin.viewport(), ${end}.getX(), ${end}.getY()));
+${swipe}.addAction(${finger}.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
+driver.perform(Arrays.asList(${swipe}));
   `;
   }
 
@@ -171,17 +178,17 @@ driver.perform(Arrays.asList(swipe));
   }
 
   codeFor_getSettings(): string {
-    return `var settings = driver.getSettings();`;
+    return `var ${this.getResultVar('settings')} = driver.getSettings();`;
   }
 
   // Session
 
   codeFor_status(): string {
-    return `var status = driver.getStatus();`;
+    return `var ${this.getResultVar('status')} = driver.getStatus();`;
   }
 
   codeFor_getSession(): string {
-    return `var caps = driver.getCapabilities();`;
+    return `var ${this.getResultVar('caps')} = driver.getCapabilities();`;
   }
 
   codeFor_getAppiumCommands(): string {
@@ -197,14 +204,18 @@ driver.perform(Arrays.asList(swipe));
   }
 
   codeFor_getTimeouts(): string {
+    const implicitTimeout = this.getResultVar('implicitTimeout');
+    const pageLoadTimeout = this.getResultVar('pageLoadTimeout');
+    const scriptTimeout = this.getResultVar('scriptTimeout');
+    const timeouts = this.getResultVar('timeouts');
     return `
-var implicitTimeout = driver.manage().timeouts().getImplicitWaitTimeout();
-var pageLoadTimeout = driver.manage().timeouts().getPageLoadTimeout();
-var scriptTimeout = driver.manage().timeouts().getScriptTimeout();
-var timeouts = Map.ofEntries(
-  Map.entry("implicit", implicitTimeout),
-  Map.entry("pageLoad", pageLoadTimeout),
-  Map.entry("script", scriptTimeout)
+var ${implicitTimeout} = driver.manage().timeouts().getImplicitWaitTimeout();
+var ${pageLoadTimeout} = driver.manage().timeouts().getPageLoadTimeout();
+var ${scriptTimeout} = driver.manage().timeouts().getScriptTimeout();
+var ${timeouts} = Map.ofEntries(
+  Map.entry("implicit", ${implicitTimeout}),
+  Map.entry("pageLoad", ${pageLoadTimeout}),
+  Map.entry("script", ${scriptTimeout})
 );
 `;
   }
@@ -214,21 +225,21 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_getLogTypes(): string {
-    return `var getLogTypes = driver.manage().logs().getAvailableLogTypes();`;
+    return `var ${this.getResultVar('getLogTypes')} = driver.manage().logs().getAvailableLogTypes();`;
   }
 
   codeFor_getLogs(varNameIgnore: unknown, varIndexIgnore: unknown, logType: string): string {
-    return `var logEntries = driver.manage().logs().get(${this.quote(logType)});`;
+    return `var ${this.getResultVar('logEntries')} = driver.manage().logs().get(${this.quote(logType)});`;
   }
 
   // Context
 
   codeFor_getAppiumContext(): string {
-    return `var context = driver.getContext();`;
+    return `var ${this.getResultVar('context')} = driver.getContext();`;
   }
 
   codeFor_getAppiumContexts(): string {
-    return `var contexts = driver.getContextHandles();`;
+    return `var ${this.getResultVar('contexts')} = driver.getContextHandles();`;
   }
 
   codeFor_switchAppiumContext(varNameIgnore: unknown, varIndexIgnore: unknown, name: string): string {
@@ -242,15 +253,15 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_takeScreenshot(): string {
-    return `byte[] screenshot = Base64.getEncoder().encode(driver.getScreenshotAs(OutputType.BYTES));`;
+    return `byte[] ${this.getResultVar('screenshot')} = Base64.getEncoder().encode(driver.getScreenshotAs(OutputType.BYTES));`;
   }
 
   codeFor_isKeyboardShown(): string {
-    return `var isKeyboardShown = driver.isKeyboardShown();`;
+    return `var ${this.getResultVar('isKeyboardShown')} = driver.isKeyboardShown();`;
   }
 
   codeFor_getOrientation(): string {
-    return `var orientation = driver.getOrientation();`;
+    return `var ${this.getResultVar('orientation')} = driver.getOrientation();`;
   }
 
   codeFor_setOrientation(varNameIgnore: unknown, varIndexIgnore: unknown, orientation: string): string {
@@ -258,7 +269,7 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_getGeoLocation(): string {
-    return `var location = driver.getLocation();`;
+    return `var ${this.getResultVar('location')} = driver.getLocation();`;
   }
 
   codeFor_setGeoLocation(varNameIgnore: unknown, varIndexIgnore: unknown, location: unknown): string {
@@ -282,7 +293,7 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_isAppInstalled(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `var isAppInstalled = driver.isAppInstalled(${this.quote(app)});`;
+    return `var ${this.getResultVar('isAppInstalled')} = driver.isAppInstalled(${this.quote(app)});`;
   }
 
   codeFor_activateApp(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
@@ -298,7 +309,7 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_queryAppState(varNameIgnore: unknown, varIndexIgnore: unknown, app: string): string {
-    return `var appState = driver.queryAppState(${this.quote(app)});`;
+    return `var ${this.getResultVar('appState')} = driver.queryAppState(${this.quote(app)});`;
   }
 
   // File Transfer
@@ -313,11 +324,11 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_pullFile(varNameIgnore: unknown, varIndexIgnore: unknown, pathToPullFrom: string): string {
-    return `var fileBase64 = driver.pullFile(${this.quote(pathToPullFrom)});`;
+    return `var ${this.getResultVar('fileBase64')} = driver.pullFile(${this.quote(pathToPullFrom)});`;
   }
 
   codeFor_pullFolder(varNameIgnore: unknown, varIndexIgnore: unknown, folderToPullFrom: string): string {
-    return `var folderBase64 = driver.pullFolder(${this.quote(folderToPullFrom)});`;
+    return `var ${this.getResultVar('folderBase64')} = driver.pullFolder(${this.quote(folderToPullFrom)});`;
   }
 
   // Web
@@ -327,7 +338,7 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_getUrl(): string {
-    return `var currentUrl = driver.getCurrentUrl();`;
+    return `var ${this.getResultVar('currentUrl')} = driver.getCurrentUrl();`;
   }
 
   codeFor_back(): string {
@@ -343,11 +354,11 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_getTitle(): string {
-    return `var title = driver.getTitle();`;
+    return `var ${this.getResultVar('title')} = driver.getTitle();`;
   }
 
   codeFor_getWindowHandle(): string {
-    return `var windowHandle = driver.getWindowHandle();`;
+    return `var ${this.getResultVar('windowHandle')} = driver.getWindowHandle();`;
   }
 
   codeFor_closeWindow(): string {
@@ -359,7 +370,7 @@ var timeouts = Map.ofEntries(
   }
 
   codeFor_getWindowHandles(): string {
-    return `var windowHandles = driver.getWindowHandles();`;
+    return `var ${this.getResultVar('windowHandles')} = driver.getWindowHandles();`;
   }
 
   codeFor_createWindow(): string {

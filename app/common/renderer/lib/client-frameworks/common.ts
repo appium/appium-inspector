@@ -90,6 +90,7 @@ export default abstract class CommonClientFramework {
   }
 
   getCodeString(includeBoilerplate = false): string {
+    this.resultVarCounts.clear();
     let str = '';
     let code: string | undefined;
     for (const {action, params} of this.actions) {
