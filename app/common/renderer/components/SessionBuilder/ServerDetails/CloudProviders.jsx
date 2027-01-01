@@ -61,6 +61,7 @@ import styles from './ServerDetails.module.css';
 
 const providers = {
   [SERVER_TYPES.SAUCE]: {
+    name: 'Sauce Labs',
     tab: ServerTabSauce,
     logos: {
       light: SauceLogo,
@@ -68,6 +69,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.HEADSPIN]: {
+    name: 'HeadSpin',
     tab: ServerTabHeadspin,
     logos: {
       light: HeadSpinLogo,
@@ -75,6 +77,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.BROWSERSTACK]: {
+    name: 'BrowserStack',
     tab: ServerTabBrowserstack,
     logos: {
       light: BrowserStackLogo,
@@ -82,6 +85,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.TESTMUAI]: {
+    name: 'TestMu AI',
     tab: ServerTabTestMuAI,
     logos: {
       light: TestMuAILogo,
@@ -89,6 +93,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.TESTINGBOT]: {
+    name: 'TestingBot',
     tab: ServerTabTestingbot,
     logos: {
       light: TestingBotLogo,
@@ -96,6 +101,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.EXPERITEST]: {
+    name: 'Experitest',
     tab: ServerTabExperitest,
     logos: {
       light: ExperitestLogo,
@@ -103,6 +109,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.ROBOTQA]: {
+    name: 'RobotQA',
     tab: ServerTabRobotQA,
     logos: {
       light: RobotQALogo,
@@ -110,6 +117,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.REMOTETESTKIT]: {
+    name: 'RemoteTestKit',
     tab: ServerTabRemoteTestKit,
     logos: {
       light: RemoteTestKitLogo,
@@ -117,6 +125,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.BITBAR]: {
+    name: 'BitBar',
     tab: ServerTabBitbar,
     logos: {
       light: BitBarLogo,
@@ -124,6 +133,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.KOBITON]: {
+    name: 'Kobiton',
     tab: ServerTabKobiton,
     logos: {
       light: KobitonLogo,
@@ -131,6 +141,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.PERFECTO]: {
+    name: 'Perfecto',
     tab: ServerTabPerfecto,
     logos: {
       light: PerfectoLogo,
@@ -138,6 +149,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.PCLOUDY]: {
+    name: 'pCloudy',
     tab: ServerTabPcloudy,
     logos: {
       light: PcloudyLogo,
@@ -145,6 +157,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.MOBITRU]: {
+    name: 'Mobitru',
     tab: ServerTabMobitru,
     logos: {
       light: MobitruLogo,
@@ -152,6 +165,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.DEVICEIO]: {
+    name: 'Device.io',
     tab: ServerTabDeviceio,
     logos: {
       light: DeviceioLogo,
@@ -159,6 +173,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.TESTCRIBE]: {
+    name: 'Testcribe',
     tab: ServerTabTestcribe,
     logos: {
       light: TestcribeLogo,
@@ -166,6 +181,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.WEBMATE]: {
+    name: 'webmate',
     tab: ServerTabWebmate,
     logos: {
       light: WebmateLogo,
@@ -173,6 +189,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.FIREFLINKDEVICEFARM]: {
+    name: 'FireFlink Device Farm',
     tab: ServerTabFireflinkDeviceFarm,
     logos: {
       light: FireflinkDeviceFarmLogo,
@@ -180,6 +197,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.RABBITQA]: {
+    name: 'RabbitQA',
     tab: ServerTabRabbitQA,
     logos: {
       light: RabbitQALogo,
@@ -187,6 +205,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.ROBOTACTIONS]: {
+    name: 'Robot Actions',
     tab: ServerTabRobotActions,
     logos: {
       light: RobotActionsLogo,
@@ -194,6 +213,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.ASTROFARM]: {
+    name: 'AstroFarm',
     tab: ServerTabAstrofarm,
     logos: {
       light: AstrofarmLogo,
@@ -201,6 +221,7 @@ const providers = {
     },
   },
   [SERVER_TYPES.MOZARK]: {
+    name: 'Mozark',
     tab: ServerTabMozark,
     logos: {
       light: MozarkLogo,
@@ -211,7 +232,7 @@ const providers = {
 
 const ProviderLogo = ({serverType}) => {
   const {isDarkTheme} = useTheme();
-  const {logos} = providers[serverType];
+  const {logos, name} = providers[serverType];
 
   if (!logos) {
     return null;
@@ -219,7 +240,7 @@ const ProviderLogo = ({serverType}) => {
 
   const logo = isDarkTheme && logos.dark ? logos.dark : logos.light;
 
-  return <img src={logo} />;
+  return <img src={logo} alt={name} />;
 };
 
 const CloudProviders = Object.entries(providers).reduce((acc, [serverType, provider]) => {
