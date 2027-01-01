@@ -70,7 +70,7 @@ describe('SessionBuilder actions', function () {
       expect(state.server.remote.hostname).toBe('grid.example');
       expect(state.server.sauce).not.toHaveProperty('username');
       expect(state.server.sauce).not.toHaveProperty('accessKey');
-      expect(state.caps).toEqual(CAPS);
+      expect(state.caps).toMatchObject(CAPS);
     });
 
     it('should not keep a saved cloud server type when the URL does not set one', async function () {
@@ -93,7 +93,7 @@ describe('SessionBuilder actions', function () {
     it('should auto-start a session described by the URL without asking', async function () {
       const urlState = {caps: CAPS, serverType: 'remote', server: {remote: {hostname: 'grid.example'}}};
       const {loadNewSession} = await runWithUrl(`?state=${encodeURIComponent(JSON.stringify(urlState))}&autoStart=1`);
-      expect(loadNewSession).toHaveBeenCalledWith(CAPS);
+      expect(loadNewSession).toHaveBeenCalledWith([expect.objectContaining({...CAPS[0], enabled: true})]);
     });
 
     it('should not auto-start on the saved server when the URL carries no state', async function () {

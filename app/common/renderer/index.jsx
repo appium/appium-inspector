@@ -5,7 +5,7 @@ import {Provider} from 'react-redux';
 import {MemoryRouter, Route, Routes} from 'react-router';
 
 import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary.js';
-import SessionBuilderPage from './components/SessionBuilder/SessionBuilder.jsx';
+import SessionBuilderPage from './components/SessionBuilder/SessionBuilder.js';
 import SessionInspectorPage from './components/SessionInspector/SessionInspector.jsx';
 import Spinner from './components/Spinner/Spinner.js';
 import {ThemeProvider} from './providers/ThemeProvider.js';

@@ -116,10 +116,19 @@ describe('capabilities JSON editor', function () {
   });
 
   describe.each([
-    ['a saved set', (caps: CapabilityEntry[]) => ({type: SET_CAPS_AND_SERVER, caps, server: {}, serverType: 'remote'})],
-    ['a file', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_FILE, sessionJSON: {caps, serverType: 'remote'}})],
-    ['a link', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_URL, state: {caps}})],
-  ])('loaded from %s', function (_desc, getAction) {
+    [
+      'a saved set',
+      (caps: CapabilityEntry[]) => ({type: SET_CAPS_AND_SERVER, caps, server: {}, serverType: 'remote'}),
+      (id: string) => id,
+    ],
+    [
+      'a file',
+      (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_FILE, sessionJSON: {caps, serverType: 'remote'}}),
+      (id: string) => id,
+    ],
+    ['a link', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_URL, state: {caps}}), () => expect.any(String)],
+  ])('loaded from %s', function (_desc, getAction, loadedId) {
+    // a link is untrusted, so its capabilities get new IDs
     const load = (caps: CapabilityEntry[]) => builder(initialState, getAction(caps) as never).caps;
 
     it.each([
@@ -130,7 +139,7 @@ describe('capabilities JSON editor', function () {
       const cap = {id: 'cap-1', enabled: true, type: 'object', name: 'appium:options', value} as const;
       const caps = load([cap]);
 
-      expect(caps).toEqual([{...cap, value: text}]);
+      expect(caps).toEqual([{...cap, id: loadedId(cap.id), value: text}]);
       expect(getCapsObject(caps)).toEqual({'appium:options': value});
     });
 
@@ -141,7 +150,7 @@ describe('capabilities JSON editor', function () {
         {id: '3', enabled: true, type: 'number', name: 'appium:newCommandTimeout', value: 60},
         {id: '4', enabled: false, type: 'boolean', name: 'appium:noReset', value: true},
       ];
-      expect(load(caps)).toEqual(caps);
+      expect(load(caps)).toEqual(caps.map((cap) => ({...cap, id: loadedId(cap.id as string)})));
     });
   });
 
