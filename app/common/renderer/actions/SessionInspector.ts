@@ -25,7 +25,13 @@ import type {
   WindowSize,
 } from '../types/inspector-driver.js';
 import type {SuggestedLocatorList} from '../types/locator.js';
-import type {ElementBounds, FeatureCaps, FindElementTime, ServerDetails} from '../types/session-inspector.js';
+import type {
+  ElementBounds,
+  FeatureCaps,
+  FindElementTime,
+  ServerDetails,
+  SessionInspectorState,
+} from '../types/session-inspector.js';
 import type {SessionCapabilities} from '../types/session.js';
 import type {SourceNode} from '../types/source.js';
 import {debounce, isEmpty, omit} from '../utils/common.js';
@@ -138,7 +144,7 @@ type Dispatch = ThunkParams[0];
 type GetState = ThunkParams[1];
 
 /** Parameters of a client method call */
-export type ClientMethodParams = InspectorRunParams & {autoSessionRestart?: boolean};
+export type ClientMethodParams = InspectorRunParams;
 
 /** Result of a client method call: whichever of these fields the called method returns */
 export type ClientMethodResult = Partial<ExecuteMethodResult & FetchElementResult & FetchElementsResult> & {
@@ -272,6 +278,54 @@ export function unselectCentroid(): AppThunk {
   };
 }
 
+function recordClientMethod(params: ClientMethodParams, result: ClientMethodResult): AppThunk {
+  return (dispatch, getState) => {
+    const {variableName, variableIndex, strategy, selector} = result;
+    // Add 'findAndAssign' line of code. Don't do it for arrays though. Arrays already have 'find' expression
+    if (strategy && selector && !variableIndex && variableIndex !== 0) {
+      const findAction = findAndAssign(strategy, selector, variableName as string, false);
+      findAction(dispatch, getState);
+    }
+
+    // now record the actual action
+    let args: unknown[] = [variableName, variableIndex];
+    args = args.concat(params.args || []);
+    dispatch({type: RECORD_ACTION, action: params.methodName, params: args});
+  };
+}
+
+function dispatchRefreshResult(result: ClientMethodResult): AppThunk {
+  return (dispatch) => {
+    const {source} = result;
+    let {sourceError} = result;
+    let sourceJSON: SessionInspectorState['sourceJSON'];
+    if (typeof source === 'string' && !sourceError) {
+      try {
+        sourceJSON = xmlToJSON(source);
+      } catch (err) {
+        sourceError = err;
+      }
+    }
+    if (sourceError) {
+      dispatch({type: UNSELECT_ELEMENT});
+    }
+    dispatch({
+      type: SET_SOURCE_AND_SCREENSHOT,
+      contexts: result.contexts,
+      currentContext: result.currentContext,
+      sourceXML: source,
+      sourceJSON,
+      sourceError,
+      screenshot: result.screenshot,
+      windowSize: result.windowSize,
+      contextsError: result.contextsError,
+      currentContextError: result.currentContextError,
+      screenshotError: result.screenshotError,
+      windowSizeError: result.windowSizeError,
+    });
+  };
+}
+
 /**
  * Requests a method call on appium
  */
@@ -284,36 +338,12 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
       getState().inspector.isRecording;
     dispatch({type: METHOD_CALL_REQUESTED});
     const callAction = callClientMethod(params);
-    const {
-      contexts,
-      contextsError,
-      commandRes,
-      currentContext,
-      currentContextError,
-      source,
-      screenshot,
-      windowSize,
-      sourceError,
-      screenshotError,
-      windowSizeError,
-      variableName,
-      variableIndex,
-      strategy,
-      selector,
-    } = requireResult(await callAction(dispatch, getState));
+    const result = requireResult(await callAction(dispatch, getState));
 
     // TODO: Implement recorder code for gestures
     if (isRecording) {
-      // Add 'findAndAssign' line of code. Don't do it for arrays though. Arrays already have 'find' expression
-      if (strategy && selector && !variableIndex && variableIndex !== 0) {
-        const findAction = findAndAssign(strategy, selector, variableName as string, false);
-        findAction(dispatch, getState);
-      }
-
-      // now record the actual action
-      let args: unknown[] = [variableName, variableIndex];
-      args = args.concat(params.args || []);
-      dispatch({type: RECORD_ACTION, action: params.methodName, params: args});
+      const recordMethodAction = recordClientMethod(params, result);
+      recordMethodAction(dispatch, getState);
     }
     // If updating settings, store the updated values
     if (params.methodName === COMMAND_UPDATE_SETTINGS) {
@@ -322,24 +352,13 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
     }
     dispatch({type: METHOD_CALL_DONE});
 
-    if (source) {
-      dispatch({
-        type: SET_SOURCE_AND_SCREENSHOT,
-        contexts,
-        currentContext,
-        sourceJSON: xmlToJSON(source),
-        sourceXML: source,
-        screenshot,
-        windowSize,
-        contextsError,
-        currentContextError,
-        sourceError,
-        screenshotError,
-        windowSizeError,
-      });
+    // Every refresh returns the source or an error, and other calls return neither
+    if (typeof result.source === 'string' || result.sourceError) {
+      const refreshAction = dispatchRefreshResult(result);
+      refreshAction(dispatch, getState);
     }
     window.dispatchEvent(new Event('resize'));
-    return commandRes as T;
+    return result.commandRes as T;
   };
 }
 
@@ -640,7 +659,7 @@ export function selectLocatedElement(elementId: string | null): AppThunk<Promise
  * attempt to find and select this element in the source tree
  */
 export function findLocatedElementInSource(
-  sourceJSON: SourceNode,
+  sourceJSON: SourceNode | undefined,
   sourceXML: string,
   bounds: ElementBounds | null,
   id: string,
@@ -650,7 +669,7 @@ export function findLocatedElementInSource(
   // Parse the source tree and find all nodes whose bounds match the expected bounds
   // Return the path of each node
   function findPathsMatchingBounds() {
-    if (!bounds || !sourceJSON.children?.[0]?.attributes) {
+    if (!bounds || !sourceJSON?.children?.[0]?.attributes) {
       return null;
     }
     if (sourceJSON.children[0].attributes.bounds) {

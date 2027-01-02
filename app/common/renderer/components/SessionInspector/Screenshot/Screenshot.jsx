@@ -8,6 +8,7 @@ import {debounce} from '../../../utils/common.js';
 import ScreenshotControls from './ScreenshotControls.jsx';
 import ScreenshotImgWithOverlays from './ScreenshotImgWithOverlays.jsx';
 
+import inspectorStyles from '../SessionInspector.module.css';
 import styles from './Screenshot.module.css';
 
 /**
@@ -16,7 +17,7 @@ import styles from './Screenshot.module.css';
 const ScreenshotErrorLabel = ({screenshotError}) => {
   const {t} = useTranslation();
 
-  return t('couldNotObtainScreenshot', {screenshotError});
+  return <span className={inspectorStyles.monoFont}>{t('couldNotObtainScreenshot', {screenshotError})}</span>;
 };
 
 /**
@@ -53,8 +54,10 @@ const updateScreenshotScale = ({sizes, setScaleRatio, suggestScreenshotPanelWidt
   const splitterOverhead = sizes.screenshotPanelWidth - availableWidth;
   suggestScreenshotPanelWidth(bestFitWidth + splitterOverhead);
   // scale ratio is specific to the viewport, so use its width
-  const renderedWidth = Math.min(availableWidth, imageWidthToFitHeight);
-  setScaleRatio(sizes.viewport.width / renderedWidth);
+  if (sizes.viewport?.width) {
+    const renderedWidth = Math.min(availableWidth, imageWidthToFitHeight);
+    setScaleRatio(sizes.viewport.width / renderedWidth);
+  }
 };
 
 /**
@@ -70,6 +73,7 @@ const Screenshot = (props) => {
     isAwaitingMjpegStream,
     setAwaitingMjpegStream,
     windowSize,
+    windowSizeError,
     screenshotPanelWidth,
     suggestScreenshotPanelWidth,
   } = props;
@@ -105,7 +109,7 @@ const Screenshot = (props) => {
   // set up triggers for recalculating the screenshot image scaling factor, upon changes in size
   // for the raw image, MJPEG stream, screenshot panel, and the Inspector window
   useEffect(() => {
-    if (!windowSize?.width || !windowSize?.height) {
+    if (!windowSize && !windowSizeError) {
       return;
     }
     const debouncedUpdateScale = debounce(() => {
@@ -136,7 +140,14 @@ const Screenshot = (props) => {
       }
       debouncedUpdateScale.cancel?.();
     };
-  }, [checkMjpegStream, isUsingMjpegMode, suggestScreenshotPanelWidth, screenshotPanelWidth, windowSize]);
+  }, [
+    checkMjpegStream,
+    isUsingMjpegMode,
+    suggestScreenshotPanelWidth,
+    screenshotPanelWidth,
+    windowSize,
+    windowSizeError,
+  ]);
 
   return (
     <div id="screenshotContainer" className={styles.screenshotContainer}>
@@ -144,7 +155,7 @@ const Screenshot = (props) => {
       <div className={styles.screenshotContent} ref={screenshotContentElRef}>
         {showScreenshot && <ScreenshotImgWithOverlays {...props} scaleRatio={scaleRatio} imageElRef={imageElRef} />}
         {screenshotError && <ScreenshotErrorLabel screenshotError={screenshotError} />}
-        {!showScreenshot && <ScreenshotOuterSpinner />}
+        {!showScreenshot && !screenshotError && <ScreenshotOuterSpinner />}
       </div>
     </div>
   );

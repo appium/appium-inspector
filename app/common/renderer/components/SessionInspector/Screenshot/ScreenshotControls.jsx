@@ -1,6 +1,7 @@
 import {
   IconCrosshair,
   IconDownload,
+  IconExclamationCircle,
   IconEyePlus,
   IconMovie,
   IconObjectScan,
@@ -142,6 +143,25 @@ const ScreenshotInteractionModeControls = ({
 };
 
 /**
+ * Element (disabled button) used to indicate that the window size could not be retrieved.
+ */
+const WindowSizeErrorButton = ({windowSizeError}) => {
+  const {t} = useTranslation();
+  const windowSizeErrorLabel = t('couldNotObtainWindowSize', {windowSizeError});
+
+  return (
+    <Tooltip title={windowSizeErrorLabel} classNames={{root: styles.wideTooltip}}>
+      <Button
+        aria-label={windowSizeErrorLabel}
+        disabled
+        icon={<IconExclamationCircle size={20} />}
+        styles={{root: {backgroundColor: '#faad14', color: '#ffffff'}}}
+      />
+    </Tooltip>
+  );
+};
+
+/**
  * Button for downloading the current screenshot as a PNG file.
  */
 const DownloadScreenshotButton = ({screenshot, showScreenshot, isUsingMjpegMode}) => {
@@ -169,6 +189,9 @@ const ScreenshotControls = (props) => {
     screenshotInteractionMode,
     selectScreenshotInteractionMode,
     showScreenshot,
+    screenshotError,
+    windowSize,
+    windowSizeError,
     serverDetails,
     isUsingMjpegMode,
     setMjpegState,
@@ -181,6 +204,11 @@ const ScreenshotControls = (props) => {
     featureCaps,
   } = props;
 
+  // The error can be older than the MJPEG stream that is currently shown
+  const isScreenshotMissing = !showScreenshot && screenshotError;
+  // The last known window size is kept if a later retrieval fails
+  const isWindowSizeMissing = !windowSize && windowSizeError;
+
   return (
     <div className={styles.screenshotControls}>
       <Space size="small" wrap className={styles.screenshotControlsSpace}>
@@ -192,23 +220,30 @@ const ScreenshotControls = (props) => {
             applyClientMethod={applyClientMethod}
           />
         )}
-        <ToggleElementHandlesButton
-          showCentroids={showCentroids}
-          toggleShowCentroids={toggleShowCentroids}
-          isGestureEditorVisible={isGestureEditorVisible}
-        />
-        <ScreenshotInteractionModeControls
-          screenshotInteractionMode={screenshotInteractionMode}
-          selectScreenshotInteractionMode={selectScreenshotInteractionMode}
-          clearCoordAction={clearCoordAction}
-          isGestureEditorVisible={isGestureEditorVisible}
-          platformName={featureCaps.platformName}
-        />
-        <DownloadScreenshotButton
-          screenshot={screenshot}
-          showScreenshot={showScreenshot}
-          isUsingMjpegMode={isUsingMjpegMode}
-        />
+        {windowSizeError && <WindowSizeErrorButton windowSizeError={windowSizeError} />}
+        {!isScreenshotMissing && !isWindowSizeMissing && (
+          <>
+            <ToggleElementHandlesButton
+              showCentroids={showCentroids}
+              toggleShowCentroids={toggleShowCentroids}
+              isGestureEditorVisible={isGestureEditorVisible}
+            />
+            <ScreenshotInteractionModeControls
+              screenshotInteractionMode={screenshotInteractionMode}
+              selectScreenshotInteractionMode={selectScreenshotInteractionMode}
+              clearCoordAction={clearCoordAction}
+              isGestureEditorVisible={isGestureEditorVisible}
+              platformName={featureCaps.platformName}
+            />
+          </>
+        )}
+        {!isScreenshotMissing && (
+          <DownloadScreenshotButton
+            screenshot={screenshot}
+            showScreenshot={showScreenshot}
+            isUsingMjpegMode={isUsingMjpegMode}
+          />
+        )}
       </Space>
     </div>
   );

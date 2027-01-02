@@ -63,6 +63,13 @@ type DynamicMethod = (...args: unknown[]) => Promise<unknown>;
 
 const isUnknownError = (err: unknown): boolean => (err as Error).name === UNKNOWN_ERROR;
 
+/** Rethrows an `unknown error` with `autoSessionRestart`, so that the session is restarted */
+const rethrowIfReloadable = (err: unknown, autoSessionRestart?: boolean): void => {
+  if (autoSessionRestart && isUnknownError(err)) {
+    throw err;
+  }
+};
+
 let _instance: InspectorDriver | null = null;
 
 /**
@@ -110,6 +117,7 @@ export default class InspectorDriver {
       skipRefresh = false,
       skipScreenshot = false,
       preferSourceFirst = false,
+      autoSessionRestart = false,
       appMode = APP_MODE.NATIVE,
     } = params;
 
@@ -141,6 +149,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          autoSessionRestart,
           appMode,
         });
       } else {
@@ -151,6 +160,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          autoSessionRestart,
           appMode,
         });
       }
@@ -174,6 +184,7 @@ export default class InspectorDriver {
     skipRefresh,
     skipScreenshot,
     preferSourceFirst,
+    autoSessionRestart,
     appMode,
   }: ExecuteMethodParams): Promise<ExecuteMethodResult> {
     let cachedEl: CachedElement | undefined;
@@ -222,7 +233,9 @@ export default class InspectorDriver {
       }
     }
 
-    const refreshUpdate = skipRefresh ? {} : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst);
+    const refreshUpdate = skipRefresh
+      ? {}
+      : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst, autoSessionRestart);
 
     return {
       ...cachedEl,
@@ -231,10 +244,15 @@ export default class InspectorDriver {
     };
   }
 
+  /**
+   * Retrieves the source, screenshot and window size, and in hybrid mode also the contexts.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
   async handleRefresh(
     skipScreenshot?: boolean,
     appMode?: AppMode,
     preferSourceFirst?: boolean,
+    autoSessionRestart?: boolean,
   ): Promise<RefreshUpdate> {
     // Give the source/screenshot time to change
     await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MILLIS));
@@ -243,20 +261,22 @@ export default class InspectorDriver {
     const platformName = caps?.platformName?.toLowerCase();
     const automationName = caps?.automationName?.toLowerCase();
 
-    const earlySourcePromise = preferSourceFirst ? this.getSourceUpdate() : undefined;
+    const earlySourcePromise = preferSourceFirst ? this.getSourceUpdate(autoSessionRestart) : undefined;
     const screenshotPromise: Promise<ScreenshotUpdate> | ScreenshotUpdate = skipScreenshot
       ? {}
-      : this.getScreenshotUpdate();
-    const windowSizePromise = this.getWindowUpdate(platformName, automationName);
-    const sourcePromise = earlySourcePromise ?? this.getSourceUpdate();
+      : this.getScreenshotUpdate(autoSessionRestart);
+    const windowSizePromise = this.getWindowUpdate(platformName, automationName, autoSessionRestart);
+    const sourcePromise = earlySourcePromise ?? this.getSourceUpdate(autoSessionRestart);
     const [screenshotUpdate, windowSizeUpdate, sourceUpdate] = await Promise.all([
       screenshotPromise,
       windowSizePromise,
       sourcePromise,
     ]);
     // only do context updates if user has selected web/hybrid mode (takes forever)
-    const contextUpdate: ContextUpdate =
-      appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
+    const contextUpdate: ContextUpdate & SourceUpdate =
+      appMode === APP_MODE.WEB_HYBRID
+        ? await this.getContextUpdate(windowSizeUpdate, automationName, autoSessionRestart)
+        : {};
     return {
       ...contextUpdate,
       ...sourceUpdate,
@@ -341,7 +361,15 @@ export default class InspectorDriver {
     };
   }
 
-  async getWindowUpdate(platformName?: string, automationName?: string): Promise<WindowUpdate> {
+  /**
+   * Returns the window size, or the error if its retrieval failed.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
+  async getWindowUpdate(
+    platformName?: string,
+    automationName?: string,
+    autoSessionRestart?: boolean,
+  ): Promise<WindowUpdate> {
     try {
       const driverWindowSize = await this.driver.getWindowRect();
       if (platformName !== PLATFORMS.ANDROID || automationName !== DRIVERS.UIAUTOMATOR2) {
@@ -371,18 +399,23 @@ export default class InspectorDriver {
       this.windowSizeCache.adjusted = adjustedWindowSize;
       return {windowSize: adjustedWindowSize};
     } catch (err) {
-      if (isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       return {windowSizeError: err};
     }
   }
 
-  // Retrieve all detected contexts, as well as the current context
-  // If retrieval of either one fails, return the error(s)
-  // Additionally, if webview is used, adjust the found element positions to fit screenshot
-  // Only called while in hybrid mode
-  async getContextUpdate({windowSize}: WindowUpdate, automationName?: string): Promise<ContextUpdate> {
+  /**
+   * Retrieve all detected contexts, as well as the current context. Only called while in hybrid mode.
+   * If retrieval of either one fails, return the error(s)
+   *
+   * Additionally, if webview is used, adjust the found element positions to fit screenshot.
+   * If this fails, return `sourceError`, or throw an `unknown error` with `autoSessionRestart`.
+   */
+  async getContextUpdate(
+    {windowSize}: WindowUpdate,
+    automationName?: string,
+    autoSessionRestart?: boolean,
+  ): Promise<ContextUpdate & SourceUpdate> {
     let contexts: AppContext[] | undefined;
     let contextsError: unknown;
     let currentContext: string;
@@ -396,47 +429,65 @@ export default class InspectorDriver {
       return {currentContextError: e};
     }
 
-    // The retrieval of all contexts and webview position adjustments requires native context
-    // (retrieval may also work in webview mode, but is expected to always work in native mode)
-    if (currentContext !== NATIVE_APP) {
-      await this.driver.switchAppiumContext(NATIVE_APP);
-    }
-
-    // Retrieve all contexts using driver-specific approaches where possible
     try {
-      contexts = await this.getDriverSpecificContexts(automationName);
-    } catch (e) {
-      contextsError = e;
-    }
+      // The retrieval of all contexts and webview position adjustments requires native context
+      // (retrieval may also work in webview mode, but is expected to always work in native mode)
+      if (currentContext !== NATIVE_APP) {
+        await this.driver.switchAppiumContext(NATIVE_APP);
+      }
 
-    // Webview contexts need viewport recalculation to account for any top and left offsets
-    if (currentContext !== NATIVE_APP) {
-      await this.recalculateWebviewViewports(windowSize, currentContext, automationName);
+      // Retrieve all contexts using driver-specific approaches where possible
+      try {
+        contexts = await this.getDriverSpecificContexts(automationName);
+      } catch (e) {
+        contextsError = e;
+      }
+
+      // Webview contexts need viewport recalculation to account for any top and left offsets
+      if (currentContext !== NATIVE_APP) {
+        await this.recalculateWebviewViewports(windowSize, currentContext, automationName);
+      }
+    } catch (err) {
+      rethrowIfReloadable(err, autoSessionRestart);
+      // The driver may still be in the native context, which it cannot leave if the webview was closed
+      try {
+        if ((await this.driver.getAppiumContext()) !== currentContext) {
+          await this.driver.switchAppiumContext(currentContext);
+        }
+      } catch {
+        currentContext = NATIVE_APP;
+      }
+      // The element positions in the source are wrong without the recalculation
+      return {contexts, contextsError, currentContext, sourceError: err};
     }
 
     return {contexts, contextsError, currentContext};
   }
 
-  async getSourceUpdate(): Promise<SourceUpdate> {
+  /**
+   * Returns the source, or the error if its retrieval failed.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
+  async getSourceUpdate(autoSessionRestart?: boolean): Promise<SourceUpdate> {
     try {
       const source = parseHtmlSource(await this.driver.getPageSource());
       return {source};
     } catch (err) {
-      if (isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       return {sourceError: err};
     }
   }
 
-  async getScreenshotUpdate(): Promise<ScreenshotUpdate> {
+  /**
+   * Returns the screenshot, or the error if its retrieval failed.
+   * Only throws an `unknown error`, and only with `autoSessionRestart`.
+   */
+  async getScreenshotUpdate(autoSessionRestart?: boolean): Promise<ScreenshotUpdate> {
     try {
       const screenshot = await this.driver.takeScreenshot();
       return {screenshot};
     } catch (err) {
-      if (isUnknownError(err)) {
-        throw err;
-      }
+      rethrowIfReloadable(err, autoSessionRestart);
       return {screenshotError: err};
     }
   }

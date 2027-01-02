@@ -40,6 +40,7 @@ const AppSourceHeaderButtons = ({sourceXML}) => {
           aria-label={copyXmlLabel}
           type="text"
           id="btnSourceXML"
+          disabled={!sourceXML}
           icon={<IconFiles size={18} />}
           onClick={() => copyToClipboard(sourceXML)}
         />
@@ -49,6 +50,7 @@ const AppSourceHeaderButtons = ({sourceXML}) => {
           aria-label={downloadLabel}
           type="text"
           id="btnDownloadSourceXML"
+          disabled={!sourceXML}
           icon={<IconDownload size={18} />}
           onClick={() => downloadXML(sourceXML)}
         />

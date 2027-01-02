@@ -117,7 +117,7 @@ const ScreenshotImgWithOverlays = (props) => {
       const newY = offsetY * scaleRatio;
       // screenshot container can exceed the screenshot bounds,
       // so ignore coordinates outside the screenshot bounds
-      if (newX > windowSize.width || newY > windowSize.height) {
+      if (!windowSize || newX > windowSize.width || newY > windowSize.height) {
         return await handleScreenshotLeave();
       }
       setX(Math.round(newX));
@@ -133,7 +133,7 @@ const ScreenshotImgWithOverlays = (props) => {
 
   // If we're tapping or swiping, show the 'crosshair' cursor style
   const screenshotStyle = {};
-  if (screenshotInteractionMode === TAP_SWIPE || selectedTick) {
+  if (windowSize && (screenshotInteractionMode === TAP_SWIPE || selectedTick)) {
     screenshotStyle.cursor = 'crosshair';
   }
 
@@ -153,11 +153,12 @@ const ScreenshotImgWithOverlays = (props) => {
           onClick={handleScreenshotClick}
           className={styles.screenshotBox}
         >
-          {screenshotInteractionMode !== SELECT && screenshotInteractionMode !== TAP_ELEMENT && (
+          {/* Coordinates and elements cannot be positioned without the window size */}
+          {windowSize && screenshotInteractionMode !== SELECT && screenshotInteractionMode !== TAP_ELEMENT && (
             <CoordinatesContainer x={x} y={y} />
           )}
           <img className={styles.screenshotImg} draggable={false} src={screenSrc} id="screenshot" ref={imageElRef} />
-          {(screenshotInteractionMode === SELECT || screenshotInteractionMode === TAP_ELEMENT) && (
+          {windowSize && (screenshotInteractionMode === SELECT || screenshotInteractionMode === TAP_ELEMENT) && (
             <ElementOverlays {...props} />
           )}
           {screenshotInteractionMode === TAP_SWIPE && (

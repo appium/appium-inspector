@@ -153,7 +153,9 @@ const AppSourceTreeWrapper = ({
   return (
     <div id="sourceContainer" className={styles.treeContainer} tabIndex="0">
       {!sourceJSON && !sourceError && <i>{t('Gathering initial app source…')}</i>}
-      {sourceError && t('couldNotObtainSource', {errorMsg: JSON.stringify(sourceError)})}
+      {sourceError && (
+        <span className={inspectorStyles.monoFont}>{t('couldNotObtainSource', {errorMsg: sourceError.message})}</span>
+      )}
       {/* Show loading indicator in MJPEG mode if a method call is in progress and source refresh is on */}
       <Spin size="large" spinning={!!methodCallInProgress && isUsingMjpegMode && isSourceRefreshOn}>
         {/* Must switch to a new antd Tree component when there's changes to treeData  */}
