@@ -23,6 +23,15 @@ fields for specifying each capability in parts: its name, value type, and the va
 Changing the name or value of any capability will automatically adjust the contents of
 [the JSON structure](#capability-json-structure) on the right side of the Session Builder.
 
+While entering a capability name, the capability names from [Saved Capability Sets](./saved-capability-sets.md)
+are suggested once at least 3 characters have been typed (not counting a vendor prefix such as
+`appium:`). Matching ignores case and vendor prefixes and applies to any part of the name. Names
+from saved sets with the same `automationName` as the one entered in the builder are listed first,
+followed by names from sets with the same `platformName`, and then all remaining saved names. Names
+already used in another capability row are not suggested, and any other name can still be typed in
+manually. A suggestion replaces the typed name only when it is picked with the mouse or after moving
+to it with the arrow keys; pressing Enter or Tab without selecting one keeps the typed name as is.
+
 There are 4 options for the value type:
 
 - text

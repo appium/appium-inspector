@@ -105,6 +105,7 @@
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
+    "jsdom": "29.1.1",
     "oxc-transform-react": "0.164.0",
     "rimraf": "6.1.6",
     "typescript": "6.0.3",

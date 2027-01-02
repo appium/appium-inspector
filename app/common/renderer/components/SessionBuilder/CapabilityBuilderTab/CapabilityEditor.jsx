@@ -1,9 +1,10 @@
 import {IconPlus, IconTrash} from '@tabler/icons-react';
-import {Button, Checkbox, Col, Form, Input, Modal, Row, Select, Space, Splitter, Tooltip} from 'antd';
-import {useEffect, useRef} from 'react';
+import {AutoComplete, Button, Checkbox, Col, Form, Input, Modal, Row, Select, Space, Splitter, Tooltip} from 'antd';
+import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {CAPABILITY_TYPES} from '../../../constants/session-builder.js';
+import {getCapabilityNameSuggestions} from '../../../utils/capability-suggestions.js';
 import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.jsx';
 import CapabilityControl from './CapabilityControl.jsx';
 
@@ -50,6 +51,94 @@ const handleSetType = (setCapabilityParam, cap, typeVal) => {
   setCapabilityParam(cap.id, 'value', translatedValue);
 };
 
+const getSuggestionOptions = (cap, caps, savedSessions) =>
+  getCapabilityNameSuggestions(cap.name, caps, savedSessions, cap.id).map((name) => ({value: name, label: name}));
+
+const NO_OPTIONS = [];
+
+const CapabilityNameInput = ({
+  cap,
+  caps,
+  savedSessions,
+  setCapabilityParam,
+  isEditingDesiredCaps,
+  isFocused,
+  onFocus,
+  onBlur,
+  inputRef,
+  t,
+}) => {
+  // Enter and Tab may only commit a suggestion the user moved to with the arrow keys; a mouse
+  // click is handled by AutoComplete itself. Otherwise rc-select would select a suggestion on its
+  // own, or with none active still swallow Tab and keep focus in the name field, so the key is
+  // stopped before it reaches AutoComplete.
+  const navigatedRef = useRef(false);
+  const popupOpenRef = useRef(false);
+
+  const handlePopupOpenChange = (open) => {
+    popupOpenRef.current = open;
+    navigatedRef.current = false;
+  };
+
+  const handleNameChange = (e) => {
+    navigatedRef.current = false;
+    setCapabilityParam(cap.id, 'name', e.target.value);
+  };
+
+  const handleNameSelect = (name) => {
+    navigatedRef.current = false;
+    setCapabilityParam(cap.id, 'name', name);
+  };
+
+  const handleKeyDownCapture = (e) => {
+    if (!popupOpenRef.current) {
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      // The popup is only open when it lists at least one suggestion, so ArrowDown always moves
+      // to a suggestion; further ArrowUp/ArrowDown presses keep the navigation active.
+      navigatedRef.current = true;
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && !navigatedRef.current) {
+      // Keep the typed name as is. Tab still moves focus to the next field.
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+      }
+    }
+  };
+
+  return (
+    <div onKeyDownCapture={handleKeyDownCapture}>
+      <AutoComplete
+        disabled={isEditingDesiredCaps}
+        // The name text is controlled through the child Input. AutoComplete itself stays without a
+        // value, so rc-select does not treat the typed text as a selected value and does not
+        // activate a suggestion on its own; only the arrow keys and the mouse do.
+        value={null}
+        defaultActiveFirstOption={false}
+        options={isFocused ? getSuggestionOptions(cap, caps, savedSessions) : NO_OPTIONS}
+        onSelect={handleNameSelect}
+        onOpenChange={handlePopupOpenChange}
+        notFoundContent={null}
+        popupMatchSelectWidth={false}
+        className={styles.capsBoxFont}
+        classNames={{popup: {root: styles.capsBoxFont}}}
+      >
+        <Input
+          id={`desiredCapabilityName_${cap.id}`}
+          className={styles.capsBoxFont}
+          placeholder={t('Name')}
+          value={cap.name ?? ''}
+          onChange={handleNameChange}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          ref={inputRef}
+        />
+      </AutoComplete>
+    </div>
+  );
+};
+
 const CapabilityEditor = (props) => {
   const {
     isNarrow,
@@ -68,6 +157,7 @@ const CapabilityEditor = (props) => {
     server,
     serverType,
     isDuplicateCapsName,
+    savedSessions,
   } = props;
 
   const {t} = useTranslation();
@@ -75,6 +165,7 @@ const CapabilityEditor = (props) => {
   const deleteLabel = t('Delete');
 
   const latestCapFieldRef = useRef(null);
+  const [focusedCapId, setFocusedCapId] = useState(null);
 
   const onSaveAsOk = () => saveSession({server, serverType, caps, name: saveAsText}, true);
 
@@ -95,14 +186,17 @@ const CapabilityEditor = (props) => {
               <Col span={7}>
                 <Form.Item>
                   <Tooltip title={whitespaceMsg(cap.name, t)} open={whitespaces.test(cap.name)}>
-                    <Input
-                      disabled={isEditingDesiredCaps}
-                      id={`desiredCapabilityName_${cap.id}`}
-                      placeholder={t('Name')}
-                      value={cap.name}
-                      onChange={(e) => setCapabilityParam(cap.id, 'name', e.target.value)}
-                      ref={index === caps.length - 1 ? latestCapFieldRef : null}
-                      className={styles.capsBoxFont}
+                    <CapabilityNameInput
+                      cap={cap}
+                      caps={caps}
+                      savedSessions={savedSessions}
+                      setCapabilityParam={setCapabilityParam}
+                      isEditingDesiredCaps={isEditingDesiredCaps}
+                      isFocused={focusedCapId === cap.id}
+                      onFocus={() => setFocusedCapId(cap.id)}
+                      onBlur={() => setFocusedCapId((focusedId) => (focusedId === cap.id ? null : focusedId))}
+                      inputRef={index === caps.length - 1 ? latestCapFieldRef : null}
+                      t={t}
                     />
                   </Tooltip>
                 </Form.Item>
