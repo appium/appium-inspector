@@ -93,6 +93,7 @@ describe('session inspector reducer', function () {
 
     const withLocators = inspector(selected, inspectorActions.setOptimalLocators([['id', 'btn']]));
     expect(withLocators.selectedElement?.strategyMap).toEqual([['id', 'btn']]);
+    expect(sampleElement).not.toHaveProperty('strategyMap');
 
     const withId = inspector(withLocators, inspectorActions.setSelectedElementId('el-42'));
     expect(withId.selectedElementId).toBe('el-42');
@@ -165,6 +166,7 @@ describe('session inspector reducer', function () {
 
     state = inspector(state, inspectorActions.recordAction({action: 'elementClick', params: ['el1']}));
     expect(state.recordedActions).toEqual([{action: 'elementClick', params: ['el1']}]);
+    expect(initialState.recordedActions).toEqual([]);
 
     state = inspector(state, inspectorActions.pauseRecording());
     expect(state.isRecording).toBe(false);
@@ -217,5 +219,30 @@ describe('session inspector reducer', function () {
     expect(state.searchedForElementBounds).toEqual(bounds);
     state = inspector(state, inspectorActions.clearSearchedForElementBounds());
     expect(state.searchedForElementBounds).toBeNull();
+  });
+
+  it('should store session details including the driver instance reference', function () {
+    const fakeDriver = {sessionId: 'sess-1'} as never;
+    const serverDetails = {
+      serverUrl: 'http://127.0.0.1:4723',
+      serverUrlParts: {hostname: '127.0.0.1', port: '4723', path: '/', protocol: 'http:'},
+    } as never;
+    const state = inspector(
+      initialState,
+      inspectorActions.setSessionDetails({
+        serverDetails,
+        driver: fakeDriver,
+        sessionCaps: {platformName: 'Android'},
+        featureCaps: {platformName: 'android'},
+        appMode: 'native',
+        isUsingMjpegMode: true,
+      }),
+    );
+    expect(state.driver).toBe(fakeDriver);
+    expect(state.serverDetails).toEqual(serverDetails);
+    expect(state.sessionCaps).toEqual({platformName: 'Android'});
+    expect(state.featureCaps).toEqual({platformName: 'android'});
+    expect(state.appMode).toBe('native');
+    expect(state.isUsingMjpegMode).toBe(true);
   });
 });

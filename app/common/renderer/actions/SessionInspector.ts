@@ -214,7 +214,7 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
     } = requireResult(await callAction(dispatch, getState));
 
     // TODO: Implement recorder code for gestures
-    if (isRecording) {
+    if (isRecording && params.methodName) {
       // Add 'findAndAssign' line of code. Don't do it for arrays though. Arrays already have 'find' expression
       if (strategy && selector && !variableIndex && variableIndex !== 0) {
         const findAction = findAndAssign(strategy, selector, variableName as string, false);
@@ -224,7 +224,7 @@ export function applyClientMethod<T = unknown>(params: ClientMethodParams): AppT
       // now record the actual action
       let args: unknown[] = [variableName, variableIndex];
       args = args.concat(params.args || []);
-      dispatch(inspectorActions.recordAction({action: params.methodName as string, params: args}));
+      dispatch(inspectorActions.recordAction({action: params.methodName, params: args}));
     }
     // If updating settings, store the updated values
     if (params.methodName === COMMAND_UPDATE_SETTINGS) {

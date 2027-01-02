@@ -87,7 +87,7 @@ const INITIAL_STATE: SessionInspectorState = {
   autoSessionRestart: false,
 };
 
-export const sessionInspectorSlice = createSlice({
+const sessionInspectorSlice = createSlice({
   name: 'inspector',
   initialState: INITIAL_STATE,
   reducers: {
@@ -193,7 +193,7 @@ export const sessionInspectorSlice = createSlice({
     },
 
     recordAction(state, action: PayloadAction<RecordedAction>) {
-      state.recordedActions.push(action.payload);
+      state.recordedActions.push({action: action.payload.action, params: action.payload.params});
     },
 
     addAssignedVarCache(state, action: PayloadAction<string>) {
@@ -386,7 +386,7 @@ export const sessionInspectorSlice = createSlice({
       state.getSavedGesturesRequested = true;
     },
 
-    getSavedGesturesDone(state, action: PayloadAction<SavedGesture[] | null | undefined>) {
+    getSavedGesturesDone(state, action: PayloadAction<SavedGesture[] | null>) {
       state.savedGestures = action.payload || [];
       delete state.getSavedGesturesRequested;
     },
@@ -449,84 +449,5 @@ export const sessionInspectorSlice = createSlice({
 });
 
 export const inspectorActions = sessionInspectorSlice.actions;
-
-export const {
-  setSourceAndScreenshot,
-  quitSessionRequested,
-  quitSessionDone,
-  sessionDone,
-  selectElement,
-  setOptimalLocators,
-  unselectElement,
-  selectCentroid,
-  unselectCentroid,
-  setSelectedElementId,
-  setInteractionsNotAvailable,
-  methodCallRequested,
-  methodCallDone,
-  setExpandedPaths,
-  startRecording,
-  pauseRecording,
-  clearRecording,
-  setClientFramework,
-  recordAction,
-  addAssignedVarCache,
-  clearAssignedVarCache,
-  setShowBoilerplate,
-  setSessionDetails,
-  storeSessionSettings,
-  showLocatorSearchModal,
-  hideLocatorSearchModal,
-  setLocatorSearchStrategy,
-  setLocatorSearchValue,
-  searchingForElements,
-  searchingForElementsCompleted,
-  getFindElementsTimes,
-  getFindElementsTimesCompleted,
-  selectLocatedElement,
-  findingElementInSource,
-  findingElementInSourceCompleted,
-  clearSearchResults,
-  setMjpegState,
-  setScreenshotInteractionMode,
-  setCoordStart,
-  setCoordEnd,
-  clearCoordAction,
-  setSearchedForElementBounds,
-  clearSearchedForElementBounds,
-  promptKeepAlive,
-  hidePromptKeepAlive,
-  selectInspectorTab,
-  setAppMode,
-  setShowCentroids,
-  setContext,
-  setKeepAliveInterval,
-  setUserWaitTimeout,
-  setLastActiveMoment,
-  setSessionTime,
-  setAppId,
-  setServerStatus,
-  setFlatSessionCaps,
-  setAwaitingMjpegStream,
-  gestureUploadRequested,
-  gestureUploadDone,
-  showGestureEditor,
-  hideGestureEditor,
-  getSavedGesturesRequested,
-  getSavedGesturesDone,
-  deleteSavedGesturesRequested,
-  deleteSavedGesturesDone,
-  setLoadedGesture,
-  removeLoadedGesture,
-  showGestureAction,
-  hideGestureAction,
-  selectTickElement,
-  unselectTickElement,
-  setGestureTapCoordsMode,
-  clearTapCoordinates,
-  toggleShowAttributes,
-  setRefreshingState,
-  setAutoSessionRestart,
-} = sessionInspectorSlice.actions;
 
 export default sessionInspectorSlice.reducer;
