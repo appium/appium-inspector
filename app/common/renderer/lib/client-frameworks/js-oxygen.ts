@@ -297,7 +297,7 @@ ${code}`;
   }
 
   codeFor_createWindow(varNameIgnore: unknown, varIndexIgnore: unknown, type: string): string {
-    return `let ${this.getResultVar('newWindow')} = await ${this.type}.getDriver().createWindow(${this.quote(type)});`;
+    return `let ${this.getResultVar('newWindow')} = ${this.type}.getDriver().createWindow(${this.quote(type)});`;
   }
 
   private get type(): 'win' | 'mob' {

@@ -1,3 +1,5 @@
+import {Script} from 'node:vm';
+
 import {describe, expect, it} from 'vitest';
 
 import DotNetNUnitFramework from '../../app/common/renderer/lib/client-frameworks/dotnet-nunit.js';
@@ -577,6 +579,13 @@ describe('client-frameworks', function () {
       const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, CAPS);
       framework.actions = [{action: 'getSession', params: [null, null]}];
       expect(framework.getCodeString(true).match(/\b(const|let) caps\b/g)).toEqual(['const caps']);
+    });
+
+    it('should generate synchronous createWindow without top-level await', function () {
+      const framework = new JsOxygenFramework(SERVER_URL, SERVER_URL_PARTS, {});
+      framework.actions = [{action: 'createWindow', params: [null, null, 'tab']}];
+      expect(framework.getCodeString()).toBe('let newWindow = mob.getDriver().createWindow("tab");\n');
+      expect(() => new Script(framework.getCodeString(true))).not.toThrow();
     });
   });
 
