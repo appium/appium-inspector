@@ -74,13 +74,61 @@ describe('utils/capability-suggestions.ts', function () {
       expect(getCapabilityNameSuggestions('reset', [], saved)).toEqual(['appium:noReset']);
     });
 
-    it('should merge names that differ only in case or vendor prefix', function () {
+    it('should merge names that differ only in case or an appium: prefix', function () {
       const saved = [
         savedSet([{name: 'appium:noReset'}, {name: 'appium:NORESET'}, {name: 'noreset'}], 'a'),
         savedSet([{name: 'noReset'}], 'b'),
       ];
 
       expect(getCapabilityNameSuggestions('reset', [], saved)).toEqual(['appium:noReset']);
+    });
+
+    it('should keep names with different vendor prefixes apart', function () {
+      const saved = [
+        savedSet([{name: 'bstack:options'}, {name: 'sauce:options'}, {name: 'appium:options'}, {name: 'options'}], 'a'),
+      ];
+
+      expect(getCapabilityNameSuggestions('opt', [], saved)).toEqual([
+        'appium:options',
+        'bstack:options',
+        'sauce:options',
+      ]);
+      // the search text stays vendor prefix insensitive
+      expect(getCapabilityNameSuggestions('bstack:opt', [], saved)).toEqual([
+        'appium:options',
+        'bstack:options',
+        'sauce:options',
+      ]);
+    });
+
+    it('should exclude a name already used by another row only with the same vendor prefix or bare appium: form', function () {
+      const saved = [
+        savedSet([{name: 'bstack:options'}, {name: 'sauce:options'}, {name: 'appium:options'}, {name: 'options'}]),
+      ];
+      const appiumRow: CapabilityEntry[] = [{id: 'used', name: 'appium:options', type: 'object', enabled: true}];
+      const bareRow: CapabilityEntry[] = [{id: 'used', name: 'options', type: 'object', enabled: true}];
+      const bubbleRow: CapabilityEntry[] = [{id: 'used', name: 'sauce:options', type: 'object', enabled: true}];
+
+      expect(getCapabilityNameSuggestions('opt', appiumRow, saved, 'edited')).toEqual([
+        'bstack:options',
+        'sauce:options',
+      ]);
+      expect(getCapabilityNameSuggestions('opt', bareRow, saved, 'edited')).toEqual([
+        'bstack:options',
+        'sauce:options',
+      ]);
+      expect(getCapabilityNameSuggestions('opt', bubbleRow, saved, 'edited')).toEqual([
+        'appium:options',
+        'bstack:options',
+      ]);
+    });
+
+    it('should return no suggestions when the query is not a string', function () {
+      const saved = [savedSet([{name: 'appium:noReset'}])];
+
+      expect(getCapabilityNameSuggestions(1 as unknown as string, [], saved)).toEqual([]);
+      expect(getCapabilityNameSuggestions({} as unknown as string, [], saved)).toEqual([]);
+      expect(getCapabilityNameSuggestions(['noR'] as unknown as string, [], saved)).toEqual([]);
     });
 
     it('should show the stored form from the highest ranked set', function () {

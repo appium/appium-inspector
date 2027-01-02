@@ -29,7 +29,8 @@ are suggested once at least 3 characters have been typed (not counting a vendor 
 from saved sets with the same `automationName` as the one entered in the builder are listed first,
 followed by names from sets with the same `platformName`, and then all remaining saved names. Names
 already used in another capability row are not suggested, and any other name can still be typed in
-manually.
+manually. A suggestion replaces the typed name only when it is picked with the mouse or after moving
+to it with the arrow keys; pressing Enter or Tab without selecting one keeps the typed name as is.
 
 There are 4 options for the value type:
 
