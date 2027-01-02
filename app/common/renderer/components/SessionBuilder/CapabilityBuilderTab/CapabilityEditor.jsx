@@ -1,9 +1,10 @@
 import {IconPlus, IconTrash} from '@tabler/icons-react';
-import {Button, Checkbox, Col, Form, Input, Modal, Row, Select, Space, Splitter, Tooltip} from 'antd';
+import {AutoComplete, Button, Checkbox, Col, Form, Input, Modal, Row, Select, Space, Splitter, Tooltip} from 'antd';
 import {useEffect, useRef} from 'react';
 import {useTranslation} from 'react-i18next';
 
 import {CAPABILITY_TYPES} from '../../../constants/session-builder.js';
+import {getCapabilityNameSuggestions} from '../../../utils/capability-suggestions.js';
 import CapabilityJSON from '../CapabilityJSON/CapabilityJSON.jsx';
 import CapabilityControl from './CapabilityControl.jsx';
 
@@ -50,6 +51,9 @@ const handleSetType = (setCapabilityParam, cap, typeVal) => {
   setCapabilityParam(cap.id, 'value', translatedValue);
 };
 
+const getSuggestionOptions = (cap, caps, savedSessions) =>
+  getCapabilityNameSuggestions(cap.name, caps, savedSessions, cap.id).map((name) => ({value: name, label: name}));
+
 const CapabilityEditor = (props) => {
   const {
     isNarrow,
@@ -68,6 +72,7 @@ const CapabilityEditor = (props) => {
     server,
     serverType,
     isDuplicateCapsName,
+    savedSessions,
   } = props;
 
   const {t} = useTranslation();
@@ -95,15 +100,23 @@ const CapabilityEditor = (props) => {
               <Col span={7}>
                 <Form.Item>
                   <Tooltip title={whitespaceMsg(cap.name, t)} open={whitespaces.test(cap.name)}>
-                    <Input
+                    <AutoComplete
                       disabled={isEditingDesiredCaps}
-                      id={`desiredCapabilityName_${cap.id}`}
-                      placeholder={t('Name')}
-                      value={cap.name}
-                      onChange={(e) => setCapabilityParam(cap.id, 'name', e.target.value)}
-                      ref={index === caps.length - 1 ? latestCapFieldRef : null}
+                      value={cap.name ?? ''}
+                      options={getSuggestionOptions(cap, caps, savedSessions)}
+                      onSelect={(name) => setCapabilityParam(cap.id, 'name', name)}
+                      notFoundContent={null}
+                      popupMatchSelectWidth={false}
                       className={styles.capsBoxFont}
-                    />
+                      classNames={{popup: {root: styles.capsBoxFont}}}
+                    >
+                      <Input
+                        id={`desiredCapabilityName_${cap.id}`}
+                        placeholder={t('Name')}
+                        onChange={(e) => setCapabilityParam(cap.id, 'name', e.target.value)}
+                        ref={index === caps.length - 1 ? latestCapFieldRef : null}
+                      />
+                    </AutoComplete>
                   </Tooltip>
                 </Form.Item>
               </Col>
