@@ -8,6 +8,7 @@ import {debounce} from '../../../utils/common.js';
 import ScreenshotControls from './ScreenshotControls.jsx';
 import ScreenshotImgWithOverlays from './ScreenshotImgWithOverlays.jsx';
 
+import inspectorStyles from '../SessionInspector.module.css';
 import styles from './Screenshot.module.css';
 
 /**
@@ -16,16 +17,7 @@ import styles from './Screenshot.module.css';
 const ScreenshotErrorLabel = ({screenshotError}) => {
   const {t} = useTranslation();
 
-  return t('couldNotObtainScreenshot', {screenshotError});
-};
-
-/**
- * Label shown when the window size could not be retrieved.
- */
-const WindowSizeErrorLabel = ({windowSizeError}) => {
-  const {t} = useTranslation();
-
-  return t('couldNotObtainWindowSize', {windowSizeError});
+  return <span className={inspectorStyles.monoFont}>{t('couldNotObtainScreenshot', {screenshotError})}</span>;
 };
 
 /**
@@ -160,7 +152,6 @@ const Screenshot = (props) => {
   return (
     <div id="screenshotContainer" className={styles.screenshotContainer}>
       <ScreenshotControls {...props} />
-      {showScreenshot && windowSizeError && <WindowSizeErrorLabel windowSizeError={windowSizeError} />}
       <div className={styles.screenshotContent} ref={screenshotContentElRef}>
         {showScreenshot && <ScreenshotImgWithOverlays {...props} scaleRatio={scaleRatio} imageElRef={imageElRef} />}
         {screenshotError && <ScreenshotErrorLabel screenshotError={screenshotError} />}

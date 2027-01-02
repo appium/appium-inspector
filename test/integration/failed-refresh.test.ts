@@ -4,7 +4,7 @@ import {startServer as startAppiumFakeDriverServer} from '@appium/fake-driver';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 
 vi.mock('#local-polyfills', () => ({settings: {has: () => false, set: () => {}}}));
-vi.mock('antd', () => ({notification: {error: vi.fn()}}));
+vi.mock('antd', () => ({notification: {error: vi.fn<(args: unknown) => void>()}}));
 
 import {
   applyClientMethod,

@@ -133,7 +133,7 @@ const ScreenshotImgWithOverlays = (props) => {
 
   // If we're tapping or swiping, show the 'crosshair' cursor style
   const screenshotStyle = {};
-  if (screenshotInteractionMode === TAP_SWIPE || selectedTick) {
+  if (windowSize && (screenshotInteractionMode === TAP_SWIPE || selectedTick)) {
     screenshotStyle.cursor = 'crosshair';
   }
 
@@ -153,11 +153,11 @@ const ScreenshotImgWithOverlays = (props) => {
           onClick={handleScreenshotClick}
           className={styles.screenshotBox}
         >
-          {screenshotInteractionMode !== SELECT && screenshotInteractionMode !== TAP_ELEMENT && (
+          {/* Coordinates and elements cannot be positioned without the window size */}
+          {windowSize && screenshotInteractionMode !== SELECT && screenshotInteractionMode !== TAP_ELEMENT && (
             <CoordinatesContainer x={x} y={y} />
           )}
           <img className={styles.screenshotImg} draggable={false} src={screenSrc} id="screenshot" ref={imageElRef} />
-          {/* The elements cannot be positioned without the window size */}
           {windowSize && (screenshotInteractionMode === SELECT || screenshotInteractionMode === TAP_ELEMENT) && (
             <ElementOverlays {...props} />
           )}
