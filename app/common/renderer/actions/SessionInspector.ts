@@ -22,6 +22,7 @@ import type {
   FetchElementsResult,
   InspectorRunParams,
   InspectorRunResult,
+  WindowHandles,
   WindowSize,
 } from '../types/inspector-driver.js';
 import type {SuggestedLocatorList} from '../types/locator.js';
@@ -42,6 +43,8 @@ import type {ErrorLike} from './SessionBuilder.js';
 
 export const SET_SESSION_DETAILS = 'SET_SESSION_DETAILS';
 export const SET_SOURCE_AND_SCREENSHOT = 'SET_SOURCE_AND_SCREENSHOT';
+export const SET_WINDOW_HANDLE_PICKER = 'SET_WINDOW_HANDLE_PICKER';
+export const SET_WINDOW_HANDLES = 'SET_WINDOW_HANDLES';
 export const STORE_SESSION_SETTINGS = 'STORE_SESSION_SETTINGS';
 export const SESSION_DONE = 'SESSION_DONE';
 export const SELECT_ELEMENT = 'SELECT_ELEMENT';
@@ -132,13 +135,14 @@ export const SET_AUTO_SESSION_RESTART = 'SET_AUTO_SESSION_RESTART';
 
 const KEEP_ALIVE_PING_INTERVAL = 20 * 1000;
 const NO_NEW_COMMAND_LIMIT = 24 * 60 * 60 * 1000; // Set timeout to 24 hours
+let nextWindowHandleRequestId = 0;
 
 type ThunkParams = Parameters<AppThunk>;
 type Dispatch = ThunkParams[0];
 type GetState = ThunkParams[1];
 
 /** Parameters of a client method call */
-export type ClientMethodParams = InspectorRunParams & {autoSessionRestart?: boolean};
+export type ClientMethodParams = InspectorRunParams & {autoSessionRestart?: boolean; skipWindowHandleRefresh?: boolean};
 
 /** Result of a client method call: whichever of these fields the called method returns */
 export type ClientMethodResult = Partial<ExecuteMethodResult & FetchElementResult & FetchElementsResult> & {
@@ -976,7 +980,8 @@ export function keepSessionAlive(): AppThunk {
  */
 export function callClientMethod(params: ClientMethodParams): AppThunk<Promise<ClientMethodResult | undefined>> {
   return async (dispatch, getState) => {
-    const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart} = getState().inspector;
+    const {driver, appMode, isUsingMjpegMode, isSourceRefreshOn, autoSessionRestart, currentContext} =
+      getState().inspector;
     params.appMode = appMode;
     params.autoSessionRestart = autoSessionRestart;
     params.preferSourceFirst = await getSetting(PREFER_SOURCE_FIRST);
@@ -996,7 +1001,23 @@ export function callClientMethod(params: ClientMethodParams): AppThunk<Promise<C
       const action = keepSessionAlive();
       action(dispatch, getState);
       const inspectorDriver = InspectorDriver.instance(driver as WDSessionDriver);
-      const res = (await inspectorDriver.run(params)) as ClientMethodResult;
+      const {windowHandlePicker} = getState().inspector;
+      const includeWindowHandles =
+        !params.skipRefresh &&
+        !params.skipWindowHandleRefresh &&
+        !!windowHandlePicker &&
+        !(windowHandlePicker.windows?.unsupported && windowHandlePicker.context === currentContext);
+      const requestId = includeWindowHandles ? ++nextWindowHandleRequestId : undefined;
+      const res = (await inspectorDriver.run({...params, includeWindowHandles})) as ClientMethodResult;
+      if (res.windowHandleUpdate && windowHandlePicker && requestId !== undefined) {
+        void storeWindowHandles(
+          dispatch,
+          res.windowHandleUpdate,
+          windowHandlePicker.id,
+          requestId,
+          res.currentContext || currentContext,
+        );
+      }
       res.elementId = res.id;
       return res;
     } catch (error) {
@@ -1022,6 +1043,53 @@ export function executeDriverCommand(params: InspectorRunParams): AppThunk<Promi
     log.info(params);
     const inspectorDriver = InspectorDriver.instance(driver as WDSessionDriver);
     return await inspectorDriver.run(params);
+  };
+}
+
+async function storeWindowHandles(
+  dispatch: Dispatch,
+  update: Promise<WindowHandles>,
+  pickerId: number,
+  requestId: number,
+  context?: string,
+) {
+  const windows = await update;
+  dispatch({type: SET_WINDOW_HANDLES, pickerId, requestId, windows, context});
+}
+
+function loadWindowHandles(): AppThunk<Promise<void> | undefined> {
+  return (dispatch, getState) => {
+    const {driver, windowHandlePicker, currentContext} = getState().inspector;
+    if (driver && windowHandlePicker) {
+      const requestId = ++nextWindowHandleRequestId;
+      const update = InspectorDriver.instance(driver as WDSessionDriver).getWindowHandlesUpdate();
+      return storeWindowHandles(dispatch, update, windowHandlePicker.id, requestId, currentContext);
+    }
+  };
+}
+
+export function toggleWindowHandlePicker(): AppThunk<Promise<void> | undefined> {
+  return (dispatch, getState) => {
+    const picker = getState().inspector.windowHandlePicker ? null : {id: ++nextWindowHandleRequestId};
+    dispatch({type: SET_WINDOW_HANDLE_PICKER, picker});
+    if (picker) {
+      return dispatch(loadWindowHandles());
+    }
+  };
+}
+
+export function switchWebDriverWindow(handle: string): AppThunk<Promise<void>> {
+  return async (dispatch, getState) => {
+    const {driver} = getState().inspector;
+    try {
+      await dispatch(applyClientMethod({methodName: 'switchToWindow', args: [handle], skipWindowHandleRefresh: true}));
+    } catch {
+      // The normal command path already reported the driver error.
+    } finally {
+      if (getState().inspector.driver === driver) {
+        void dispatch(loadWindowHandles());
+      }
+    }
   };
 }
 

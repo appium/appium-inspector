@@ -110,6 +110,7 @@ export default class InspectorDriver {
       skipRefresh = false,
       skipScreenshot = false,
       preferSourceFirst = false,
+      includeWindowHandles = false,
       appMode = APP_MODE.NATIVE,
     } = params;
 
@@ -141,6 +142,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          includeWindowHandles,
           appMode,
         });
       } else {
@@ -151,6 +153,7 @@ export default class InspectorDriver {
           skipRefresh,
           skipScreenshot,
           preferSourceFirst,
+          includeWindowHandles,
           appMode,
         });
       }
@@ -174,6 +177,7 @@ export default class InspectorDriver {
     skipRefresh,
     skipScreenshot,
     preferSourceFirst,
+    includeWindowHandles,
     appMode,
   }: ExecuteMethodParams): Promise<ExecuteMethodResult> {
     let cachedEl: CachedElement | undefined;
@@ -222,7 +226,9 @@ export default class InspectorDriver {
       }
     }
 
-    const refreshUpdate = skipRefresh ? {} : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst);
+    const refreshUpdate = skipRefresh
+      ? {}
+      : await this.handleRefresh(skipScreenshot, appMode, preferSourceFirst, includeWindowHandles);
 
     return {
       ...cachedEl,
@@ -235,6 +241,7 @@ export default class InspectorDriver {
     skipScreenshot?: boolean,
     appMode?: AppMode,
     preferSourceFirst?: boolean,
+    includeWindowHandles?: boolean,
   ): Promise<RefreshUpdate> {
     // Give the source/screenshot time to change
     await new Promise((resolve) => setTimeout(resolve, REFRESH_DELAY_MILLIS));
@@ -249,20 +256,50 @@ export default class InspectorDriver {
       : this.getScreenshotUpdate();
     const windowSizePromise = this.getWindowUpdate(platformName, automationName);
     const sourcePromise = earlySourcePromise ?? this.getSourceUpdate();
+    const isHybrid = appMode === APP_MODE.WEB_HYBRID;
+    const earlyWindowHandleUpdate = includeWindowHandles && !isHybrid ? this.getWindowHandlesUpdate() : undefined;
     const [screenshotUpdate, windowSizeUpdate, sourceUpdate] = await Promise.all([
       screenshotPromise,
       windowSizePromise,
       sourcePromise,
     ]);
     // only do context updates if user has selected web/hybrid mode (takes forever)
-    const contextUpdate: ContextUpdate =
-      appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
+    const contextUpdate: ContextUpdate = isHybrid ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
+    // Hybrid context discovery can temporarily change contexts. Start the window
+    // lookup after it restores the active context, without holding up the refresh.
+    const windowHandleUpdate =
+      earlyWindowHandleUpdate ?? (includeWindowHandles ? this.getWindowHandlesUpdate() : undefined);
     return {
       ...contextUpdate,
       ...sourceUpdate,
       ...screenshotUpdate,
       ...windowSizeUpdate,
+      ...(windowHandleUpdate && {windowHandleUpdate}),
     };
+  }
+
+  async getWindowHandlesUpdate() {
+    if (typeof this.driver.getWindowHandles !== 'function') {
+      return {unavailable: true, unsupported: true};
+    }
+
+    // The current handle is optional. Start both requests together, but only
+    // wait for the current handle if the driver returned a non-empty list.
+    const current = Promise.resolve()
+      .then(() => this.driver.getWindowHandle())
+      .catch(() => undefined);
+    try {
+      const handles = await this.driver.getWindowHandles();
+      if (!Array.isArray(handles)) {
+        return {unavailable: true};
+      }
+      return {handles, currentHandle: handles.length ? await current : undefined};
+    } catch (error) {
+      const unsupported = ['unknown command', 'unsupported operation', 'unknown method'].includes(
+        error instanceof Error ? error.name : '',
+      );
+      return {unavailable: true, unsupported};
+    }
   }
 
   async fetchElements({strategy, selector}: {strategy: string; selector: string}): Promise<FetchElementsResult> {

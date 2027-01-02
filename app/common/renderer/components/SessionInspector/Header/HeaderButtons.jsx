@@ -7,6 +7,7 @@ import DriverControlsGroup from './DriverControls/DriverControlsGroup.jsx';
 import GeneralControlsGroup from './GeneralControlsGroup.jsx';
 import SessionQuitControlsGroup from './SessionQuitControlsGroup.jsx';
 import SessionReloadButton from './SessionReloadButton.jsx';
+import WindowHandleControlsGroup from './WindowHandleControlsGroup.jsx';
 
 import styles from './Header.module.css';
 
@@ -27,6 +28,10 @@ const HeaderButtons = (props) => {
     toggleAutoSessionRestart,
     featureCaps,
     sessionSettings,
+    methodCallInProgress,
+    windowHandlePicker,
+    toggleWindowHandlePicker,
+    switchWebDriverWindow,
   } = props;
 
   return (
@@ -50,6 +55,12 @@ const HeaderButtons = (props) => {
           setContext={setContext}
           applyClientMethod={applyClientMethod}
           openLink={openLink}
+        />
+        <WindowHandleControlsGroup
+          windowHandlePicker={windowHandlePicker}
+          toggleWindowHandlePicker={toggleWindowHandlePicker}
+          switchWebDriverWindow={switchWebDriverWindow}
+          disabled={methodCallInProgress}
         />
         <GeneralControlsGroup {...props} />
         <SessionReloadButton
