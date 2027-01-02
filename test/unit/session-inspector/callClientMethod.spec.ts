@@ -1,14 +1,12 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {
-  FINDING_ELEMENT_IN_SOURCE,
-  FINDING_ELEMENT_IN_SOURCE_COMPLETED,
-  METHOD_CALL_DONE,
   applyClientMethod,
   callClientMethod,
   findLocatedElementInSource,
 } from '../../../app/common/renderer/actions/SessionInspector.js';
 import InspectorDriver from '../../../app/common/renderer/lib/appium/inspector-driver.js';
+import {inspectorActions} from '../../../app/common/renderer/reducers/SessionInspector.js';
 import type {SourceNode} from '../../../app/common/renderer/types/source.js';
 import {xmlToJSON} from '../../../app/common/renderer/utils/source-parsing.js';
 
@@ -51,14 +49,14 @@ describe('SessionInspector actions', function () {
       const {dispatch, getState} = setup(false, new Error('boom'));
       const result = await callClientMethod({methodName: 'getPageSource'})(dispatch, getState, undefined);
       expect(result).toBeUndefined();
-      expect(dispatch).toHaveBeenCalledWith({type: METHOD_CALL_DONE});
+      expect(dispatch).toHaveBeenCalledWith(inspectorActions.methodCallDone());
     });
 
     it('should resolve an empty result if auto restart is on and the error does not need a restart', async function () {
       const {dispatch, getState} = setup(true, new Error('boom'));
       const result = await callClientMethod({methodName: 'getPageSource'})(dispatch, getState, undefined);
       expect(result).toEqual({});
-      expect(dispatch).toHaveBeenCalledWith({type: METHOD_CALL_DONE});
+      expect(dispatch).toHaveBeenCalledWith(inspectorActions.methodCallDone());
     });
   });
 
@@ -81,8 +79,8 @@ describe('SessionInspector actions', function () {
       const {dispatch, getState} = setup(false, new Error('boom'));
       const action = findLocatedElementInSource(sourceJSON, sourceXML, bounds, 'elementId');
       await expect(action(dispatch, getState, undefined)).rejects.toThrow('The client method call failed');
-      expect(dispatch).toHaveBeenCalledWith({type: FINDING_ELEMENT_IN_SOURCE});
-      expect(dispatch).toHaveBeenLastCalledWith({type: FINDING_ELEMENT_IN_SOURCE_COMPLETED});
+      expect(dispatch).toHaveBeenCalledWith(inspectorActions.findingElementInSource());
+      expect(dispatch).toHaveBeenLastCalledWith(inspectorActions.findingElementInSourceCompleted());
     });
   });
 });
