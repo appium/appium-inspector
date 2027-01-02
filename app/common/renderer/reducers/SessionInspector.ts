@@ -448,6 +448,7 @@ const sessionInspectorSlice = createSlice({
   },
 });
 
+/** Action creators for the SessionInspector slice, dispatched by the thunks in `actions/SessionInspector.ts`. */
 export const inspectorActions = sessionInspectorSlice.actions;
 
 export default sessionInspectorSlice.reducer;
