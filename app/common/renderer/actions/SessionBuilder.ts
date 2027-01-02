@@ -25,6 +25,7 @@ import WDSessionStarter from '../lib/appium/session-starter.js';
 import type {VendorProperties} from '../lib/vendor/base.js';
 import {VENDOR_MAP} from '../lib/vendor/map.js';
 import {getSetting, loadSessionFileIfOpened, setSetting} from '../polyfills.js';
+import * as builderActions from '../reducers/SessionBuilder.js';
 import type {AppThunk} from '../store.js';
 import type {CapabilityEntry} from '../types/capabilities.js';
 import type {ParsedSessionFile, SessionBuilderState} from '../types/session-builder.js';
@@ -45,55 +46,7 @@ import {parseSessionFileContents} from '../utils/sessionfile-parsing.js';
 import {sanitizeUrlState} from '../utils/url-state.js';
 import {quitSession, setSessionDetails} from './SessionInspector.js';
 
-export const NEW_SESSION_REQUESTED = 'NEW_SESSION_REQUESTED';
-export const NEW_SESSION_LOADING = 'NEW_SESSION_LOADING';
-export const NEW_SESSION_DONE = 'NEW_SESSION_DONE';
 export const CHANGE_CAPABILITY = 'CHANGE_CAPABILITY';
-export const SAVE_SESSION_REQUESTED = 'SAVE_SESSION_REQUESTED';
-export const SAVE_SESSION_DONE = 'SAVE_SESSION_DONE';
-export const GET_SAVED_SESSIONS_REQUESTED = 'GET_SAVED_SESSIONS_REQUESTED';
-export const GET_SAVED_SESSIONS_DONE = 'GET_SAVED_SESSIONS_DONE';
-export const SET_CAPABILITY_PARAM = 'SET_CAPABILITY_PARAM';
-export const ADD_CAPABILITY = 'ADD_CAPABILITY';
-export const REMOVE_CAPABILITY = 'REMOVE_CAPABILITY';
-export const SWITCHED_TABS = 'SWITCHED_TABS';
-export const SET_CAPS_AND_SERVER = 'SET_CAPS_AND_SERVER';
-export const LOAD_CAPABILITY_TEMPLATE = 'LOAD_CAPABILITY_TEMPLATE';
-export const SAVE_AS_MODAL_REQUESTED = 'SAVE_AS_MODAL_REQUESTED';
-export const HIDE_SAVE_AS_MODAL_REQUESTED = 'HIDE_SAVE_AS_MODAL_REQUESTED';
-export const SET_SAVE_AS_TEXT = 'SET_SAVE_AS_TEXT';
-export const DELETE_SAVED_SESSION_REQUESTED = 'DELETE_SAVED_SESSION_REQUESTED';
-export const DELETE_SAVED_SESSION_DONE = 'DELETE_SAVED_SESSION_DONE';
-export const CHANGE_SERVER_TYPE = 'CHANGE_SERVER_TYPE';
-export const SET_SERVER_PARAM = 'SET_SERVER_PARAM';
-export const SET_SERVER = 'SET_SERVER';
-
-export const GET_SESSIONS_REQUESTED = 'GET_SESSIONS_REQUESTED';
-export const GET_SESSIONS_DONE = 'GET_SESSIONS_DONE';
-
-export const ENABLE_DESIRED_CAPS_NAME_EDITOR = 'ENABLE_DESIRED_CAPS_NAME_EDITOR';
-export const ABORT_DESIRED_CAPS_NAME_EDITOR = 'ABORT_DESIRED_CAPS_NAME_EDITOR';
-export const SAVE_DESIRED_CAPS_NAME = 'SAVE_DESIRED_CAPS_NAME';
-export const SET_DESIRED_CAPS_NAME = 'SET_DESIRED_CAPS_NAME';
-
-export const ENABLE_DESIRED_CAPS_EDITOR = 'ENABLE_DESIRED_CAPS_EDITOR';
-export const ABORT_DESIRED_CAPS_EDITOR = 'ABORT_DESIRED_CAPS_EDITOR';
-export const SAVE_RAW_DESIRED_CAPS = 'SAVE_RAW_DESIRED_CAPS';
-export const SET_RAW_DESIRED_CAPS = 'SET_RAW_DESIRED_CAPS';
-export const SHOW_DESIRED_CAPS_JSON_ERROR = 'SHOW_DESIRED_CAPS_JSON_ERROR';
-
-export const IS_ADDING_CLOUD_PROVIDER = 'IS_ADDING_CLOUD_PROVIDER';
-
-export const SET_PROVIDERS = 'SET_PROVIDERS';
-
-export const SET_ADD_VENDOR_PREFIXES = 'SET_ADD_VENDOR_PREFIXES';
-
-export const SET_CAPABILITY_NAME_ERROR = 'SET_CAPABILITY_NAME_ERROR';
-export const SET_STATE_FROM_URL = 'SET_STATE_FROM_URL';
-export const SET_STATE_FROM_FILE = 'SET_STATE_FROM_FILE';
-
-export const SESSION_UPLOAD_REQUESTED = 'SESSION_UPLOAD_REQUESTED';
-export const SESSION_UPLOAD_DONE = 'SESSION_UPLOAD_DONE';
 
 const CAPS_NEW_COMMAND = 'appium:newCommandTimeout';
 const CAPS_NATIVE_WEB_SCREENSHOT = 'appium:nativeWebScreenshot';
@@ -198,7 +151,7 @@ export function setCapsAndServer(
   name?: string | null,
 ): AppThunk {
   return (dispatch) => {
-    dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name});
+    dispatch(builderActions.setCapsAndServer({server, serverType, caps, uuid, name}));
   };
 }
 
@@ -214,10 +167,7 @@ export function loadCapabilityTemplate(templateId: string): AppThunk {
         name,
         value,
       }));
-      dispatch({
-        type: LOAD_CAPABILITY_TEMPLATE,
-        caps,
-      });
+      dispatch(builderActions.loadCapabilityTemplate({caps}));
     }
   };
 }
@@ -236,7 +186,7 @@ export function changeCapability(key: string, value: unknown): AppThunk {
  */
 export function addCapability(): AppThunk {
   return (dispatch) => {
-    dispatch({type: ADD_CAPABILITY});
+    dispatch(builderActions.addCapability());
   };
 }
 
@@ -245,7 +195,7 @@ export function addCapability(): AppThunk {
  */
 export function setCapabilityParam(id: string, name: string, value: unknown): AppThunk {
   return (dispatch) => {
-    dispatch({type: SET_CAPABILITY_PARAM, id, name, value});
+    dispatch(builderActions.setCapabilityParam({id, name, value}));
   };
 }
 
@@ -254,7 +204,7 @@ export function setCapabilityParam(id: string, name: string, value: unknown): Ap
  */
 export function removeCapability(id: string): AppThunk {
   return (dispatch) => {
-    dispatch({type: REMOVE_CAPABILITY, id});
+    dispatch(builderActions.removeCapability({id}));
   };
 }
 
@@ -276,7 +226,7 @@ export function newSession(
       setCapsAndServer(server, serverType, prefixedCaps, capsUUID, capsName)(dispatch, getState);
     }
 
-    dispatch({type: NEW_SESSION_REQUESTED});
+    dispatch(builderActions.newSessionRequested());
 
     let sessionCaps = prefixedCaps ? getCapsObject(prefixedCaps) : {};
     sessionCaps = addCustomCaps(sessionCaps);
@@ -291,7 +241,7 @@ export function newSession(
       return false;
     }
 
-    dispatch({type: NEW_SESSION_LOADING});
+    dispatch(builderActions.newSessionLoading());
 
     const {serverOpts, serverDetails} = buildServerConnection(vendorProperties);
 
@@ -311,7 +261,7 @@ export function newSession(
       showError(err, {secs: 0, url: serverDetails.serverUrl});
       return false;
     } finally {
-      dispatch({type: NEW_SESSION_DONE});
+      dispatch(builderActions.newSessionDone());
       // Save the current server settings
       await setSetting(SESSION_SERVER_PARAMS, session.server);
     }
@@ -358,11 +308,11 @@ export function saveSession(sessionParams: SaveSessionParams, checkDuplicateName
     if (checkDuplicateName) {
       const duplicateSessionNameExists = savedSessions.some((session) => session.name === name);
       if (duplicateSessionNameExists) {
-        dispatch({type: SET_CAPABILITY_NAME_ERROR});
+        dispatch(builderActions.setCapabilityNameError());
         return;
       }
     }
-    dispatch({type: SAVE_SESSION_REQUESTED});
+    dispatch(builderActions.saveSessionRequested());
 
     let uuid = foundUUID;
     if (!uuid) {
@@ -391,8 +341,8 @@ export function saveSession(sessionParams: SaveSessionParams, checkDuplicateName
     }
     await setSetting(SAVED_SESSIONS, savedSessions);
     await getSavedSessions()(dispatch, getState);
-    dispatch({type: SET_CAPS_AND_SERVER, server, serverType, caps, uuid, name});
-    dispatch({type: SAVE_SESSION_DONE});
+    dispatch(builderActions.setCapsAndServer({server, serverType, caps, uuid, name}));
+    dispatch(builderActions.saveSessionDone());
   };
 }
 
@@ -401,9 +351,9 @@ export function saveSession(sessionParams: SaveSessionParams, checkDuplicateName
  */
 export function getSavedSessions(): AppThunk<Promise<void>> {
   return async (dispatch) => {
-    dispatch({type: GET_SAVED_SESSIONS_REQUESTED});
+    dispatch(builderActions.getSavedSessionsRequested());
     let savedSessions = await getSetting(SAVED_SESSIONS);
-    dispatch({type: GET_SAVED_SESSIONS_DONE, savedSessions});
+    dispatch(builderActions.getSavedSessionsDone({savedSessions}));
   };
 }
 
@@ -412,7 +362,7 @@ export function getSavedSessions(): AppThunk<Promise<void>> {
  */
 export function switchTabs(key: SessionBuilderTab): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
-    dispatch({type: SWITCHED_TABS, key});
+    dispatch(builderActions.switchedTabs({key}));
     // if switching to Attach to Session tab, also retrieve the running sessions
     if (key === SESSION_BUILDER_TABS.ATTACH_TO_SESSION) {
       await getRunningSessions()(dispatch, getState);
@@ -425,7 +375,7 @@ export function switchTabs(key: SessionBuilderTab): AppThunk<Promise<void>> {
  */
 export function requestSaveAsModal(): AppThunk {
   return (dispatch) => {
-    dispatch({type: SAVE_AS_MODAL_REQUESTED});
+    dispatch(builderActions.saveAsModalRequested());
   };
 }
 
@@ -434,7 +384,7 @@ export function requestSaveAsModal(): AppThunk {
  */
 export function hideSaveAsModal(): AppThunk {
   return (dispatch) => {
-    dispatch({type: HIDE_SAVE_AS_MODAL_REQUESTED});
+    dispatch(builderActions.hideSaveAsModalRequested());
   };
 }
 
@@ -443,7 +393,7 @@ export function hideSaveAsModal(): AppThunk {
  */
 export function setSaveAsText(saveAsText: string): AppThunk {
   return (dispatch) => {
-    dispatch({type: SET_SAVE_AS_TEXT, saveAsText});
+    dispatch(builderActions.setSaveAsText({saveAsText}));
   };
 }
 
@@ -452,12 +402,12 @@ export function setSaveAsText(saveAsText: string): AppThunk {
  */
 export function deleteSavedSession(uuid: string): AppThunk<Promise<void>> {
   return async (dispatch) => {
-    dispatch({type: DELETE_SAVED_SESSION_REQUESTED, uuid});
+    dispatch(builderActions.deleteSavedSessionRequested());
     let savedSessions = await getSetting(SAVED_SESSIONS);
     let newSessions = savedSessions.filter((session) => session.uuid !== uuid);
     await setSetting(SAVED_SESSIONS, newSessions);
-    dispatch({type: DELETE_SAVED_SESSION_DONE});
-    dispatch({type: GET_SAVED_SESSIONS_DONE, savedSessions: newSessions});
+    dispatch(builderActions.deleteSavedSessionDone());
+    dispatch(builderActions.getSavedSessionsDone({savedSessions: newSessions}));
   };
 }
 
@@ -467,7 +417,7 @@ export function deleteSavedSession(uuid: string): AppThunk<Promise<void>> {
 export function changeServerType(serverType: ServerType): AppThunk<Promise<void>> {
   return async (dispatch) => {
     await setSetting(SESSION_SERVER_TYPE, serverType);
-    dispatch({type: CHANGE_SERVER_TYPE, serverType});
+    dispatch(builderActions.changeServerType({serverType}));
   };
 }
 
@@ -478,7 +428,7 @@ export function setServerParam(name: string, value: unknown, serverType?: Server
   return async (dispatch, getState) => {
     serverType = serverType || getState().builder.serverType;
     await setSetting(SESSION_SERVER_TYPE, serverType);
-    dispatch({type: SET_SERVER_PARAM, serverType, name, value});
+    dispatch(builderActions.setServerParam({serverType, name, value}));
   };
 }
 
@@ -492,31 +442,35 @@ export function setLocalServerParams(): AppThunk<Promise<void>> {
     // Get saved server args from settings and set local server settings to it. If there are no saved args, set local
     // host and port to undefined
     if (serverArgs) {
-      dispatch({
-        type: SET_SERVER_PARAM,
-        serverType: SERVER_TYPES.LOCAL,
-        name: 'port',
-        value: serverArgs.port,
-      });
-      dispatch({
-        type: SET_SERVER_PARAM,
-        serverType: SERVER_TYPES.LOCAL,
-        name: 'hostname',
-        value: 'localhost',
-      });
+      dispatch(
+        builderActions.setServerParam({
+          serverType: SERVER_TYPES.LOCAL,
+          name: 'port',
+          value: serverArgs.port,
+        }),
+      );
+      dispatch(
+        builderActions.setServerParam({
+          serverType: SERVER_TYPES.LOCAL,
+          name: 'hostname',
+          value: 'localhost',
+        }),
+      );
     } else {
-      dispatch({
-        type: SET_SERVER_PARAM,
-        serverType: SERVER_TYPES.LOCAL,
-        name: 'port',
-        value: undefined,
-      });
-      dispatch({
-        type: SET_SERVER_PARAM,
-        serverType: SERVER_TYPES.LOCAL,
-        name: 'hostname',
-        value: undefined,
-      });
+      dispatch(
+        builderActions.setServerParam({
+          serverType: SERVER_TYPES.LOCAL,
+          name: 'port',
+          value: undefined,
+        }),
+      );
+      dispatch(
+        builderActions.setServerParam({
+          serverType: SERVER_TYPES.LOCAL,
+          name: 'hostname',
+          value: undefined,
+        }),
+      );
       if (getState().builder.serverType === 'local') {
         const action = changeServerType('remote');
         await action(dispatch, getState);
@@ -541,7 +495,7 @@ export function setSavedServerParams(): AppThunk<Promise<void>> {
       if (serverType && Object.values(SERVER_TYPES).includes(serverType) && !currentProviders.includes(serverType)) {
         serverType = SERVER_TYPES.REMOTE;
       }
-      dispatch({type: SET_SERVER, server, serverType});
+      dispatch(builderActions.setServer({server, serverType}));
     }
   };
 }
@@ -563,7 +517,7 @@ export function initFromSessionFile(): AppThunk<Promise<void>> {
     }
     const sessionJSON = parseAndValidateSessionFileString(sessionFileString);
     if (sessionJSON) {
-      dispatch({type: SET_STATE_FROM_FILE, sessionJSON});
+      dispatch(builderActions.setStateFromFile({sessionJSON}));
       await switchTabs(SESSION_BUILDER_TABS.CAPS_BUILDER)(dispatch, getState);
     } else {
       notification.error({
@@ -581,7 +535,7 @@ export function initFromSessionFile(): AppThunk<Promise<void>> {
  */
 export function importSessionFiles(fileList: File[]): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
-    dispatch({type: SESSION_UPLOAD_REQUESTED});
+    dispatch(builderActions.sessionUploadRequested());
     const sessions = await readTextFromUploadedFiles(fileList);
     const invalidSessionFiles: string[] = [];
     const parsedSessions: ParsedSessionFile[] = [];
@@ -602,7 +556,7 @@ export function importSessionFiles(fileList: File[]): AppThunk<Promise<void>> {
     for (const parsedSession of parsedSessions) {
       await saveSession(parsedSession)(dispatch, getState);
     }
-    dispatch({type: SESSION_UPLOAD_DONE});
+    dispatch(builderActions.sessionUploadDone());
 
     if (!isEmpty(invalidSessionFiles)) {
       notification.error({
@@ -680,15 +634,15 @@ export function getRunningSessions(): AppThunk<Promise<void>> {
       return;
     }
 
-    dispatch({type: GET_SESSIONS_REQUESTED});
+    dispatch(builderActions.getSessionsRequested());
     if (avoidServerTypes.includes(serverType)) {
-      dispatch({type: GET_SESSIONS_DONE});
+      dispatch(builderActions.getSessionsDone({}));
       return;
     }
 
     if (serverType === SERVER_TYPES.TESTMUAI) {
       const sessions = await fetchTestMuAISessions(host, headers);
-      dispatch({type: GET_SESSIONS_DONE, sessions});
+      dispatch(builderActions.getSessionsDone({sessions}));
       return;
     }
 
@@ -696,26 +650,26 @@ export function getRunningSessions(): AppThunk<Promise<void>> {
     const adjPath = path.endsWith('/') ? path : `${path}/`;
     const baseUrl = `${protocol}://${host}:${port}${adjPath}`;
     const sessions = await fetchAllSessions(baseUrl, headers);
-    dispatch({type: GET_SESSIONS_DONE, sessions});
+    dispatch(builderActions.getSessionsDone({sessions}));
   };
 }
 
 export function startDesiredCapsNameEditor(): AppThunk {
   return (dispatch) => {
-    dispatch({type: ENABLE_DESIRED_CAPS_NAME_EDITOR});
+    dispatch(builderActions.enableDesiredCapsNameEditor());
   };
 }
 
 export function abortDesiredCapsNameEditor(): AppThunk {
   return (dispatch) => {
-    dispatch({type: ABORT_DESIRED_CAPS_NAME_EDITOR});
+    dispatch(builderActions.abortDesiredCapsNameEditor());
   };
 }
 
 export function saveDesiredCapsName(): AppThunk<Promise<void>> {
   return async (dispatch, getState) => {
     const {server, serverType, caps, capsUUID, desiredCapsName} = getState().builder;
-    dispatch({type: SAVE_DESIRED_CAPS_NAME, name: desiredCapsName});
+    dispatch(builderActions.saveDesiredCapsName({name: desiredCapsName}));
     await saveSession({server, serverType, caps, name: desiredCapsName as string, uuid: capsUUID}, true)(
       dispatch,
       getState,
@@ -725,19 +679,19 @@ export function saveDesiredCapsName(): AppThunk<Promise<void>> {
 
 export function setDesiredCapsName(desiredCapsName: string): AppThunk {
   return (dispatch) => {
-    dispatch({type: SET_DESIRED_CAPS_NAME, desiredCapsName});
+    dispatch(builderActions.setDesiredCapsName({desiredCapsName}));
   };
 }
 
 export function startDesiredCapsEditor(): AppThunk {
   return (dispatch) => {
-    dispatch({type: ENABLE_DESIRED_CAPS_EDITOR});
+    dispatch(builderActions.enableDesiredCapsEditor());
   };
 }
 
 export function abortDesiredCapsEditor(): AppThunk {
   return (dispatch) => {
-    dispatch({type: ABORT_DESIRED_CAPS_EDITOR});
+    dispatch(builderActions.abortDesiredCapsEditor());
   };
 }
 
@@ -779,9 +733,9 @@ export function saveRawDesiredCaps(currentCapsArray: CapabilityEntry[], rawDesir
           JSON.stringify(getCapValue(currentCap)) === newCap.value;
         return isSameObject ? {...newCap, value: currentCap.value} : newCap;
       });
-      dispatch({type: SAVE_RAW_DESIRED_CAPS, caps: newCapsArray});
+      dispatch(builderActions.saveRawDesiredCaps({caps: newCapsArray}));
     } catch (e) {
-      dispatch({type: SHOW_DESIRED_CAPS_JSON_ERROR, message: e.message});
+      dispatch(builderActions.showDesiredCapsJsonError({message: e.message}));
     }
   };
 }
@@ -799,19 +753,19 @@ export function setRawDesiredCaps(rawDesiredCaps: string): AppThunk {
         invalidCapsJsonReason = e.message;
       }
     }
-    dispatch({type: SET_RAW_DESIRED_CAPS, rawDesiredCaps, isValidCapsJson, invalidCapsJsonReason});
+    dispatch(builderActions.setRawDesiredCaps({rawDesiredCaps, isValidCapsJson, invalidCapsJsonReason}));
   };
 }
 
 export function addCloudProvider(): AppThunk {
   return (dispatch) => {
-    dispatch({type: IS_ADDING_CLOUD_PROVIDER, isAddingProvider: true});
+    dispatch(builderActions.isAddingCloudProvider({isAddingProvider: true}));
   };
 }
 
 export function stopAddCloudProvider(): AppThunk {
   return (dispatch) => {
-    dispatch({type: IS_ADDING_CLOUD_PROVIDER, isAddingProvider: false});
+    dispatch(builderActions.isAddingCloudProvider({isAddingProvider: false}));
   };
 }
 
@@ -820,7 +774,7 @@ export function addVisibleProvider(provider: ServerType): AppThunk<Promise<void>
     let currentProviders = getState().builder.visibleProviders;
     const providers = [...new Set([...currentProviders, provider])];
     await setSetting(VISIBLE_PROVIDERS, providers);
-    dispatch({type: SET_PROVIDERS, providers});
+    dispatch(builderActions.setProviders({providers}));
   };
 }
 
@@ -833,14 +787,14 @@ export function removeVisibleProvider(provider: ServerType): AppThunk<Promise<vo
     }
     const providers = visibleProviders.filter((p) => p !== provider);
     await setSetting(VISIBLE_PROVIDERS, providers);
-    dispatch({type: SET_PROVIDERS, providers});
+    dispatch(builderActions.setProviders({providers}));
   };
 }
 
 export function setVisibleProviders(): AppThunk<Promise<void>> {
   return async (dispatch) => {
     const providers = await getSetting(VISIBLE_PROVIDERS);
-    dispatch({type: SET_PROVIDERS, providers});
+    dispatch(builderActions.setProviders({providers}));
   };
 }
 
@@ -860,7 +814,7 @@ export function bindWindowClose(): AppThunk {
 
 export function setAddVendorPrefixes(addVendorPrefixes: boolean): AppThunk {
   return (dispatch) => {
-    dispatch({type: SET_ADD_VENDOR_PREFIXES, addVendorPrefixes});
+    dispatch(builderActions.setAddVendorPrefixes({addVendorPrefixes}));
   };
 }
 
@@ -920,7 +874,7 @@ export function initFromQueryString(
         if (dropped.length) {
           log.warn(`Ignored state from URL that a link may not set: ${dropped.join(', ')}`);
         }
-        dispatch({type: SET_STATE_FROM_URL, state});
+        dispatch(builderActions.setStateFromUrl({state}));
         isStateFromUrl = true;
       }
     }

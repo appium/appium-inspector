@@ -1,51 +1,15 @@
-import {
-  ABORT_DESIRED_CAPS_EDITOR,
-  ABORT_DESIRED_CAPS_NAME_EDITOR,
-  ADD_CAPABILITY,
-  CHANGE_SERVER_TYPE,
-  DELETE_SAVED_SESSION_DONE,
-  DELETE_SAVED_SESSION_REQUESTED,
-  ENABLE_DESIRED_CAPS_EDITOR,
-  ENABLE_DESIRED_CAPS_NAME_EDITOR,
-  GET_SAVED_SESSIONS_DONE,
-  GET_SAVED_SESSIONS_REQUESTED,
-  GET_SESSIONS_DONE,
-  GET_SESSIONS_REQUESTED,
-  HIDE_SAVE_AS_MODAL_REQUESTED,
-  IS_ADDING_CLOUD_PROVIDER,
-  LOAD_CAPABILITY_TEMPLATE,
-  NEW_SESSION_DONE,
-  NEW_SESSION_LOADING,
-  NEW_SESSION_REQUESTED,
-  REMOVE_CAPABILITY,
-  SAVE_AS_MODAL_REQUESTED,
-  SAVE_DESIRED_CAPS_NAME,
-  SAVE_RAW_DESIRED_CAPS,
-  SAVE_SESSION_DONE,
-  SAVE_SESSION_REQUESTED,
-  SESSION_UPLOAD_DONE,
-  SESSION_UPLOAD_REQUESTED,
-  SET_ADD_VENDOR_PREFIXES,
-  SET_CAPABILITY_NAME_ERROR,
-  SET_CAPABILITY_PARAM,
-  SET_CAPS_AND_SERVER,
-  SET_DESIRED_CAPS_NAME,
-  SET_PROVIDERS,
-  SET_RAW_DESIRED_CAPS,
-  SET_SAVE_AS_TEXT,
-  SET_SERVER,
-  SET_SERVER_PARAM,
-  SET_STATE_FROM_FILE,
-  SET_STATE_FROM_URL,
-  SHOW_DESIRED_CAPS_JSON_ERROR,
-  SWITCHED_TABS,
-} from '../actions/SessionBuilder.js';
+import {createSlice} from '@reduxjs/toolkit';
+import type {PayloadAction} from '@reduxjs/toolkit';
+
 import {SERVER_TYPES, SESSION_BUILDER_TABS} from '../constants/session-builder.js';
-import type {ServerType} from '../constants/session-builder.js';
-import type {SessionBuilderAction, SessionBuilderState} from '../types/session-builder.js';
-import type {SessionServer} from '../types/session.js';
+import type {ServerType, SessionBuilderTab} from '../constants/session-builder.js';
+import type {CapabilityEntry} from '../types/capabilities.js';
+import type {ParsedSessionFile, SessionBuilderState} from '../types/session-builder.js';
+import type {SavedSession, SessionServer} from '../types/session.js';
+import type {RunningSession} from '../utils/attaching-to-session.js';
 import {isPlainObject, omit} from '../utils/common.js';
 import {getCapValue, getRandomId, withTextValue} from '../utils/other.js';
+import type {UrlState} from '../utils/url-state.js';
 
 const visibleProviders: ServerType[] = []; // Pull this from the VISIBLE_PROVIDERS setting
 
@@ -85,368 +49,332 @@ const INITIAL_STATE: SessionBuilderState = {
   isUploadingSessionFiles: false,
 };
 
-export default function builder(state = INITIAL_STATE, action: SessionBuilderAction): SessionBuilderState {
-  switch (action.type) {
-    case NEW_SESSION_REQUESTED:
-      return {
-        ...state,
-        newSessionRequested: true,
+const sessionBuilderSlice = createSlice({
+  name: 'builder',
+  initialState: INITIAL_STATE,
+  reducers: {
+    newSessionRequested(state) {
+      state.newSessionRequested = true;
+    },
+
+    newSessionLoading(state) {
+      state.newSessionLoading = true;
+      delete state.newSessionRequested;
+    },
+
+    newSessionDone(state) {
+      delete state.newSessionLoading;
+    },
+
+    addCapability(state) {
+      state.caps.push({id: getRandomId(), type: 'text', enabled: true});
+    },
+
+    removeCapability(state, action: PayloadAction<{id: string}>) {
+      state.caps = state.caps.filter((cap) => cap.id !== action.payload.id);
+      state.isCapsDirty = true;
+    },
+
+    setCapabilityParam(state, action: PayloadAction<{id: string; name: string; value: unknown}>) {
+      const {id, name, value} = action.payload;
+      state.isCapsDirty = true;
+      const cap = state.caps.find((entry) => entry.id === id);
+      if (cap) {
+        (cap as Record<string, unknown>)[name] = value;
+      }
+    },
+
+    setCapsAndServer(
+      state,
+      action: PayloadAction<{
+        server: SessionServer;
+        serverType: ServerType;
+        caps: CapabilityEntry[];
+        uuid?: string | null;
+        name?: string | null;
+      }>,
+    ) {
+      const {server: nextServer, serverType, caps, uuid, name} = action.payload;
+      state.server = {...state.server, ...nextServer};
+      state.serverType = serverType;
+      state.caps = caps.map((cap) => ({
+        id: getRandomId(),
+        enabled: true,
+        ...withTextValue(cap),
+      }));
+      state.capsUUID = uuid;
+      state.capsName = name;
+      if (serverType !== SERVER_TYPES.REMOTE && !state.visibleProviders.includes(serverType)) {
+        state.visibleProviders.push(serverType);
+      }
+      delete state.isCapsDirty;
+    },
+
+    loadCapabilityTemplate(state, action: PayloadAction<{caps: CapabilityEntry[]}>) {
+      state.caps = action.payload.caps;
+      state.isCapsDirty = true;
+      state.isEditingDesiredCaps = false;
+      state.rawDesiredCaps = null;
+      state.isValidCapsJson = true;
+      state.isValidatingCapsJson = false;
+      state.invalidCapsJsonReason = null;
+    },
+
+    saveSessionRequested(state) {
+      state.saveSessionRequested = true;
+      delete state.showSaveAsModal;
+    },
+
+    saveSessionDone(state) {
+      state.isEditingDesiredCapsName = false;
+      state.isDuplicateCapsName = false;
+      delete state.saveSessionRequested;
+      delete state.saveAsText;
+    },
+
+    getSavedSessionsRequested(state) {
+      state.getSavedSessionsRequested = true;
+    },
+
+    getSavedSessionsDone(state, action: PayloadAction<{savedSessions: SavedSession[] | null}>) {
+      state.savedSessions = action.payload.savedSessions || [];
+      delete state.getSavedSessionsRequested;
+    },
+
+    deleteSavedSessionRequested(state) {
+      state.deletingSession = true;
+    },
+
+    deleteSavedSessionDone(state) {
+      state.deletingSession = false;
+      state.capsUUID = null;
+      state.capsName = null;
+    },
+
+    switchedTabs(state, action: PayloadAction<{key: SessionBuilderTab}>) {
+      state.tabKey = action.payload.key;
+    },
+
+    saveAsModalRequested(state) {
+      state.showSaveAsModal = true;
+    },
+
+    hideSaveAsModalRequested(state) {
+      state.isDuplicateCapsName = false;
+      delete state.saveAsText;
+      delete state.showSaveAsModal;
+    },
+
+    setSaveAsText(state, action: PayloadAction<{saveAsText: string}>) {
+      state.saveAsText = action.payload.saveAsText;
+    },
+
+    changeServerType(state, action: PayloadAction<{serverType: ServerType}>) {
+      state.serverType = action.payload.serverType;
+    },
+
+    setServerParam(state, action: PayloadAction<{serverType: ServerType; name: string; value: unknown}>) {
+      const {serverType, name, value} = action.payload;
+      state.server[serverType] = {
+        ...state.server[serverType],
+        [name]: value,
       };
+      state.isCapsDirty = true;
+    },
 
-    case NEW_SESSION_LOADING:
-      return omit(
-        {
-          ...state,
-          newSessionLoading: true,
-        },
-        'newSessionRequested',
-      );
+    setServer(state, action: PayloadAction<{server: SessionServer; serverType: ServerType | null}>) {
+      const {server: newServerState, serverType} = action.payload;
+      for (const serverName of Object.keys(state.server) as ServerType[]) {
+        state.server[serverName] = {
+          ...state.server[serverName],
+          ...newServerState[serverName],
+        };
+      }
+      state.serverType = serverType || SERVER_TYPES.LOCAL;
+    },
 
-    case NEW_SESSION_DONE:
-      return omit(state, 'newSessionLoading');
+    getSessionsRequested(state) {
+      state.gettingSessions = true;
+    },
 
-    case ADD_CAPABILITY:
-      return {
-        ...state,
-        caps: [...state.caps, {id: getRandomId(), type: 'text', enabled: true}],
-      };
+    getSessionsDone(state, action: PayloadAction<{sessions?: RunningSession[]}>) {
+      const {sessions} = action.payload;
+      state.gettingSessions = false;
+      if (!sessions) {
+        state.attachSessId = null;
+      }
+      state.runningAppiumSessions = sessions || [];
+    },
 
-    case REMOVE_CAPABILITY:
-      return {
-        ...state,
-        caps: state.caps.filter((cap) => cap.id !== action.id),
-        isCapsDirty: true,
-      };
+    enableDesiredCapsNameEditor(state) {
+      state.isEditingDesiredCapsName = true;
+      state.desiredCapsName = state.capsName;
+    },
 
-    case SET_CAPABILITY_PARAM:
-      return {
-        ...state,
-        isCapsDirty: true,
-        caps: state.caps.map((cap) =>
-          cap.id !== action.id
-            ? cap
-            : {
-                ...cap,
-                [action.name]: action.value,
-              },
+    abortDesiredCapsNameEditor(state) {
+      state.isEditingDesiredCapsName = false;
+      state.isDuplicateCapsName = false;
+      state.desiredCapsName = null;
+    },
+
+    saveDesiredCapsName(state, action: PayloadAction<{name: string | null | undefined}>) {
+      state.capsName = action.payload.name;
+    },
+
+    setDesiredCapsName(state, action: PayloadAction<{desiredCapsName: string}>) {
+      state.desiredCapsName = action.payload.desiredCapsName;
+    },
+
+    enableDesiredCapsEditor(state) {
+      state.isEditingDesiredCaps = true;
+      state.rawDesiredCaps = JSON.stringify(
+        // Translate the caps definition to a proper capabilities JS Object
+        state.caps.reduce(
+          (result, obj) => ({
+            ...result,
+            [String(obj.name)]: getCapValue(obj),
+          }),
+          {},
         ),
-      };
-
-    case SET_CAPS_AND_SERVER:
-      return omit(
-        {
-          ...state,
-          server: {...state.server, ...action.server},
-          serverType: action.serverType,
-          caps: action.caps.map((cap) => ({
-            id: getRandomId(),
-            enabled: true,
-            ...withTextValue(cap),
-          })),
-          capsUUID: action.uuid,
-          capsName: action.name,
-          visibleProviders:
-            action.serverType !== SERVER_TYPES.REMOTE
-              ? [...new Set([...state.visibleProviders, action.serverType])]
-              : state.visibleProviders,
-        },
-        'isCapsDirty',
+        null,
+        2,
       );
+      state.isValidCapsJson = true;
+      state.isValidatingCapsJson = false; // Don't start validating JSON until the user has attempted to save the JSON
+    },
 
-    case LOAD_CAPABILITY_TEMPLATE:
-      return {
-        ...state,
-        caps: action.caps,
-        isCapsDirty: true,
-        isEditingDesiredCaps: false,
-        rawDesiredCaps: null,
-        isValidCapsJson: true,
-        isValidatingCapsJson: false,
-        invalidCapsJsonReason: null,
-      };
+    abortDesiredCapsEditor(state) {
+      state.isEditingDesiredCaps = false;
+      state.rawDesiredCaps = null;
+    },
 
-    case SAVE_SESSION_REQUESTED:
-      return omit(
-        {
-          ...state,
-          saveSessionRequested: true,
-        },
-        'showSaveAsModal',
-      );
+    saveRawDesiredCaps(state, action: PayloadAction<{caps: CapabilityEntry[]}>) {
+      state.isEditingDesiredCaps = false;
+      state.caps = action.payload.caps;
+      state.isCapsDirty = true;
+    },
 
-    case SAVE_SESSION_DONE:
-      return omit(
-        {
-          ...state,
-          isEditingDesiredCapsName: false,
-          isDuplicateCapsName: false,
-        },
-        ['saveSessionRequested', 'saveAsText'],
-      );
+    showDesiredCapsJsonError(state, action: PayloadAction<{message: string}>) {
+      state.invalidCapsJsonReason = action.payload.message;
+      state.isValidCapsJson = false;
+      state.isValidatingCapsJson = true;
+    },
 
-    case GET_SAVED_SESSIONS_REQUESTED:
-      return {
-        ...state,
-        getSavedSessionsRequested: true,
-      };
+    setRawDesiredCaps(
+      state,
+      action: PayloadAction<{
+        rawDesiredCaps: string;
+        isValidCapsJson: boolean;
+        invalidCapsJsonReason?: string;
+      }>,
+    ) {
+      state.rawDesiredCaps = action.payload.rawDesiredCaps;
+      state.isValidCapsJson = action.payload.isValidCapsJson;
+      state.invalidCapsJsonReason = action.payload.invalidCapsJsonReason;
+    },
 
-    case GET_SAVED_SESSIONS_DONE:
-      return omit(
-        {
-          ...state,
-          savedSessions: action.savedSessions || [],
-        },
-        'getSavedSessionsRequested',
-      );
+    isAddingCloudProvider(state, action: PayloadAction<{isAddingProvider: boolean}>) {
+      state.isAddingCloudProvider = action.payload.isAddingProvider;
+    },
 
-    case DELETE_SAVED_SESSION_REQUESTED:
-      return {
-        ...state,
-        deletingSession: true,
-      };
+    setProviders(state, action: PayloadAction<{providers: ServerType[] | null}>) {
+      state.visibleProviders = action.payload.providers || [];
+    },
 
-    case DELETE_SAVED_SESSION_DONE:
-      return {
-        ...state,
-        deletingSession: false,
-        capsUUID: null,
-        capsName: null,
-      };
+    setAddVendorPrefixes(state, action: PayloadAction<{addVendorPrefixes: boolean}>) {
+      state.addVendorPrefixes = action.payload.addVendorPrefixes;
+    },
 
-    case SWITCHED_TABS:
-      return {
-        ...state,
-        tabKey: action.key,
-      };
-
-    case SAVE_AS_MODAL_REQUESTED:
-      return {
-        ...state,
-        showSaveAsModal: true,
-      };
-
-    case HIDE_SAVE_AS_MODAL_REQUESTED:
-      return omit(
-        {
-          ...state,
-          isDuplicateCapsName: false,
-        },
-        ['saveAsText', 'showSaveAsModal'],
-      );
-
-    case SET_SAVE_AS_TEXT:
-      return {
-        ...state,
-        saveAsText: action.saveAsText,
-      };
-
-    case CHANGE_SERVER_TYPE:
-      return {
-        ...state,
-        serverType: action.serverType,
-      };
-
-    case SET_SERVER_PARAM:
-      return {
-        ...state,
-        server: {
-          ...state.server,
-          [action.serverType]: {
-            ...state.server[action.serverType],
-            [action.name]: action.value,
-          },
-        },
-        isCapsDirty: true,
-      };
-
-    case SET_SERVER:
-      return {
-        ...state,
-        server: {
-          ...(function extendCurrentServerStateWithNewServerState(
-            currentServerState: SessionServer,
-            newServerState: SessionServer,
-          ) {
-            // Copy current server state and extend it with new server state
-            const nextServerState: SessionServer = structuredClone(currentServerState || {});
-
-            // Extend each server (sauce, remote, kobiton, etc...)
-            for (const serverName of Object.keys(nextServerState) as ServerType[]) {
-              nextServerState[serverName] = {
-                ...nextServerState[serverName],
-                ...newServerState[serverName],
-              };
-            }
-            return nextServerState;
-          })(state.server, action.server),
-        },
-        serverType: action.serverType || SERVER_TYPES.LOCAL,
-      };
-
-    case GET_SESSIONS_REQUESTED:
-      return {
-        ...state,
-        gettingSessions: true,
-      };
-
-    case GET_SESSIONS_DONE: {
-      return {
-        ...state,
-        gettingSessions: false,
-        attachSessId: action.sessions ? state.attachSessId : null,
-        runningAppiumSessions: action.sessions || [],
-      };
-    }
-
-    case ENABLE_DESIRED_CAPS_NAME_EDITOR:
-      return {
-        ...state,
-        isEditingDesiredCapsName: true,
-        desiredCapsName: state.capsName,
-      };
-
-    case ABORT_DESIRED_CAPS_NAME_EDITOR:
-      return {
-        ...state,
-        isEditingDesiredCapsName: false,
-        isDuplicateCapsName: false,
-        desiredCapsName: null,
-      };
-
-    case SAVE_DESIRED_CAPS_NAME:
-      return {
-        ...state,
-        capsName: action.name,
-      };
-
-    case SET_DESIRED_CAPS_NAME:
-      return {
-        ...state,
-        desiredCapsName: action.desiredCapsName,
-      };
-
-    case ENABLE_DESIRED_CAPS_EDITOR:
-      return {
-        ...state,
-        isEditingDesiredCaps: true,
-        rawDesiredCaps: JSON.stringify(
-          // Translate the caps definition to a proper capabilities JS Object
-          state.caps.reduce(
-            (result, obj) => ({
-              ...result,
-              [String(obj.name)]: getCapValue(obj),
-            }),
-            {},
-          ),
-          null,
-          2,
-        ),
-        isValidCapsJson: true,
-        isValidatingCapsJson: false, // Don't start validating JSON until the user has attempted to save the JSON
-      };
-
-    case ABORT_DESIRED_CAPS_EDITOR:
-      return {
-        ...state,
-        isEditingDesiredCaps: false,
-        rawDesiredCaps: null,
-      };
-
-    case SAVE_RAW_DESIRED_CAPS:
-      return {
-        ...state,
-        isEditingDesiredCaps: false,
-        caps: action.caps,
-        isCapsDirty: true,
-      };
-
-    case SHOW_DESIRED_CAPS_JSON_ERROR:
-      return {
-        ...state,
-        invalidCapsJsonReason: action.message,
-        isValidCapsJson: false,
-        isValidatingCapsJson: true,
-      };
-
-    case SET_RAW_DESIRED_CAPS:
-      return {
-        ...state,
-        rawDesiredCaps: action.rawDesiredCaps,
-        isValidCapsJson: action.isValidCapsJson,
-        invalidCapsJsonReason: action.invalidCapsJsonReason,
-      };
-
-    case IS_ADDING_CLOUD_PROVIDER:
-      return {
-        ...state,
-        isAddingCloudProvider: action.isAddingProvider,
-      };
-
-    case SET_PROVIDERS:
-      return {
-        ...state,
-        visibleProviders: action.providers || [],
-      };
-
-    case SET_ADD_VENDOR_PREFIXES:
-      return {
-        ...state,
-        addVendorPrefixes: action.addVendorPrefixes,
-      };
-
-    case SET_STATE_FROM_URL:
+    setStateFromUrl(state, action: PayloadAction<{state: UrlState}>) {
+      const incomingState = action.payload.state;
       // The (sanitized) state from a link replaces the saved server state instead of merging into
       // it, so a session started from the link only uses the server the link itself describes and
       // never inherits saved cloud credentials
       return {
         ...state,
-        ...omit(action.state, ['server']),
-        ...(action.state.caps && {caps: action.state.caps.map(withTextValue)}),
-        server: mergeServerState(INITIAL_STATE.server, action.state.server || {}),
-        serverType: action.state.serverType || INITIAL_STATE.serverType,
+        ...omit(incomingState, ['server']),
+        ...(incomingState.caps && {caps: incomingState.caps.map(withTextValue)}),
+        server: mergeServerState(INITIAL_STATE.server, incomingState.server || {}),
+        serverType: incomingState.serverType || INITIAL_STATE.serverType,
       };
+    },
 
-    case SET_CAPABILITY_NAME_ERROR:
-      return {
-        ...state,
-        isDuplicateCapsName: true,
+    setCapabilityNameError(state) {
+      state.isDuplicateCapsName = true;
+    },
+
+    setStateFromFile(state, action: PayloadAction<{sessionJSON: ParsedSessionFile}>) {
+      const {sessionJSON} = action.payload;
+      // caps will always be defined as per parseSessionFileContents
+      state.caps = sessionJSON.caps.map((cap) => ({
+        id: getRandomId(),
+        enabled: true,
+        ...withTextValue(cap),
+      }));
+      // reset capsName since we now have an unnamed session
+      state.capsName = null;
+      state.server = {
+        ...state.server,
+        ...sessionJSON.server,
       };
+      state.serverType = sessionJSON.serverType;
+      state.visibleProviders = [...new Set([...state.visibleProviders, ...(sessionJSON.visibleProviders || [])])];
+    },
 
-    case SET_STATE_FROM_FILE:
-      return {
-        ...state,
-        // caps will always be defined as per parseSessionFileContents
-        caps: action.sessionJSON.caps.map((cap) => ({
-          id: getRandomId(),
-          enabled: true,
-          ...withTextValue(cap),
-        })),
-        // reset capsName since we now have an unnamed session
-        capsName: null,
-        server: {
-          ...state.server,
-          ...action.sessionJSON.server,
-        },
-        serverType: action.sessionJSON.serverType,
-        visibleProviders: [...new Set([...state.visibleProviders, ...(action.sessionJSON.visibleProviders || [])])],
-      };
+    sessionUploadRequested(state) {
+      state.isUploadingSessionFiles = true;
+    },
 
-    case SESSION_UPLOAD_REQUESTED:
-      return {
-        ...state,
-        isUploadingSessionFiles: true,
-      };
+    sessionUploadDone(state) {
+      state.isUploadingSessionFiles = false;
+    },
+  },
+});
 
-    case SESSION_UPLOAD_DONE:
-      return {
-        ...state,
-        isUploadingSessionFiles: false,
-      };
+export const {
+  newSessionRequested,
+  newSessionLoading,
+  newSessionDone,
+  addCapability,
+  removeCapability,
+  setCapabilityParam,
+  setCapsAndServer,
+  loadCapabilityTemplate,
+  saveSessionRequested,
+  saveSessionDone,
+  getSavedSessionsRequested,
+  getSavedSessionsDone,
+  deleteSavedSessionRequested,
+  deleteSavedSessionDone,
+  switchedTabs,
+  saveAsModalRequested,
+  hideSaveAsModalRequested,
+  setSaveAsText,
+  changeServerType,
+  setServerParam,
+  setServer,
+  getSessionsRequested,
+  getSessionsDone,
+  enableDesiredCapsNameEditor,
+  abortDesiredCapsNameEditor,
+  saveDesiredCapsName,
+  setDesiredCapsName,
+  enableDesiredCapsEditor,
+  abortDesiredCapsEditor,
+  saveRawDesiredCaps,
+  showDesiredCapsJsonError,
+  setRawDesiredCaps,
+  isAddingCloudProvider,
+  setProviders,
+  setAddVendorPrefixes,
+  setStateFromUrl,
+  setCapabilityNameError,
+  setStateFromFile,
+  sessionUploadRequested,
+  sessionUploadDone,
+} = sessionBuilderSlice.actions;
 
-    default:
-      return state;
-  }
-}
+export default sessionBuilderSlice.reducer;
 
 // `server` is always exactly two levels deep (serverType -> flat scalar config), so merging
 // each serverType's config one level deep is equivalent to a full recursive deep merge here.

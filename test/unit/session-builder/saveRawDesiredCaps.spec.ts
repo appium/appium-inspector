@@ -1,14 +1,12 @@
 import {describe, expect, it, vi} from 'vitest';
 
-import {
-  ENABLE_DESIRED_CAPS_EDITOR,
-  getCapsObject,
-  saveRawDesiredCaps,
-  SET_CAPS_AND_SERVER,
-  SET_STATE_FROM_FILE,
-  SET_STATE_FROM_URL,
-} from '../../../app/common/renderer/actions/SessionBuilder.js';
-import builder from '../../../app/common/renderer/reducers/SessionBuilder.js';
+import {getCapsObject, saveRawDesiredCaps} from '../../../app/common/renderer/actions/SessionBuilder.js';
+import builder, {
+  enableDesiredCapsEditor,
+  setCapsAndServer,
+  setStateFromFile,
+  setStateFromUrl,
+} from '../../../app/common/renderer/reducers/SessionBuilder.js';
 import type {CapabilityEntry} from '../../../app/common/renderer/types/capabilities.js';
 
 vi.mock('../../../app/common/renderer/utils/logger.js', () => ({
@@ -31,7 +29,7 @@ const initialState = builder(undefined, {type: '@@INIT'} as never);
 
 // Open the JSON editor for the given capabilities
 const openEditor = (caps: CapabilityEntry[]) =>
-  builder({...initialState, caps}, {type: ENABLE_DESIRED_CAPS_EDITOR}).rawDesiredCaps as string;
+  builder({...initialState, caps}, enableDesiredCapsEditor()).rawDesiredCaps as string;
 
 // Save the given text in the JSON editor
 const saveEditor = (currentCaps: CapabilityEntry[], rawCaps: string) => {
@@ -116,9 +114,15 @@ describe('capabilities JSON editor', function () {
   });
 
   describe.each([
-    ['a saved set', (caps: CapabilityEntry[]) => ({type: SET_CAPS_AND_SERVER, caps, server: {}, serverType: 'remote'})],
-    ['a file', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_FILE, sessionJSON: {caps, serverType: 'remote'}})],
-    ['a link', (caps: CapabilityEntry[]) => ({type: SET_STATE_FROM_URL, state: {caps}})],
+    ['a saved set', (caps: CapabilityEntry[]) => setCapsAndServer({caps, server: {}, serverType: 'remote'})],
+    [
+      'a file',
+      (caps: CapabilityEntry[]) =>
+        setStateFromFile({
+          sessionJSON: {version: '1.0', name: 'Test', caps, server: {}, serverType: 'remote', visibleProviders: []},
+        }),
+    ],
+    ['a link', (caps: CapabilityEntry[]) => setStateFromUrl({state: {caps}})],
   ])('loaded from %s', function (_desc, getAction) {
     const load = (caps: CapabilityEntry[]) => builder(initialState, getAction(caps) as never).caps;
 
@@ -147,9 +151,9 @@ describe('capabilities JSON editor', function () {
 
   it('should keep the current capabilities when a link has none', function () {
     const caps: CapabilityEntry[] = [{id: '1', enabled: true, type: 'text', name: 'platformName', value: 'Android'}];
-    const action = {type: SET_STATE_FROM_URL, state: {serverType: 'remote'}};
+    const action = setStateFromUrl({state: {serverType: 'remote'}});
 
-    expect(builder({...initialState, caps}, action as never).caps).toEqual(caps);
+    expect(builder({...initialState, caps}, action).caps).toEqual(caps);
   });
 
   it('should show an object value that is not valid JSON as it was typed', function () {
