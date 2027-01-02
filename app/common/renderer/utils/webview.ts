@@ -28,14 +28,9 @@ export function setHtmlElementAttributes(obj: {
 
     el.setAttribute('data-appium-inspector-width', String(Math.round(rect.width * dpr)));
     el.setAttribute('data-appium-inspector-height', String(Math.round(rect.height * dpr)));
-    el.setAttribute(
-      'data-appium-inspector-x',
-      String(Math.round(webviewLeftOffset + (rect.left - window.scrollX) * dpr)),
-    );
-    el.setAttribute(
-      'data-appium-inspector-y',
-      String(Math.round(webviewTopOffset + (rect.top - window.scrollY) * dpr)),
-    );
+    // `rect` is relative to the viewport, so it already accounts for the scroll position
+    el.setAttribute('data-appium-inspector-x', String(Math.round(webviewLeftOffset + rect.left * dpr)));
+    el.setAttribute('data-appium-inspector-y', String(Math.round(webviewTopOffset + rect.top * dpr)));
   });
 }
 

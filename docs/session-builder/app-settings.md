@@ -13,7 +13,9 @@ The application settings can be accessed using the button in the top-right of th
 
 By default, when refreshing the app source/screenshot, the Inspector requests the screenshot before
 the source. It is possible to reverse this order, which can help reduce potential source/screenshot
-mismatches, in case the screenshot updates while the source is still loading.
+mismatches, in case the screenshot updates while the source is still loading. In web/hybrid app
+mode, the source of a webview is always requested last, as it needs the element positions calculated
+during the same refresh.
 
 ## Theme
 

@@ -243,20 +243,28 @@ export default class InspectorDriver {
     const platformName = caps?.platformName?.toLowerCase();
     const automationName = caps?.automationName?.toLowerCase();
 
-    const earlySourcePromise = preferSourceFirst ? this.getSourceUpdate() : undefined;
+    // only do context updates if user has selected web/hybrid mode (takes forever)
+    const currentContextUpdate = appMode === APP_MODE.WEB_HYBRID ? await this.getCurrentContextUpdate() : {};
+    const {currentContext} = currentContextUpdate;
+    // The source of a webview only has element positions once the context update has set them
+    const isWebview = currentContext !== undefined && currentContext !== NATIVE_APP;
+
+    const earlySourcePromise = preferSourceFirst && !isWebview ? this.getSourceUpdate() : undefined;
     const screenshotPromise: Promise<ScreenshotUpdate> | ScreenshotUpdate = skipScreenshot
       ? {}
       : this.getScreenshotUpdate();
     const windowSizePromise = this.getWindowUpdate(platformName, automationName);
-    const sourcePromise = earlySourcePromise ?? this.getSourceUpdate();
-    const [screenshotUpdate, windowSizeUpdate, sourceUpdate] = await Promise.all([
+    const nativeSourcePromise = isWebview ? undefined : (earlySourcePromise ?? this.getSourceUpdate());
+    const [screenshotUpdate, windowSizeUpdate, nativeSourceUpdate] = await Promise.all([
       screenshotPromise,
       windowSizePromise,
-      sourcePromise,
+      nativeSourcePromise,
     ]);
-    // only do context updates if user has selected web/hybrid mode (takes forever)
-    const contextUpdate: ContextUpdate =
-      appMode === APP_MODE.WEB_HYBRID ? await this.getContextUpdate(windowSizeUpdate, automationName) : {};
+    const contextUpdate =
+      currentContext === undefined
+        ? currentContextUpdate
+        : await this.getContextUpdate(windowSizeUpdate, currentContext, automationName);
+    const sourceUpdate = nativeSourceUpdate ?? (await this.getSourceUpdate());
     return {
       ...contextUpdate,
       ...sourceUpdate,
@@ -378,23 +386,27 @@ export default class InspectorDriver {
     }
   }
 
-  // Retrieve all detected contexts, as well as the current context
-  // If retrieval of either one fails, return the error(s)
-  // Additionally, if webview is used, adjust the found element positions to fit screenshot
+  // Retrieve the current context. If this fails, assume that the driver doesn't support contexts at all
   // Only called while in hybrid mode
-  async getContextUpdate({windowSize}: WindowUpdate, automationName?: string): Promise<ContextUpdate> {
-    let contexts: AppContext[] | undefined;
-    let contextsError: unknown;
-    let currentContext: string;
-
-    // First get the current context. If this fails,
-    // assume that the driver doesn't support contexts at all and return early
+  async getCurrentContextUpdate(): Promise<Pick<ContextUpdate, 'currentContext' | 'currentContextError'>> {
     try {
       // The detailed context object is only returned when explicitly requested
-      currentContext = (await this.driver.getAppiumContext()) as string;
+      return {currentContext: (await this.driver.getAppiumContext()) as string};
     } catch (e) {
       return {currentContextError: e};
     }
+  }
+
+  // Retrieve all detected contexts. If this fails, return the error
+  // Additionally, if webview is used, adjust the found element positions to fit screenshot
+  // Only called while in hybrid mode
+  async getContextUpdate(
+    {windowSize}: WindowUpdate,
+    currentContext: string,
+    automationName?: string,
+  ): Promise<ContextUpdate> {
+    let contexts: AppContext[] | undefined;
+    let contextsError: unknown;
 
     // The retrieval of all contexts and webview position adjustments requires native context
     // (retrieval may also work in webview mode, but is expected to always work in native mode)

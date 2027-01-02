@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {REFRESH_DELAY_MILLIS} from '../../../app/common/renderer/constants/session-inspector.js';
+import {APP_MODE, NATIVE_APP, REFRESH_DELAY_MILLIS} from '../../../app/common/renderer/constants/session-inspector.js';
 import InspectorDriver from '../../../app/common/renderer/lib/appium/inspector-driver.js';
 
 describe('InspectorDriver refresh order', function () {
@@ -72,5 +72,85 @@ describe('InspectorDriver refresh order', function () {
 
     expect(await refresh).toEqual({sourceError, screenshot, windowSize, commandRes: {}});
     expect(driver.getPageSource).toHaveBeenCalledOnce();
+  });
+
+  describe('in web/hybrid mode', function () {
+    const WEBVIEW = 'WEBVIEW_1';
+    const contexts = [{id: NATIVE_APP}, {id: WEBVIEW}];
+    const htmlSource = (attrs) => `<html><body><div${attrs}>Hello</div></body></html>`;
+    const sourceWithPositions = htmlSource(' width="30" height="40" x="10" y="20"');
+
+    beforeEach(function () {
+      // Like in a real webview, the page only has the element positions once the position script has run
+      let positions = '';
+      driver.getAppiumContext = vi.fn().mockResolvedValue(WEBVIEW);
+      driver.switchAppiumContext = vi.fn().mockResolvedValue(null);
+      driver.executeScript = vi.fn(async (script) => {
+        if (script === 'mobile:getContexts') {
+          return contexts;
+        }
+        positions =
+          ' data-appium-inspector-width="30" data-appium-inspector-height="40"' +
+          ' data-appium-inspector-x="10" data-appium-inspector-y="20"';
+      });
+      driver.getPageSource.mockImplementation(async () => htmlSource(positions));
+    });
+
+    const refreshHybrid = async (params) => {
+      const refresh = inspector.run({methodName: 'getPageSource', appMode: APP_MODE.WEB_HYBRID, ...params});
+      await vi.advanceTimersByTimeAsync(REFRESH_DELAY_MILLIS);
+      return await refresh;
+    };
+
+    it.each([false, true])(
+      'returns the webview source with the positions set by the same refresh (source first: %s)',
+      async function (preferSourceFirst) {
+        expect(await refreshHybrid({preferSourceFirst})).toEqual({
+          source: sourceWithPositions,
+          screenshot,
+          windowSize,
+          contexts,
+          contextsError: undefined,
+          currentContext: WEBVIEW,
+          commandRes: {},
+        });
+        expect(driver.getPageSource).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('keeps the screenshot and contexts if the webview source cannot be retrieved', async function () {
+      const sourceError = new Error('Could not get the source');
+      driver.getPageSource.mockRejectedValue(sourceError);
+
+      expect(await refreshHybrid()).toEqual({
+        sourceError,
+        screenshot,
+        windowSize,
+        contexts,
+        contextsError: undefined,
+        currentContext: WEBVIEW,
+        commandRes: {},
+      });
+    });
+
+    it('still requests the source first in the native context', async function () {
+      driver.getAppiumContext.mockResolvedValue(NATIVE_APP);
+      driver.getPageSource.mockResolvedValue(source);
+
+      const result = await refreshHybrid({preferSourceFirst: true});
+
+      expect(result).toMatchObject({source, screenshot, windowSize, contexts, currentContext: NATIVE_APP});
+      expect(driver.getPageSource).toHaveBeenCalledBefore(driver.takeScreenshot);
+      expect(driver.getPageSource).toHaveBeenCalledOnce();
+    });
+
+    it('still returns the source if the driver does not support contexts', async function () {
+      const currentContextError = new Error('Method is not implemented');
+      driver.getAppiumContext.mockRejectedValue(currentContextError);
+      driver.getPageSource.mockResolvedValue(source);
+
+      expect(await refreshHybrid()).toEqual({source, screenshot, windowSize, currentContextError, commandRes: {}});
+      expect(driver.executeScript).not.toHaveBeenCalled();
+    });
   });
 });
